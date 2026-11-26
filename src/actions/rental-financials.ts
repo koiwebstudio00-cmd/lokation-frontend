@@ -13,6 +13,8 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 async function submit(contractId: string, path: string, body: unknown, success: string): Promise<FinancialState> {
   try {
     await apiFetch(path, { method: "POST", body });
+    revalidatePath("/alquileres");
+    revalidatePath("/alquileres/cobros");
     revalidatePath("/alquileres/contratos");
     revalidatePath(`/alquileres/contratos/${contractId}`);
     revalidatePath(`/alquileres/contratos/${contractId}/vistas`);

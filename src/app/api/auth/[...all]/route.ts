@@ -5,7 +5,7 @@ import { loginRequest } from "@/lib/login-flow";
 export async function GET(request: Request) {
   if (!googleEnabled || new URL(request.url).pathname !== "/api/auth/callback/google") return new Response(null, { status: 404 });
   const baseURL = process.env.BETTER_AUTH_URL!.replace(/\/$/, "");
-  let destination = "/login?google=error";
+  let destination = "/ingresar?google=error";
   try {
     const idToken = await exchangeGoogleIdentity(getGoogleAuth(), request, baseURL);
     // Cubiko AI validates Google's signature, active account, panel permissions and 2FA.

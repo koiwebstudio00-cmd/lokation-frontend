@@ -1,5 +1,7 @@
 # Lamelas — panel interno
 
+> **Nota 2026-11-26.** Supabase y Cloudflare R2 ya no forman parte del proyecto: no quedan código, variables ni scripts que dependan de ellos. Sus menciones en este documento son históricas.
+
 Panel de gestión de Inmobiliaria Lamelas & Chaumont: los vendedores cargan y editan propiedades con fotos, y lo que publican aparece en el sitio público.
 
 Es un cliente del backend propio **`back-lamelas`**: no tiene base de datos ni almacenamiento propios. El navegador nunca habla con la API — todas las llamadas salen del servidor de Next, que reenvía las cookies de sesión.

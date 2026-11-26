@@ -1,10 +1,11 @@
 "use client";
+import { Card } from "@/components/ui/card";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {useRef,useState} from "react";
 import {CheckCircle2,AlertCircle,Loader2,Upload,X} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
-import {Select} from "@/components/ui/select";
 import {MAX_VAULT_FILES,validateVaultFile,vaultFileTitle} from "@/lib/vault-upload-queue";
 import {uploadVaultQueueFile} from "@/lib/upload-private-file";
 
@@ -44,9 +45,9 @@ export function VaultUploadQueue({folderId,onBusy,onSaved}:{folderId?:string;onB
    <Input id="vault-files" className="mt-3" type="file" multiple disabled={busy} accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e=>{add(Array.from(e.target.files??[]));e.target.value="";}}/>
    <p className="mt-2 text-xs text-muted-foreground">PDF, JPG, PNG o WebP. Hasta 10 MB por archivo. No se publican en portales.</p>
   </div>
-  <div className="space-y-2"><Label htmlFor="vault-batch-kind">Categoría del lote</Label><Select id="vault-batch-kind" value={kind} onChange={e=>setKind(e.target.value)} disabled={busy}>{["contrato","comprobante","inventario","otro"].map(k=><option key={k} value={k}>{k}</option>)}</Select></div>
+  <div className="space-y-2"><Label htmlFor="vault-batch-kind">Categoría del lote</Label><NativeSelect id="vault-batch-kind" value={kind} onChange={e=>setKind(e.target.value)} disabled={busy}>{["contrato","comprobante","inventario","otro"].map(k=><NativeSelectOption key={k} value={k}>{k}</NativeSelectOption>)}</NativeSelect></div>
   {notice&&<p className="text-xs text-muted-foreground">{notice}</p>}
-  <div className="max-h-64 space-y-3 overflow-y-auto" aria-live="polite">{items.map(item=><div key={item.id} className="rounded-md border p-3"><div className="flex items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-xs text-muted-foreground" title={item.file.name}>{item.file.name}</p><Input aria-label={`Nombre de ${item.file.name}`} value={item.title} minLength={3} maxLength={160} disabled={busy||item.status==="done"} onChange={e=>setItems(prev=>prev.map(i=>i.id===item.id?{...i,title:e.target.value}:i))}/></div>{item.status==="done"?<CheckCircle2 className="size-5 text-green-600" aria-label="Guardado"/>:item.status==="uploading"?<Loader2 className="size-5 animate-spin" aria-label="Subiendo"/>:<Button size="icon" variant="ghost" disabled={busy} aria-label={`Quitar ${item.file.name}`} onClick={()=>setItems(prev=>prev.filter(i=>i.id!==item.id))}><X className="size-4"/></Button>}</div>{item.error&&<p className="mt-2 flex gap-1 text-xs text-destructive"><AlertCircle className="size-4 shrink-0"/>{item.error}</p>}</div>)}</div>
+  <div className="max-h-64 space-y-3 overflow-y-auto" aria-live="polite">{items.map(item=><Card key={item.id} className="p-3"><div className="flex items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-xs text-muted-foreground" title={item.file.name}>{item.file.name}</p><Input aria-label={`Nombre de ${item.file.name}`} value={item.title} minLength={3} maxLength={160} disabled={busy||item.status==="done"} onChange={e=>setItems(prev=>prev.map(i=>i.id===item.id?{...i,title:e.target.value}:i))}/></div>{item.status==="done"?<CheckCircle2 className="size-5 text-green-600" aria-label="Guardado"/>:item.status==="uploading"?<Loader2 className="size-5 animate-spin" aria-label="Subiendo"/>:<Button size="icon" variant="ghost" disabled={busy} aria-label={`Quitar ${item.file.name}`} onClick={()=>setItems(prev=>prev.filter(i=>i.id!==item.id))}><X className="size-4"/></Button>}</div>{item.error&&<p className="mt-2 flex gap-1 text-xs text-destructive"><AlertCircle className="size-4 shrink-0"/>{item.error}</p>}</Card>)}</div>
   <p role="status" className="text-sm text-muted-foreground">{items.filter(i=>i.status==="done").length} de {items.length} guardados</p>
   <Button onClick={submit} disabled={busy||!remaining.length||remaining.some(i=>i.title.trim().length<3)}>{busy?"Subiendo archivos…":items.some(i=>i.status==="error"&&!i.invalid)?"Reintentar pendientes":"Subir archivos"}</Button>
  </div>;

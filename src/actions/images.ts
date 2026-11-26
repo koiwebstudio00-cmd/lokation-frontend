@@ -7,13 +7,13 @@ import { ApiError, apiFetch } from "@/lib/api";
  * Fotos de una propiedad.
  *
  * La subida es en tres pasos: pedimos URLs firmadas, el navegador manda el
- * archivo directo a R2 (no pasa por Next ni por la API) y después confirmamos
- * las que llegaron. Estas actions son el puente: el navegador no puede hablar
- * con la API por sí solo, pero sí con R2, que no usa cookies.
+ * archivo directo al endpoint /media/upload de la API (no pasa por Next) y
+ * después confirmamos las que llegaron. La URL firmada autoriza la subida sin
+ * cookies; el resto de la API sólo se usa a través de estas actions.
  */
 
 export interface PresignedUpload {
-  r2_key: string;
+  storage_key: string;
   upload_url: string;
 }
 
@@ -37,7 +37,7 @@ export async function presignPhotos(
   }
 }
 
-/** Registra en la base las fotos que ya están en R2. */
+/** Registra en la base las fotos que ya se subieron. */
 export async function confirmPhotos(
   propertyId: string,
   keys: string[]
@@ -94,7 +94,7 @@ export async function reorderPhotos(
 }
 
 /**
- * Borra la foto. La API borra también el objeto en R2 y, si era la portada,
+ * Borra la foto. La API borra también el archivo y, si era la portada,
  * promueve la siguiente.
  */
 export async function deletePhoto(

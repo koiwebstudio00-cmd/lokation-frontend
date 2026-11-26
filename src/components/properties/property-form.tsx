@@ -23,6 +23,7 @@ import { uploadPropertyPhotos } from "@/lib/upload-photos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -306,6 +307,7 @@ export function PropertyForm({
             </div>
           )}
 
+          {!property&&(esAlquiler||esAmbos)&&<Label className="flex items-center gap-2"><Checkbox name="no_publicar" value="si"/>No publicar · usar sólo para administración de alquileres</Label>}
           <Field label="Estado" htmlFor="estado" error={e.estado}>
             <Select id="estado" name="estado" defaultValue={property?.estado ?? "disponible"}>
               {ESTADOS.map((es) => (

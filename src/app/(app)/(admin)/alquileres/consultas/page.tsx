@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { InquiryResponse } from "@/components/rentals/inquiry-response";
@@ -13,13 +14,13 @@ export default async function RentalInquiriesPage() {
     <div><h1 className="text-2xl font-semibold">Consultas y reclamos de alquiler</h1>
       <p className="text-sm text-muted-foreground">Mensajes enviados desde el portal de propietarios e inquilinos.</p></div>
     {!data.length && <p className="rounded-xl border p-5 text-sm">Todavía no hay consultas de alquiler.</p>}
-    {data.map((item) => <article key={item.id} className="space-y-2 rounded-xl border p-5 text-sm">
+    {data.map((item) => <Card key={item.id} className="space-y-2 p-5 text-sm">
       <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">{item.title}</h2>
         <span className="capitalize">{item.category} · {item.status.replace("_", " ")}</span></div>
       <p><Link href={`/alquileres/contratos/${item.contractId}`} className="underline">{item.contract.property.titulo}</Link> · {item.account.email} · {formatDate(item.createdAt)}</p>
       <p>{item.description}</p>
       {item.response && <p className="border-t pt-2">Respuesta: {item.response}</p>}
       <InquiryResponse id={item.id} status={item.status} />
-    </article>)}
+    </Card>)}
   </div>;
 }

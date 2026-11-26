@@ -17,10 +17,9 @@
 //   3) si TODO el resize falla, subimos el archivo original: mejor una foto
 //      pesada que ninguna.
 //
-// El PUT a R2 manda siempre `Content-Type: image/webp` porque así está firmada
-// la URL (ver presignUpload en el back). R2 no mira los bytes y el <img> del
-// panel los sniffa, así que aunque el blob real sea JPEG/PNG las fotos se ven
-// bien igual.
+// El PUT manda siempre `Content-Type: image/webp`, que es lo que acepta
+// /media/upload en la API. El backend valida los bytes (WebP, PNG o JPEG) y los
+// sirve con el tipo real, así que aunque el blob sea JPEG/PNG la foto se ve bien.
 const MAX_SIZE = 1600;
 const WEBP_QUALITY = 0.75;
 const JPEG_QUALITY = 0.82;

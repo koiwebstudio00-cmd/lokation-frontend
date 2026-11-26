@@ -8,7 +8,7 @@ import type { FeedbackEstado, FeedbackTipo } from "@/lib/types";
  * Acciones del módulo de feedback (sugerencias y reportes de error). El
  * navegador nunca habla con la API: pasa por estas Server Actions, que reenvían
  * la sesión. Los adjuntos usan el mismo flujo de 3 pasos que las fotos de
- * propiedad (presign → PUT directo a R2 → confirm).
+ * propiedad (presign → PUT directo al almacenamiento de la API → confirm).
  */
 
 function message(error: unknown, fallback: string): string {
@@ -16,7 +16,7 @@ function message(error: unknown, fallback: string): string {
 }
 
 export interface PresignedUpload {
-  r2_key: string;
+  storage_key: string;
   upload_url: string;
 }
 
@@ -38,11 +38,11 @@ export async function crearFeedback(input: {
         ...(input.user_agent ? { user_agent: input.user_agent } : {}),
       },
     });
-    revalidatePath("/feedback");
-    revalidatePath(input.tipo === "error" ? "/feedback/reportes" : "/feedback/sugerencias");
+    revalidatePath("/sugerencias-y-reportes");
+    revalidatePath(input.tipo === "error" ? "/sugerencias-y-reportes/reportes" : "/sugerencias-y-reportes/sugerencias");
     return { id: item.id };
   } catch (error) {
-    return { error: message(error, "No pudimos guardar tu feedback. Probá de nuevo.") };
+    return { error: message(error, "No pudimos guardar tu publicación. Probá de nuevo.") };
   }
 }
 
@@ -55,10 +55,10 @@ export async function cambiarEstadoFeedback(
   } catch (error) {
     return message(error, "No se pudo cambiar el estado.");
   }
-  revalidatePath(`/feedback/${id}`);
-  revalidatePath("/feedback");
-  revalidatePath("/feedback/sugerencias");
-  revalidatePath("/feedback/reportes");
+  revalidatePath(`/sugerencias-y-reportes/${id}`);
+  revalidatePath("/sugerencias-y-reportes");
+  revalidatePath("/sugerencias-y-reportes/sugerencias");
+  revalidatePath("/sugerencias-y-reportes/reportes");
   return null;
 }
 
@@ -68,9 +68,9 @@ export async function borrarFeedback(id: string): Promise<string | null> {
   } catch (error) {
     return message(error, "No se pudo eliminar.");
   }
-  revalidatePath("/feedback");
-  revalidatePath("/feedback/sugerencias");
-  revalidatePath("/feedback/reportes");
+  revalidatePath("/sugerencias-y-reportes");
+  revalidatePath("/sugerencias-y-reportes/sugerencias");
+  revalidatePath("/sugerencias-y-reportes/reportes");
   return null;
 }
 
@@ -80,8 +80,8 @@ export async function agregarComentario(id: string, cuerpo: string): Promise<str
   } catch (error) {
     return message(error, "No se pudo guardar el comentario.");
   }
-  revalidatePath(`/feedback/${id}`);
-  revalidatePath("/feedback");
+  revalidatePath(`/sugerencias-y-reportes/${id}`);
+  revalidatePath("/sugerencias-y-reportes");
   return null;
 }
 
@@ -101,7 +101,7 @@ export async function presignAdjuntos(
   }
 }
 
-/** Registra en la base las imágenes que ya están en R2. */
+/** Registra en la base las imágenes que ya se subieron. */
 export async function confirmAdjuntos(
   feedbackId: string,
   keys: string[]
@@ -112,7 +112,7 @@ export async function confirmAdjuntos(
       `/v1/feedback/${feedbackId}/adjuntos/confirm`,
       { method: "POST", body: { keys } }
     );
-    revalidatePath(`/feedback/${feedbackId}`);
+    revalidatePath(`/sugerencias-y-reportes/${feedbackId}`);
     return { ok: adjuntos.length };
   } catch (error) {
     return { ok: 0, error: message(error, "No pudimos guardar las imágenes.") };
@@ -128,6 +128,6 @@ export async function borrarAdjunto(
   } catch (error) {
     return message(error, "No se pudo eliminar la imagen.");
   }
-  revalidatePath(`/feedback/${feedbackId}`);
+  revalidatePath(`/sugerencias-y-reportes/${feedbackId}`);
   return null;
 }

@@ -26,7 +26,7 @@ export async function verifySignIn(_state: LoginState, form: FormData): Promise<
 }
 export async function cancelSignIn() {
   (await cookies()).delete(pendingCookie);
-  redirect("/login");
+  redirect("/ingresar");
 }
 export async function googleSignIn(_state: LoginState): Promise<LoginState> {
   void _state;
@@ -34,7 +34,7 @@ export async function googleSignIn(_state: LoginState): Promise<LoginState> {
   try {
     (await cookies()).delete(pendingCookie);
     const auth = getGoogleAuth();
-    const response = await auth.api.signInSocial({ asResponse: true, headers: await headers(), body: { provider: "google", callbackURL: `${process.env.BETTER_AUTH_URL}/api/auth/google-complete`, errorCallbackURL: `${process.env.BETTER_AUTH_URL}/login?google=error`, disableRedirect: true } });
+    const response = await auth.api.signInSocial({ asResponse: true, headers: await headers(), body: { provider: "google", callbackURL: `${process.env.BETTER_AUTH_URL}/api/auth/google-complete`, errorCallbackURL: `${process.env.BETTER_AUTH_URL}/ingresar?google=error`, disableRedirect: true } });
     if (!response.ok) throw new Error("No se pudo iniciar OAuth.");
     const result = await response.json() as { url?: string };
     const store = await cookies();

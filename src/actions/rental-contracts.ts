@@ -23,19 +23,22 @@ const formSchema = z.object({
 });
 
 export async function createRentalContract(_previous: ContractFormState, formData: FormData): Promise<ContractFormState> {
-  const parsed = formSchema.safeParse(Object.fromEntries(formData));
+  const options = JSON.parse(String(formData.get("opciones")||"{}"));
+  const fields=Object.fromEntries(formData);
+  if(options.nuevo_inquilino)fields.tenant_person_id="00000000-0000-4000-8000-000000000000";
+  const parsed = formSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   let id: string;
   try {
     const result = await apiFetch<{ contract: { id: string } }>("/v1/rental-contracts", {
-      method: "POST", body: parsed.data
+      method: "POST", body: { ...parsed.data, ...options }
     });
     id = result.contract.id;
   } catch (error) {
-    return { error: error instanceof ApiError ? error.message : "No pudimos crear el borrador." };
+    return { error: error instanceof ApiError ? error.message : "No pudimos crear el contrato." };
   }
   revalidatePath("/alquileres/contratos");
-  redirect(`/alquileres/contratos/${id}`);
+  redirect(`/alquileres/contratos/${id}?creado=1`);
 }
 
 export async function updateRentalContract(id: string, _previous: ContractFormState, formData: FormData): Promise<ContractFormState> {
@@ -59,11 +62,33 @@ export async function transitionRentalContract(id: string, transition: "activate
     .safeParse(formData.get("note"));
   if (!note.success) return { error: note.error.issues[0].message };
   try {
-    await apiFetch(`/v1/rental-contracts/${id}/${transition}`, { method: "POST", body: { note: note.data } });
+    await apiFetch(`/v1/rental-contracts/${id}/${transition}`, { method: "POST", body: { note: note.data, ...(transition==="finish"?{effective_date:formData.get("effective_date")}:{}) } });
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos cambiar el estado del contrato." };
   }
   revalidatePath("/alquileres/contratos");
   revalidatePath(`/alquileres/contratos/${id}`);
+  if(transition==="finish")redirect("/alquileres/contratos/"+id+"?publicar=1");
   return {};
+}
+
+export async function republicarPropiedad(id:string):Promise<ContractFormState>{
+  try {await apiFetch("/v1/rental-contracts/"+z.uuid().parse(id)+"/republicar",{method:"POST"});}
+  catch(e){return {error:e instanceof Error?e.message:"No se pudo publicar la propiedad."};}
+  revalidatePath("/propiedades");
+  redirect("/alquileres/contratos/"+id);
+}
+
+export async function renewRentalContract(id: string, _previous: ContractFormState, form: FormData): Promise<ContractFormState> {
+  let renewedId: string;
+  try {
+    const result = await apiFetch<{ contract: { id: string } }>(`/v1/rental-contracts/${id}/renovar`, {
+      method: "POST", body: { start_date: form.get("inicio"), end_date: form.get("fin") }
+    });
+    renewedId = result.contract.id;
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos renovar el contrato." };
+  }
+  revalidatePath("/alquileres/contratos");
+  redirect(`/alquileres/contratos/${renewedId}`);
 }

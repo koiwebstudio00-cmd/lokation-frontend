@@ -31,7 +31,7 @@ export function SugerenciaForm() {
         setError(res.error ?? "No pudimos guardar la sugerencia.");
         return;
       }
-      router.push(`/feedback/${res.id}`);
+      router.push(`/sugerencias-y-reportes/${res.id}`);
     });
   }
 

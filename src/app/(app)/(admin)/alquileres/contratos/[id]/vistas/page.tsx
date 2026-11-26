@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -5,7 +6,6 @@ import { contractAmount, contractDate, type RentalContract } from "@/lib/rental-
 import type { MaintenanceRequest } from "@/lib/maintenance";
 import type { RentalCharge } from "@/components/rentals/charges";
 import type { RentalServiceAccount } from "@/components/rentals/service-account-form";
-import { SettlementPreview } from "@/components/rentals/settlement-preview";
 import type { RentalAdjustment, RentalSettlement } from "@/components/rentals/financials";
 
 export const metadata = { title: "Vistas de alquiler — Cubiko AI" };
@@ -13,7 +13,7 @@ export const metadata = { title: "Vistas de alquiler — Cubiko AI" };
 type Role = "inquilino" | "propietario";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="space-y-3 rounded-xl border p-5"><h2 className="font-semibold">{title}</h2>{children}</section>;
+  return <Card className="space-y-3 p-5"><h2 className="font-semibold">{title}</h2>{children}</Card>;
 }
 
 export default async function RentalViewsPage({ params, searchParams }: {
@@ -109,7 +109,7 @@ export default async function RentalViewsPage({ params, searchParams }: {
     </Section>}
 
     {!isTenant && <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Herramienta interna de la inmobiliaria</p>
-      <SettlementPreview periods={charges.map((charge) => ({ id: charge.id, period: charge.period, paid: charge.paid, currency: charge.currency }))} />
+
     </div>}
   </div>;
 }

@@ -56,11 +56,11 @@ export function ReporteForm() {
         const up = await uploadAttachments(res.id, files);
         if (up.error) {
           setError(`El reporte se guardó, pero las imágenes fallaron: ${up.error}`);
-          router.push(`/feedback/${res.id}`);
+          router.push(`/sugerencias-y-reportes/${res.id}`);
           return;
         }
       }
-      router.push(`/feedback/${res.id}`);
+      router.push(`/sugerencias-y-reportes/${res.id}`);
     });
   }
 

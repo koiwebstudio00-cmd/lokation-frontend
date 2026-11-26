@@ -7,7 +7,7 @@ const baseURL = 'http://localhost:3003';
 const options = { baseURL, secret: 'local-regression-test-secret-32-characters', clientId: 'test-client', clientSecret: 'test-secret' };
 async function start(auth) {
   const response = await auth.api.signInSocial({ asResponse: true, headers: new Headers({ origin: baseURL }),
-    body: { provider: 'google', callbackURL: `${baseURL}/api/auth/google-complete`, errorCallbackURL: `${baseURL}/login?google=error`, disableRedirect: true } });
+    body: { provider: 'google', callbackURL: `${baseURL}/api/auth/google-complete`, errorCallbackURL: `${baseURL}/ingresar?google=error`, disableRedirect: true } });
   assert.equal(response.status,200);
   const { url } = await response.json();
   const set = response.headers.getSetCookie();

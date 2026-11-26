@@ -10,7 +10,7 @@ export function FeedbackList({ items }: { items: FeedbackItem[] }) {
       {items.map((f) => (
         <li key={f.id}>
           <Link
-            href={`/feedback/${f.id}`}
+            href={`/sugerencias-y-reportes/${f.id}`}
             prefetch={false}
             className="rounded-xl block border bg-background p-3 hover:bg-muted/40"
           >

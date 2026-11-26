@@ -1,5 +1,7 @@
 # Plan de Implementación Rápida — MVP en 1 día
 
+> **Nota 2026-11-26.** Supabase y Cloudflare R2 ya no forman parte del proyecto: no quedan código, variables ni scripts que dependan de ellos. Sus menciones en este documento son históricas. La arquitectura vigente está en `arquitectura.md`.
+
 > **Histórico.** Plan del MVP original sobre Supabase, ya ejecutado. Se conserva como registro.
 
 **Referencia:** `prd-mvp-registro-propiedades.md`, `arquitectura.md`, `historias-usuario.md`

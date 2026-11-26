@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -19,12 +20,12 @@ export default async function MaintenanceDetail({ params }: { params: Promise<{ 
   return <div className="mx-auto max-w-3xl space-y-5">
     <Link href="/alquileres/mantenimiento" className="text-sm underline">← Mantenimiento</Link>
     <div><h1 className="text-2xl font-semibold">{item.title}</h1><p className="text-sm text-muted-foreground">{item.property.titulo} · {item.status.replace("_", " ")} · prioridad {item.priority}</p></div>
-    <section className="rounded-xl border p-5"><h2 className="font-semibold">Descripción</h2><p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>
-      {item.contractId && <Link className="mt-3 inline-block text-sm underline" href={`/alquileres/contratos/${item.contractId}`}>Ver contrato asociado</Link>}</section>
+    <Card className="p-5"><h2 className="font-semibold">Descripción</h2><p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>
+      {item.contractId && <Link className="mt-3 inline-block text-sm underline" href={`/alquileres/contratos/${item.contractId}`}>Ver contrato asociado</Link>}</Card>
     {(item.status === "abierta" || item.status === "en_gestion") && <MaintenanceTransition id={id} status={item.status} />}
-    <section className="rounded-xl border p-5"><h2 className="font-semibold">Historial</h2>
+    <Card className="p-5"><h2 className="font-semibold">Historial</h2>
       <ul className="mt-3 space-y-2 text-sm">{item.events?.map((event) => <li key={event.id}>
         {event.toState.replace("_", " ")} · {event.note} · {formatDate(event.createdAt)}
-      </li>)}</ul></section>
+      </li>)}</ul></Card>
   </div>;
 }

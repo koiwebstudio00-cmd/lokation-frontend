@@ -46,6 +46,7 @@ export async function portalRequest<T>(slug: string, path: string, options: {
     const result = await response.json().catch(() => ({})) as { error?: { message?: string } };
     throw new ApiError(result.error?.message ?? "No pudimos consultar el portal.", response.status);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 

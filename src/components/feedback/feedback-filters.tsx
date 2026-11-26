@@ -50,7 +50,7 @@ export function FeedbackFilters() {
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Select aria-label="Tipo de feedback" value={searchParams.get("tipo")??""} onChange={e=>setParam("tipo",e.target.value)} className="h-9 text-sm"><option value="">Todos los tipos</option><option value="sugerencia">Sugerencias</option><option value="error">Problemas y errores</option></Select>
+        <Select aria-label="Tipo de publicación" value={searchParams.get("tipo")??""} onChange={e=>setParam("tipo",e.target.value)} className="h-9 text-sm"><option value="">Todos los tipos</option><option value="sugerencia">Sugerencias</option><option value="error">Problemas y errores</option></Select>
         <Select
           aria-label="Estado"
           value={searchParams.get("estado") ?? ""}

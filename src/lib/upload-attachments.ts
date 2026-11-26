@@ -4,14 +4,10 @@ import { confirmAdjuntos, presignAdjuntos } from "@/actions/feedback";
 import { resizeImage } from "@/lib/resize-image";
 
 /**
- * Sube imágenes de un reporte de error a R2 con URLs firmadas. Mismo flujo que
+ * Sube imágenes de un reporte de error con URLs firmadas. Mismo flujo que
  * `upload-photos.ts`: pedimos URLs, el navegador manda cada archivo directo a
- * R2 (único lugar donde el front habla con algo que no es Next), y confirmamos.
+ * /media/upload de la API, y confirmamos.
  */
-
-function isStub(url: string): boolean {
-  return url.includes("/dev-r2-upload/");
-}
 
 export async function uploadAttachments(
   feedbackId: string,
@@ -33,15 +29,13 @@ export async function uploadAttachments(
     }
     try {
       const blob = await resizeImage(file);
-      if (!isStub(slot.upload_url)) {
-        const res = await fetch(slot.upload_url, {
-          method: "PUT",
-          headers: { "Content-Type": "image/webp" },
-          body: blob,
-        });
-        if (!res.ok) throw new Error(`R2 respondió ${res.status}`);
-      }
-      subidas.push(slot.r2_key);
+      const res = await fetch(slot.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": "image/webp" },
+        body: blob,
+      });
+      if (!res.ok) throw new Error(`La subida respondió ${res.status}`);
+      subidas.push(slot.storage_key);
     } catch {
       failed++;
     }

@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, Building2, FileText, MessageSquare, ShieldCheck } from "lucide-react";
@@ -24,7 +25,7 @@ export default async function PortalHomePage({ params, searchParams }: { params:
     <header className="rounded-2xl border bg-background p-6 shadow-sm sm:p-8"><div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium"><ShieldCheck className="size-4" />Tu espacio de {roleLabel}</div>
       <h1 className="text-3xl font-semibold tracking-tight">{query.vista === "contratos" ? "Mis contratos" : "Todo sobre tus alquileres"}</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Consultá tus propiedades, seguí el estado de cada contrato y mantené el contacto con tu inmobiliaria.</p></header>
-    {query.vista !== "contratos" && <div className="grid gap-4 sm:grid-cols-3">{metrics.map((metric) => <section key={metric.label} className="rounded-2xl border bg-background p-5"><metric.icon className="mb-4 size-5 text-primary" aria-hidden="true" /><p className="text-3xl font-semibold">{metric.value}</p><h2 className="mt-1 text-sm text-muted-foreground">{metric.label}</h2></section>)}</div>}
+    {query.vista !== "contratos" && <div className="grid gap-4 sm:grid-cols-3">{metrics.map((metric) => <Card key={metric.label} className="rounded-2xl bg-background p-5"><metric.icon className="mb-4 size-5 text-primary" aria-hidden="true" /><p className="text-3xl font-semibold">{metric.value}</p><h2 className="mt-1 text-sm text-muted-foreground">{metric.label}</h2></Card>)}</div>}
     <section><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Tus propiedades y contratos</h2><span className="text-xs text-muted-foreground">{details.length} en total</span></div>
       {details.length ? <ul className="grid gap-4 md:grid-cols-2">{details.map(({ contract, role }) => <li key={contract.id}><Link href={`/portal/${slug}/contratos/${contract.id}`} className="group block h-full rounded-2xl border bg-background p-6 shadow-sm transition hover:border-primary hover:shadow-md">
         <div className="mb-5 flex items-center justify-between"><Building2 className="size-9 rounded-lg bg-primary/10 p-2 text-primary" aria-hidden="true" /><span className="rounded-full bg-muted px-3 py-1 text-xs capitalize">{contract.status}</span></div>

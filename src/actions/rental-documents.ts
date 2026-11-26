@@ -6,7 +6,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 
 type State = { error?: string; success?: string };
 const uuid = z.uuid();
-export async function prepareDocumentUpload(metadata: { folderId?: string; mode: "vault" | "contract"; title: string; kind: string; visibility?: string; originalName: string; size: number; contractId?: string; personId?: string; dossierKind?: string }): Promise<{ url?: string; token?: string; error?: string }> {
+export async function prepareDocumentUpload(metadata: { folderId?: string; mode: "vault" | "contract"; subjectPersonId?:string; title: string; kind: string; visibility?: string; originalName: string; size: number; contractId?: string; personId?: string; dossierKind?: string }): Promise<{ url?: string; token?: string; error?: string }> {
   try { return await apiFetch<{url:string;token:string}>("/v1/rental-documents/upload-ticket", { method: "POST", body: metadata }); }
   catch(error) { return { error: error instanceof ApiError ? error.message : "No pudimos autorizar la carga." }; }
 }
@@ -45,4 +45,10 @@ export async function unlinkGuarantor(contractId: string, personId: string, _sta
     revalidatePath(`/alquileres/contratos/${contractId}`);
     return { success: "Garante desvinculado." };
   } catch(error) { return { error: error instanceof ApiError ? error.message : "No pudimos quitar el vínculo." }; }
+}
+
+export async function personasDelDocumento(id:string) {
+ const base="/v1/rental-contracts/"+z.uuid().parse(id);
+ const [partes,legajo]=await Promise.all([apiFetch<{contract: {owner:{id:string;nombre:string};tenantPerson:{id:string;nombre:string}}}>(base),apiFetch<{guarantors:{id:string;nombre:string}[]}>(base+"/dossier")]);
+ return Array.from(new Map([partes.contract.owner,partes.contract.tenantPerson,...legajo.guarantors].map(p=>[p.id,{id:p.id,nombre:p.nombre}])).values());
 }

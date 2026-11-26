@@ -1,20 +1,22 @@
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { PortalInquiries } from "@/components/rentals/portal-inquiries";
+import { Lista } from "@/components/rentals/solicitudes";
 import { ApiError } from "@/lib/api";
 import { contractAmount, contractDate } from "@/lib/rental-contracts";
 import { portalDetail, type PortalDetail } from "@/lib/rental-portal";
 
 import { PortalWorkspace } from "@/components/rentals/portal-workspace";
-const portalSections = ["resumen", "contrato", "pagos", "documentos", "servicios", "mantenimiento", "consultas"] as const;
-import { Building2, FileText, MessageSquare, Wallet, Wrench } from "lucide-react";
+const portalSections = ["resumen", "contrato", "pagos", "documentos", "servicios", "solicitudes"] as const;
+import { Building2, FileText, MessageSquare, Wallet } from "lucide-react";
 
 export const metadata = { title: "Detalle del alquiler — Cubiko AI" };
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="space-y-3 rounded-2xl border bg-background p-6 shadow-sm"><h2 className="text-lg font-semibold">{title}</h2>{children}</section>;
+  return <Card className="space-y-3 rounded-2xl bg-background p-6 shadow-sm"><h2 className="text-lg font-semibold">{title}</h2>{children}</Card>;
 }
 export default async function PortalContractPage({ params, searchParams }: { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ seccion?: string }> }) {
   const [{ slug, id }, query] = await Promise.all([params, searchParams]);
+  if(["mantenimiento","consultas"].includes(query.seccion??""))redirect(`/portal/${slug}/contratos/${id}?seccion=solicitudes`);
   const section = portalSections.find((s) => s === query.seccion) ?? "resumen";
   let detail: PortalDetail;
   try { detail = await portalDetail(slug, id); }
@@ -23,8 +25,8 @@ export default async function PortalContractPage({ params, searchParams }: { par
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const { contract, role, charges, adjustments, settlements, services, maintenance, inquiries, documents } = detail;
-  const sectionTitle = { resumen: "Resumen del alquiler", contrato: "Propiedad y contrato", pagos: role === "inquilino" ? "Cargos y pagos" : "Liquidaciones y cargos", documentos: "Documentos", servicios: "Servicios", mantenimiento: "Mantenimiento", consultas: "Consultas y reclamos" }[section];
+  const { contract, role, charges, adjustments, settlements, services, inquiries, documents } = detail;
+  const sectionTitle = { resumen: "Resumen del alquiler", contrato: "Propiedad y contrato", pagos: role === "inquilino" ? "Cargos y pagos" : "Liquidaciones y cargos", documentos: "Documentos", servicios: "Servicios", solicitudes: "Solicitudes" }[section];
   return <PortalWorkspace slug={slug}><div className="space-y-6">
     <Link href={`/portal/${slug}`} className="text-sm underline">← Mis alquileres</Link>
     <header className="rounded-2xl border bg-background p-6 shadow-sm">
@@ -35,8 +37,8 @@ export default async function PortalContractPage({ params, searchParams }: { par
     {section === "resumen" && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[
       { title: role === "inquilino" ? "Cargos y pagos" : "Liquidaciones", value: role === "inquilino" ? charges.length : settlements.length, icon: Wallet, key: "pagos" },
       { title: "Documentos", value: documents.length, icon: FileText, key: "documentos" },
-      { title: "Mantenimiento abierto", value: maintenance.filter((m) => ["abierta", "en_gestion"].includes(m.status)).length, icon: Wrench, key: "mantenimiento" },
-      { title: "Consultas", value: inquiries.length, icon: MessageSquare, key: "consultas" },
+
+      { title: "Solicitudes", value: inquiries.length, icon: MessageSquare, key: "solicitudes" },
     ].map((item) => <Link key={item.key} href={`?seccion=${item.key}`} className="rounded-2xl border bg-background p-5 transition hover:border-primary"><item.icon className="mb-4 size-5 text-primary" aria-hidden="true" /><p className="text-3xl font-semibold">{item.value}</p><p className="mt-1 text-xs text-muted-foreground">{item.title}</p></Link>)}</div>}
     {(section === "resumen" || section === "contrato") && <>
     <Section title="Propiedad y contrato"><dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -84,12 +86,7 @@ export default async function PortalContractPage({ params, searchParams }: { par
         {item.accountNumber && <p>Cuenta: {item.accountNumber}</p>}{item.meterNumber && <p>Medidor: {item.meterNumber}</p>}
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Sin servicios compartidos.</p>}
     </Section>}
-    {section === "mantenimiento" && <Section title="Mantenimiento">
-      {maintenance.length ? <ul className="space-y-2 text-sm">{maintenance.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-        {item.title}<span className="rounded-full bg-muted px-3 py-1 text-xs">{({ abierta: "Abierta", en_gestion: "En gestión", resuelta: "Resuelta", cancelada: "Cancelada" } as Record<string, string>)[item.status] ?? item.status}</span>
-      </li>)}</ul> : <p className="text-sm text-muted-foreground">Sin pedidos de mantenimiento.</p>}
-    </Section>}
-    {section === "consultas" && <PortalInquiries slug={slug} contractId={id} propertyTitle={contract.property.titulo} active={contract.status === "vigente"} inquiries={inquiries} />}
+    {section === "solicitudes" && <Lista slug={slug} contractId={id} active={contract.status === "vigente"} params={{estado:""}}/>}
     <p className="flex items-center gap-2 text-xs text-muted-foreground"><Building2 className="size-4 shrink-0" aria-hidden="true" />Información compartida por tu inmobiliaria para este contrato.</p>
   </div></PortalWorkspace>;
 }

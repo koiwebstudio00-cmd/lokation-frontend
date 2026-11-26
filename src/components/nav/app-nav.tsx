@@ -9,7 +9,7 @@ import {
   ListTodo,
   ChartNoAxesCombined,
   ChevronRight,
-  HeartHandshake,
+
   Home,
   Inbox,
   KeyRound,
@@ -45,6 +45,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { rentalNavigation } from "@/lib/rental-navigation";
 import type { Rol } from "@/lib/types";
 
 type Sub = {
@@ -98,7 +99,7 @@ const ITEMS: Item[] = [
     soloAdmin: true,
     subs: [],
   },
-  {href:"/feedback",label:"Feedback",icon:Megaphone,soloAdmin:false,subs:[]},
+  {href:"/sugerencias-y-reportes",label:"Sugerencias y reportes",icon:Megaphone,soloAdmin:false,subs:[]},
   {href:"/captaciones",label:"Captaciones",icon:FileText,soloAdmin:false,subs:[]},
   {
     label: "WhatsApp",
@@ -110,14 +111,7 @@ const ITEMS: Item[] = [
       { href: "/whatsapp/conectar", label: "Conectar número" },
     ],
   },
-  { href: "/clientes", label: "Clientes", icon: HeartHandshake, soloAdmin: true, subs: [] },
-  { label: "Alquileres", icon: FileText, soloAdmin: true, subs: [
-    { href: "/alquileres", label: "Resumen" },
-    { href: "/alquileres/propiedades", label: "Propiedades administradas" },
-    { href: "/alquileres/contratos", label: "Contratos", incluye: ["/alquileres/contratos/"] },
-    { href: "/alquileres/mantenimiento", label: "Mantenimiento", incluye: ["/alquileres/mantenimiento/"] },
-    { href: "/alquileres/consultas", label: "Consultas y reclamos" },
-  ] },
+  { label: "Alquileres", icon: FileText, soloAdmin: true, subs: rentalNavigation },
   { href: "/tareas", label: "Tareas", icon: ListTodo, soloAdmin: false, subs: [] },
   { href: "/archivos", label: "Archivos", icon: FolderLock, soloAdmin: false, subs: [] },
   { href: "/equipo", label: "Equipo", icon: Users, soloAdmin: true, subs: [] },
@@ -152,20 +146,26 @@ export function AppNav({
   email,
   rol,
   tenantNombre,
-  consultasSinTomar,
+  consultasSinTomar,solicitudesPendientes,
 }: {
   nombre: string;
   email: string;
   rol: Rol;
   tenantNombre: string;
-  consultasSinTomar: number;
+  consultasSinTomar: number; solicitudesPendientes:number;
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile, state } = useSidebar();
-  const items = ITEMS.filter((i) => rol === "community"
-    ? ["Inicio","Propiedades","Tareas","Archivos","Feedback"].includes(i.label)
-    : !i.soloAdmin || esAdmin(rol)).map(i => rol === "community" && i.label === "Propiedades"
-      ? {...i,subs:i.subs.filter(s=>s.href === "/propiedades")} : i);
+  const items = ITEMS.flatMap((item) => {
+    if (rol === "agente" && item.label === "Alquileres") return [item];
+    if (rol === "community") {
+      if (item.label === "Propiedades") {
+        return [{ ...item, subs: item.subs.filter(sub => sub.href === "/propiedades") }];
+      }
+      return ["Inicio", "Tareas", "Archivos", "Sugerencias y reportes"].includes(item.label) ? [item] : [];
+    }
+    return !item.soloAdmin || esAdmin(rol) ? [item] : [];
+  });
 
   // En el celular el cajón tapa la pantalla: al tocar un link hay que cerrarlo.
   // En escritorio la barra es fija y no hay nada que cerrar.
@@ -237,7 +237,7 @@ export function AppNav({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent side="right" align="start" sideOffset={8}>
                         {item.subs.map((sub) => <DropdownMenuItem asChild key={sub.href}>
-                          <Link href={sub.href} prefetch={false} aria-current={subActivo(pathname, sub, item.subs) ? "page" : undefined}>{sub.label}</Link>
+                          <Link href={sub.href} prefetch={false} aria-current={subActivo(pathname, sub, item.subs) ? "page" : undefined}>{sub.label}{sub.href==="/alquileres/solicitudes"&&solicitudesPendientes>0?` (${solicitudesPendientes})`:""}</Link>
                         </DropdownMenuItem>)}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -284,7 +284,7 @@ export function AppNav({
                                     onClick={alNavegar}
                                     aria-current={activo ? "page" : undefined}
                                   >
-                                    <span>{sub.label}</span>
+                                    <span>{sub.label}{sub.href==="/alquileres/solicitudes"&&solicitudesPendientes>0?` (${solicitudesPendientes})`:""}</span>
                                   </Link>
                                 </SidebarMenuSubButton>
                               </SidebarMenuSubItem>

@@ -5,6 +5,8 @@ export type RentalContract = {
   endDate: string;
   monthlyRent: string;
   terms?: { commissionRate: string; commissionBasis: string; adjustmentMethod: string; frequencyMonths: number | null; fixedPercent: string | null }[];
+  outstanding?:string;
+  nextDue?:string|null;
   currentRent?: string;
   currentRentSince?: string;
   currency: "ARS" | "USD";
@@ -13,9 +15,9 @@ export type RentalContract = {
   closedAt: string | null;
   events?: { id: string; action: "edited" | "activated" | "finished" | "terms_changed";
     details: { note?: string }; actorId: string; createdAt: string }[];
-  property: { id: string; titulo: string; slug: string };
-  owner: { id: string; nombre: string };
-  tenantPerson: { id: string; nombre: string };
+  property: { id: string; titulo: string; slug: string; managed?: boolean };
+  owner: { id: string; nombre: string; canOpenProfile?: boolean };
+  tenantPerson: { id: string; nombre: string; canOpenProfile?: boolean };
 };
 
 export function contractDate(value: string) {

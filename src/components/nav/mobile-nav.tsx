@@ -79,7 +79,7 @@ export function MobileNav({ rol, count }: { rol: Rol; count: number }) {
 
   const community = rol === "community";
   const izquierda = community ? [IZQUIERDA[0], { href: "/tareas", label: "Tareas", icon: ListTodo, activo: (p: string) => p.startsWith("/tareas") }] : IZQUIERDA;
-  const acciones = community ? [{ href: "/feedback/sugerencias/nueva", label: "Publicar feedback", detalle: "Compartí una idea con la comunidad", icon: MessageSquarePlus }] : ACCIONES;
+  const acciones = community ? [{ href: "/sugerencias-y-reportes/sugerencias/nueva", label: "Enviar sugerencia", detalle: "Compartí una idea con la comunidad", icon: MessageSquarePlus }] : ACCIONES;
 
   const consultasActivo = pathname.startsWith("/consultas");
 

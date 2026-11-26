@@ -1,17 +1,8 @@
 "use client";
+import { useTheme } from "next-themes";
+import { Toaster as Sonner, type ToasterProps } from "sonner";
 
-import { Toaster as Sonner } from "sonner";
-
-function Toaster(props: React.ComponentProps<typeof Sonner>) {
-  return (
-    <Sonner
-      position="top-center"
-      toastOptions={{
-        style: { borderRadius: 0 },
-      }}
-      {...props}
-    />
-  );
+export function Toaster(props: ToasterProps) {
+  const { resolvedTheme } = useTheme();
+  return <Sonner theme={resolvedTheme === "dark" ? "dark" : "light"} position="top-center" {...props} />;
 }
-
-export { Toaster };

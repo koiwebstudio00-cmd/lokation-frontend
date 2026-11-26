@@ -145,7 +145,13 @@ export default async function PropiedadPage({
 
       {puedeGestionar && (
         <div className="rounded-xl flex flex-wrap items-center gap-2 border bg-background p-3">
+          {property.managed && (me?.rol==="admin"||me?.rol==="agente") && <Button asChild variant="outline"><Link href={`/alquileres/propiedades/${id}`}>Ver alquiler</Link></Button>}
           <EstadoSelect propertyId={property.id} estado={property.estado} />
+          {(me?.rol === "admin" || me?.rol === "agente") && (property.managed || property.operacion === "alquiler" || property.operacion === "ambos") && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}>Crear contrato de alquiler</Link>
+            </Button>
+          )}
           {esAdmin && (
             <DestacarButton propertyId={property.id} destacada={property.destacada} />
           )}

@@ -87,7 +87,7 @@ export function PhotoManager({
     }
   }
 
-  // La API borra el objeto en R2 y promueve la siguiente portada si hacía falta.
+  // La API borra el archivo y promueve la siguiente portada si hacía falta.
   async function handleDelete(image: PropertyImage) {
     setBusyId(image.id);
     const error = await deletePhoto(image.id, propertyId);

@@ -10,7 +10,7 @@ export async function loginRequest(path: "/v1/auth/login/start" | "/v1/auth/logi
   const store = await cookies();
   if (data.twoFactorRequired === true && typeof data.challenge === "string") {
     store.set(pendingCookie, data.challenge, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 300 });
-    return "/login/verificar";
+    return "/ingresar/verificar";
   }
   if (!data.user || (data.user.rol === "super_admin") !== false) throw new Error("Esta cuenta no tiene acceso a este panel.");
   await persistLoginResponse(response);

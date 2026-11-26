@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Building2, FileText, LayoutDashboard, MessageSquare, Receipt, Wallet, Wrench, Zap } from "lucide-react";
+import { Building2, FileText, LayoutDashboard, MessageSquare, Receipt, Wallet, Zap } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarInset, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { NavUser } from "@/components/nav/nav-user";
 import { ThemeSwitcher } from "@/components/nav/theme-switcher";
@@ -13,7 +13,7 @@ import { portalLogout } from "@/actions/rental-portal";
 import type { PortalBrand } from "@/lib/rental-portal";
 
 export type PortalNavigationContract = { id: string; title: string; role: "inquilino" | "propietario"; status: string };
-export const portalSections = ["resumen", "contrato", "pagos", "documentos", "servicios", "mantenimiento", "consultas"] as const;
+export const portalSections = ["resumen", "contrato", "pagos", "documentos", "servicios", "solicitudes"] as const;
 export type PortalSection = typeof portalSections[number];
 
 export function PortalIdentity({ brand }: { brand: PortalBrand }) {
@@ -61,8 +61,7 @@ function PortalShellContent({ brand, slug, email, nombre, contracts, children }:
     { key: "pagos", title: current?.role === "propietario" ? "Liquidaciones y cargos" : "Cargos y pagos", icon: Wallet },
     { key: "documentos", title: "Documentos", icon: FileText },
     { key: "servicios", title: "Servicios", icon: Zap },
-    { key: "mantenimiento", title: "Mantenimiento", icon: Wrench },
-    { key: "consultas", title: "Consultas y reclamos", icon: MessageSquare },
+    { key: "solicitudes", title: "Solicitudes", icon: MessageSquare },
   ];
   function navLink(href: string, title: string, Icon: typeof Building2, active: boolean) {
     return <SidebarMenuItem key={href}><SidebarMenuButton asChild isActive={active} tooltip={title}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { useRef, useState } from "react";
 import { CheckCircle2, CircleHelp, Clock3, Eye, MessageSquare, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -31,7 +32,7 @@ export function PortalInquiries({ slug, contractId, propertyTitle, active, inqui
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = inquiries.find((item) => item.id === selectedId);
   const theme = usePortalTheme();
-  return <section className="space-y-5 rounded-2xl border bg-background p-5 shadow-sm sm:p-6">
+  return <Card className="space-y-5 rounded-2xl bg-background p-5 shadow-sm sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><h2 className="text-lg font-semibold">Registro de consultas</h2><p className="mt-1 text-sm text-muted-foreground">Seguí el estado y consultá la respuesta de tu inmobiliaria.</p></div>
       {active && <Dialog open={creating} onOpenChange={setCreating}>
@@ -48,15 +49,15 @@ export function PortalInquiries({ slug, contractId, propertyTitle, active, inqui
       <TableCell className="min-w-44 max-w-sm whitespace-normal font-medium break-words">{item.title}</TableCell>
       <TableCell>{item.category === "reclamo" ? "Reclamo" : "Consulta"}</TableCell><TableCell>{contractDate(item.createdAt)}</TableCell><TableCell><InquiryStatus status={item.status} /></TableCell>
       <TableCell className="text-right"><Button variant="outline" size="sm" aria-label={`Ver detalle: ${item.title}`} onClick={(event) => { detailTrigger.current = event.currentTarget; setSelectedId(item.id); }}><Eye className="size-4" aria-hidden="true" />Ver detalle</Button></TableCell>
-    </TableRow>)}</TableBody></Table> : <div className="rounded-xl border border-dashed p-8 text-center"><MessageSquare className="mx-auto mb-3 size-7 text-muted-foreground" aria-hidden="true" /><p className="font-medium">Todavía no hay consultas</p><p className="mt-1 text-sm text-muted-foreground">{active ? "Usá Nueva consulta para contactar a tu inmobiliaria." : "No se registraron consultas para este contrato."}</p></div>}
+    </TableRow>)}</TableBody></Table> : <Card className="border-dashed p-8 text-center"><MessageSquare className="mx-auto mb-3 size-7 text-muted-foreground" aria-hidden="true" /><p className="font-medium">Todavía no hay consultas</p><p className="mt-1 text-sm text-muted-foreground">{active ? "Usá Nueva consulta para contactar a tu inmobiliaria." : "No se registraron consultas para este contrato."}</p></Card>}
     <Dialog open={!!selected} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
       <DialogContent style={theme} onCloseAutoFocus={(event) => { event.preventDefault(); detailTrigger.current?.focus(); }} className="rounded-xl sm:max-w-2xl"><DialogHeader><DialogTitle className="break-words pr-5">{selected?.title}</DialogTitle><DialogDescription>Detalle de la consulta · {propertyTitle}</DialogDescription></DialogHeader>
         {selected && <div className="space-y-5"><dl className="grid gap-4 text-sm sm:grid-cols-3"><div><dt className="mb-1 text-muted-foreground">Estado actual</dt><dd><InquiryStatus status={selected.status} /></dd></div><div><dt className="mb-1 text-muted-foreground">Tipo</dt><dd>{selected.category === "reclamo" ? "Queja o reclamo" : "Consulta"}</dd></div><div><dt className="mb-1 text-muted-foreground">Fecha de creación</dt><dd>{contractDate(selected.createdAt)}</dd></div></dl>
-          <div className="rounded-xl border p-4"><h3 className="mb-2 text-sm font-semibold">Tu mensaje</h3><p className="whitespace-pre-wrap break-words text-sm leading-6">{selected.description}</p></div>
-          <div className="rounded-xl border bg-muted/40 p-4"><h3 className="mb-2 text-sm font-semibold">Respuesta de la inmobiliaria</h3><p className="whitespace-pre-wrap break-words text-sm leading-6">{selected.response || "Todavía no hay una respuesta registrada."}</p></div>
+          <Card className="p-4"><h3 className="mb-2 text-sm font-semibold">Tu mensaje</h3><p className="whitespace-pre-wrap break-words text-sm leading-6">{selected.description}</p></Card>
+          <Card className="bg-muted/40 p-4"><h3 className="mb-2 text-sm font-semibold">Respuesta de la inmobiliaria</h3><p className="whitespace-pre-wrap break-words text-sm leading-6">{selected.response || "Todavía no hay una respuesta registrada."}</p></Card>
           <p className="break-all text-xs text-muted-foreground">Referencia: {selected.id}</p>
         </div>}
       </DialogContent>
     </Dialog>
-  </section>;
+  </Card>;
 }

@@ -24,7 +24,7 @@ export default function RecuperarPage() {
         </div>
       </AuthForm>
       <p className="text-sm">
-        <Link href="/login" className="text-primary hover:underline">
+        <Link href="/ingresar" className="text-primary hover:underline">
           Volver a iniciar sesión
         </Link>
       </p>

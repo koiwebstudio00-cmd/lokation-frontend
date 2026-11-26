@@ -56,7 +56,7 @@ function LinkInvalido() {
         administrador que te invite de nuevo.
       </p>
       <p className="text-sm">
-        <Link href="/login" className="text-primary hover:underline">
+        <Link href="/ingresar" className="text-primary hover:underline">
           Ir a iniciar sesión
         </Link>
       </p>

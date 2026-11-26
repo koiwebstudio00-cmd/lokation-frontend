@@ -1,5 +1,7 @@
 # PRD — MVP: Registro de vendedores y propiedades
 
+> **Nota 2026-11-26.** Supabase y Cloudflare R2 ya no forman parte del proyecto: no quedan código, variables ni scripts que dependan de ellos. Sus menciones en este documento son históricas.
+
 > **Histórico.** Alcance del MVP original sobre Supabase. El producto siguió creciendo (sitio público, roles, invitaciones, multi-tenant) y el backend es propio. Se conserva como registro.
 
 **Producto:** Sistema interno Inmobiliaria Lamelas · **Cliente:** Koi Studio · **Fecha:** Julio 2026 · **Versión:** 1.0

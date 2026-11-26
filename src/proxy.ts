@@ -10,13 +10,13 @@ import {
 } from "@/lib/session-cookies";
 
 /** Rutas que se pueden ver sin sesión. */
-const PUBLIC_PATHS = ["/login", "/recuperar", "/actualizar-clave", "/aceptar-invitacion"];
+const PUBLIC_PATHS = ["/ingresar", "/recuperar", "/actualizar-clave", "/aceptar-invitacion"];
 
 /**
  * Renueva la sesión contra la API. Es el único lugar del panel que puede
  * hacerlo bien: el middleware siempre puede escribir cookies, una página no.
  *
- * Si falla no borramos nada — sin access el usuario va a /login igual, y
+ * Si falla no borramos nada — sin access el usuario va a /ingresar igual, y
  * conservar el refresh evita cerrarle la sesión por un error momentáneo de red.
  */
 async function renew(refreshToken: string): Promise<ParsedCookie[]> {
@@ -63,7 +63,7 @@ export async function proxy(request: NextRequest) {
   let response: NextResponse;
 
   if (!hasSession && !isPublic) {
-    response = NextResponse.redirect(new URL("/login", request.url));
+    response = NextResponse.redirect(new URL("/ingresar", request.url));
   } else if (hasSession && isPublic && !searchParams.has("token")) {
     // Con sesión abierta no tiene sentido volver al login. La excepción es
     // llegar con un token en la URL: ahí el link (invitación o cambio de

@@ -4,6 +4,16 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --status-success-bg: oklch(0.94 0.041999999999999996 150);
+  --status-success-fg: oklch(0.35 0.12 150);
+  --status-warning-bg: oklch(0.94 0.0455 78);
+  --status-warning-fg: oklch(0.35 0.13 78);
+  --status-danger-bg: oklch(0.94 0.055999999999999994 28);
+  --status-danger-fg: oklch(0.35 0.16 28);
+  --status-info-bg: oklch(0.94 0.0455 250);
+  --status-info-fg: oklch(0.35 0.13 250);
+  --status-neutral-bg: oklch(0.94 0.0052499999999999995 245);
+  --status-neutral-fg: oklch(0.35 0.015 245);
   --background: oklch(0.9818 0.0054 95.0986);
   --foreground: oklch(0.3438 0.0269 95.7226);
   --card: oklch(0.9818 0.0054 95.0986);
@@ -20,7 +30,7 @@
   --muted-foreground: oklch(0.6059 0.0075 97.4233);
   --accent: oklch(0.9245 0.0138 92.9892);
   --accent-foreground: oklch(0.2671 0.0196 98.9390);
-  --destructive: oklch(0.1908 0.0020 106.5859);
+  --destructive: oklch(0.577 0.245 27.3);
   --destructive-foreground: oklch(1.0000 0 0);
   --warning: #d97706;
   --info: #2563eb;
@@ -30,22 +40,22 @@
   --radius: 0.5rem;
 
   /* badges de estado de propiedad */
-  --estado-disponible-bg: #d2eedd;
-  --estado-disponible-fg: #07481f;
-  --estado-reservada-bg: #fef3c7;
-  --estado-reservada-fg: #92400e;
-  --estado-vendida-bg: #dbeafe;
-  --estado-vendida-fg: #1e40af;
+  --estado-disponible-bg: var(--status-success-bg);
+  --estado-disponible-fg: var(--status-success-fg);
+  --estado-reservada-bg: var(--status-warning-bg);
+  --estado-reservada-fg: var(--status-warning-fg);
+  --estado-vendida-bg: var(--status-info-bg);
+  --estado-vendida-fg: var(--status-info-fg);
 
   /* badges de estado de consulta (CRM) */
-  --lead-nueva-bg: #dbeafe;
-  --lead-nueva-fg: #1e40af;
-  --lead-contacto-bg: #fef3c7;
-  --lead-contacto-fg: #92400e;
-  --lead-ganada-bg: #d2eedd;
-  --lead-ganada-fg: #07481f;
-  --lead-perdida-bg: #f1f2f1;
-  --lead-perdida-fg: #4b524e;
+  --lead-nueva-bg: var(--status-info-bg);
+  --lead-nueva-fg: var(--status-info-fg);
+  --lead-contacto-bg: var(--status-warning-bg);
+  --lead-contacto-fg: var(--status-warning-fg);
+  --lead-ganada-bg: var(--status-success-bg);
+  --lead-ganada-fg: var(--status-success-fg);
+  --lead-perdida-bg: var(--status-neutral-bg);
+  --lead-perdida-fg: var(--status-neutral-fg);
 
   --sidebar: oklch(0.9663 0.0080 98.8792);
   --sidebar-foreground: oklch(0.3590 0.0051 106.6524);
@@ -250,6 +260,16 @@ body {
 }
 
 .dark {
+  --status-success-bg: oklch(0.3 0.041999999999999996 150);
+  --status-success-fg: oklch(0.89 0.12 150);
+  --status-warning-bg: oklch(0.3 0.0455 78);
+  --status-warning-fg: oklch(0.89 0.13 78);
+  --status-danger-bg: oklch(0.3 0.055999999999999994 28);
+  --status-danger-fg: oklch(0.89 0.16 28);
+  --status-info-bg: oklch(0.3 0.0455 250);
+  --status-info-fg: oklch(0.89 0.13 250);
+  --status-neutral-bg: oklch(0.3 0.0052499999999999995 245);
+  --status-neutral-fg: oklch(0.89 0.015 245);
   --background: oklch(0.2679 0.0036 106.6427);
   --foreground: oklch(0.8074 0.0142 93.0137);
   --card: oklch(0.2679 0.0036 106.6427);

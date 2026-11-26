@@ -4,21 +4,16 @@ import { confirmPhotos, presignPhotos } from "@/actions/images";
 import { resizeImage } from "@/lib/resize-image";
 
 /**
- * Sube fotos a R2 con URLs firmadas.
+ * Sube fotos al almacenamiento de la API con URLs firmadas.
  *
  * 1. Le pedimos a la API una URL firmada por foto.
- * 2. El navegador manda cada archivo directo a R2. Es el único lugar donde el
- *    front habla con algo que no sea Next: R2 no usa cookies, así que no
- *    necesita el intermediario.
+ * 2. El navegador manda cada archivo directo a /media/upload. Es el único lugar
+ *    donde el front habla con la API sin pasar por Next: la firma de la URL
+ *    autoriza la subida, así que no hacen falta cookies.
  * 3. Confirmamos las que llegaron. La API asigna orden y portada.
  *
  * Si una foto falla, las demás siguen: se confirman solo las subidas.
  */
-
-/** Sin credenciales de R2 el backend devuelve una URL de mentira (modo dev). */
-function isStub(url: string): boolean {
-  return url.includes("/dev-r2-upload/");
-}
 
 export async function uploadPropertyPhotos(
   propertyId: string,
@@ -41,15 +36,13 @@ export async function uploadPropertyPhotos(
     }
     try {
       const blob = await resizeImage(file);
-      if (!isStub(slot.upload_url)) {
-        const res = await fetch(slot.upload_url, {
-          method: "PUT",
-          headers: { "Content-Type": "image/webp" },
-          body: blob,
-        });
-        if (!res.ok) throw new Error(`R2 respondió ${res.status}`);
-      }
-      subidas.push(slot.r2_key);
+      const res = await fetch(slot.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": "image/webp" },
+        body: blob,
+      });
+      if (!res.ok) throw new Error(`La subida respondió ${res.status}`);
+      subidas.push(slot.storage_key);
     } catch {
       failed++;
     }

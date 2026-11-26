@@ -56,7 +56,7 @@ export async function acceptInvitation(
 export async function signOut() {
   await endSession();
   revalidatePath("/", "layout");
-  redirect("/login");
+  redirect("/ingresar");
 }
 
 export async function recoverPassword(
@@ -93,5 +93,5 @@ export async function updatePassword(
     return { error: message(error, "No pudimos actualizar la contraseña. Pedí un link nuevo.") };
   }
 
-  redirect("/login?clave=actualizada");
+  redirect("/ingresar?clave=actualizada");
 }

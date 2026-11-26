@@ -1,100 +1,64 @@
-# Arquitectura — MVP Registro de Propiedades
+# Arquitectura — Panel de Cubiko AI (`front`)
 
-> **Histórico (MVP sobre Supabase).** El proyecto migró a un backend propio: la arquitectura vigente está en `../back-lamelas/docs/` y en el `CLAUDE.md` de este repo. Este documento se conserva como registro de las decisiones originales.
+**Revisión:** 2026-11-26 · Reemplaza la versión histórica que describía el MVP sobre Supabase. Supabase y Cloudflare R2 ya no forman parte del proyecto.
 
-**Referencia:** `prd-mvp-registro-propiedades.md` · **Fecha:** Julio 2026
+## 1. Visión
 
-## 1. Visión general
-
-Aplicación web full-stack con Next.js 15 hospedada en Vercel y Supabase como backend completo (Postgres, Auth, Storage). Sin backend propio: el cliente y los Server Components hablan directo con Supabase; la seguridad se garantiza con Row Level Security (RLS).
-
-```
-┌──────────────────────────────┐
-│  Browser (móvil / desktop)   │
-└──────────────┬───────────────┘
-               │ HTTPS
-┌──────────────▼───────────────┐        ┌─────────────────────────┐
-│  Next.js 15 (Vercel)         │        │  Supabase               │
-│  - App Router, TS            │◄──────►│  - Postgres (+ RLS)     │
-│  - Server Components / RSC   │        │  - Auth (email+pass)    │
-│  - Server Actions (mutations)│        │  - Storage (fotos)      │
-│  - Middleware (sesión)       │        └─────────────────────────┘
-└──────────────────────────────┘
-```
+El panel es un cliente del backend propio (`back`, API Express + Prisma + PostgreSQL con RLS). No tiene base de datos ni almacenamiento propios: toda la autorización real vive en la API y en las políticas RLS de Postgres. Cada pantalla obtiene marca, contenido y permisos de la inmobiliaria (tenant) actual.
 
 ## 2. Stack
 
 | Capa | Tecnología |
 |---|---|
-| Framework | Next.js 15, App Router, TypeScript |
-| UI | Tailwind CSS + shadcn/ui |
-| Backend | Supabase (Postgres, Auth, Storage) |
-| Cliente Supabase | `@supabase/supabase-js` + `@supabase/ssr` |
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| UI | Tailwind CSS 4, shadcn/ui sobre Radix, lucide-react, sonner |
 | Validación | Zod (formularios y Server Actions) |
-| Hosting | Vercel |
+| Login con Google | Better Auth, sólo para el paso de OAuth; la sesión y los permisos son de la API |
+| Mapas | Leaflet |
+| Backend | API propia (`API_URL`), sesión en cookies httpOnly con CSRF |
+| Archivos | Disco del VPS, a través de la API |
 
-## 3. Estructura del proyecto
+## 3. Cómo habla el panel con la API
+
+```text
+Navegador → Server Components / Server Actions de Next → API (/v1)
+               (reenvían las cookies de sesión y el token CSRF)
+
+Navegador → URL firmada emitida por la API → API /media/upload   (fotos y adjuntos)
+Navegador → ticket firmado emitido por la API → API              (documentos privados)
+```
+
+- `src/lib/api.ts` (`apiFetch`) corre sólo en el servidor y reenvía las cookies del usuario. El navegador no llama a `/v1` directamente.
+- `src/proxy.ts` protege el grupo `(app)`, renueva la sesión con el refresh token y deja pasar las rutas públicas, `/api/auth/*` y el portal.
+- Las mutaciones son Server Actions en `src/actions/`; las lecturas, funciones de `src/lib/queries.ts` usadas desde Server Components.
+
+## 4. Archivos
+
+**Fotos de propiedades y adjuntos de reportes.** Flujo de tres pasos (`src/lib/upload-photos.ts`, `src/lib/upload-attachments.ts`):
+
+1. Una Server Action pide a la API una URL firmada por archivo (`presign`). La respuesta trae `storage_key` y `upload_url`.
+2. El navegador redimensiona la imagen (máx. 1600 px, WebP con caída a JPEG; `src/lib/resize-image.ts`) y hace `PUT` a `upload_url`, que apunta a `/media/upload` de la API. La firma autoriza la subida sin cookies.
+3. Otra Server Action confirma las claves subidas; la API verifica que el archivo exista, asigna orden y portada.
+
+La API devuelve la URL absoluta de cada foto (`{LOCAL_STORAGE_URL}/{storage_key}`). `next.config.ts` sirve las imágenes sin optimizar y deriva `remotePatterns` de `API_URL` / `NEXT_PUBLIC_API_URL` con la ruta `/media/**`.
+
+**Documentos privados** (contratos, legajos, bóveda). `src/lib/upload-private-file.ts` pide un ticket a la API mediante una Server Action y envía el archivo directo a la URL temporal que devuelve, sin cookies. La descarga pasa por rutas del panel (`/api/documentos/[id]`, `/portal/[slug]/documentos/[id]/descargar`) que consultan la API con la sesión del usuario.
+
+## 5. Estructura
 
 ```
 src/
-├── app/
-│   ├── (auth)/
-│   │   ├── login/page.tsx
-│   │   ├── registro/page.tsx
-│   │   └── recuperar/page.tsx
-│   ├── (app)/                    # requiere sesión (layout con guard)
-│   │   ├── propiedades/
-│   │   │   ├── page.tsx          # listado general + filtros
-│   │   │   ├── nueva/page.tsx
-│   │   │   └── [id]/
-│   │   │       ├── page.tsx      # detalle
-│   │   │       └── editar/page.tsx
-│   │   └── mis-propiedades/page.tsx
-│   └── layout.tsx
-├── components/                    # UI compartida
-├── lib/
-│   ├── supabase/                 # clients (browser, server, middleware)
-│   ├── validations/              # schemas Zod
-│   └── types.ts                  # tipos generados de la BD
-├── actions/                      # Server Actions (mutations)
-└── middleware.ts                  # refresh de sesión + protección de rutas
+  app/
+    (auth)/        # ingresar, recuperar, actualizar clave, aceptar invitación
+    (app)/         # panel autenticado; (admin)/ y (fichas)/ agrupan pantallas por permiso
+    portal/[slug]/ # portal de inquilinos y propietarios
+    api/           # Better Auth y descargas de documentos
+  actions/         # Server Actions (mutaciones contra la API)
+  components/      # UI por dominio + components/ui (shadcn)
+  lib/             # transporte a la API, queries, tipos, permisos, subidas
+  proxy.ts         # protección de rutas y renovación de sesión
 ```
 
-## 4. Decisiones clave
+## 6. Variables de entorno
 
-- **RLS como capa de autorización.** Toda regla de acceso vive en Postgres (ver `schema.sql`). El código de UI nunca es la única barrera.
-- **Server Actions para mutations** (crear/editar/eliminar propiedad), validadas con Zod server-side. Lecturas vía Server Components con el cliente server de Supabase.
-- **Auth con Supabase Auth** (email + contraseña, recuperación incluida). Sesión gestionada con `@supabase/ssr` y cookies; `middleware.ts` refresca tokens y protege el grupo `(app)`.
-- **Fotos en Supabase Storage**, bucket `property-images`, path `{property_id}/{uuid}.webp`. Subida directa desde el browser (signed upload) para no pasar archivos por Vercel. Redimensionado client-side antes de subir (canvas, máx. 1600px) — evita funciones server de procesamiento en el MVP. Render con `next/image`.
-- **Multi-tenant desde el día 1 en datos, no en código:** `tenant_id` en todas las tablas con un tenant fijo (Lamelas). Sin selector de tenant, sin subdominios.
-- **Un solo rol.** No hay tabla de roles ni checks de permisos más allá de "dueño edita lo suyo".
-
-## 5. Flujos
-
-**Registro/Login:** formulario → Supabase Auth → trigger en BD crea fila en `users` (profile) → redirect a `/propiedades`.
-
-**Alta de propiedad:** form (campos obligatorios: título, operación, tipo, precio) → Server Action valida con Zod → insert en `properties` → pantalla de fotos → subida directa a Storage → filas en `property_images`.
-
-**Listado:** Server Component consulta `properties` con filtros por query params (operación, tipo, estado, vendedor, búsqueda por título/dirección) + join a portada y vendedor.
-
-## 6. Entornos y configuración
-
-| Entorno | Supabase | Deploy |
-|---|---|---|
-| Desarrollo | proyecto Supabase `dev` (o local con CLI) | `next dev` |
-| Producción | proyecto Supabase `prod` | Vercel (main) |
-
-Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (solo server, solo si se necesita). Migraciones con Supabase CLI (`supabase/migrations/`).
-
-## 7. Rendimiento y seguridad
-
-- Listado paginado (24 por página), índices en columnas de filtro.
-- Imágenes: WebP, tamaños via `next/image`, portada con `priority`.
-- RLS activo en todas las tablas y en Storage; anon key expuesta es segura por diseño si RLS está bien definido.
-- Rate limiting de auth lo maneja Supabase.
-
-## 8. Preparación post-MVP
-
-- Roles: agregar columna `role` a `users` + policies por rol (aprobaciones, admin).
-- Sitio público: nuevas rutas `(public)` con ISR leyendo solo propiedades `publicada` (requiere agregar ese estado).
-- Multi-tenant real: resolver tenant por subdominio en middleware; las policies ya filtran por `tenant_id`.
+Ver `.env.example`. Las principales: `API_URL` (sólo servidor), `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_PUBLIC_SITE_URL` y las de Better Auth/Google. No hay variables de almacenamiento en el panel: dónde se guardan los archivos lo decide la API (`LOCAL_STORAGE_DIR`, `LOCAL_STORAGE_URL`).

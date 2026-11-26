@@ -7,15 +7,15 @@ import { redirect } from "next/navigation";
 import { ThemeSwitcher } from "@/components/nav/theme-switcher";
 import { AppNav } from "@/components/nav/app-nav";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { getCurrentUser } from "@/lib/api";
+import { apiFetch,getCurrentUser } from "@/lib/api";
 import { getConsultasSinTomarCount } from "@/lib/queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // El middleware ya frena a quien no tiene sesión; esto cubre el caso de un
   // access vencido entre medio y le da a la navegación el rol para filtrarse.
   const me = await getCurrentUser();
-  if (!me) redirect("/login");
-  const consultasSinTomar = me.rol === "community" ? 0 : await getConsultasSinTomarCount();
+  if (!me) redirect("/ingresar");
+  const [consultasSinTomar, solicitudes]=await Promise.all([me.rol==="community"?0:getConsultasSinTomarCount(),["admin","agente"].includes(me.rol)?apiFetch<{meta:{total:number}}>("/v1/rental-requests?awaiting_team=true&status=abiertas"):null]);
 
   // `sidebar_state` la escribe el propio SidebarProvider al abrir o cerrar la
   // barra. Leerla acá, en el server, evita que la primera pintura muestre la
@@ -30,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         email={me.email}
         rol={me.rol}
         tenantNombre={me.tenant?.nombre ?? "Cubiko AI"}
+        solicitudesPendientes={solicitudes?.meta.total??0}
         consultasSinTomar={consultasSinTomar}
       />
       <SidebarInset className="min-w-0 bg-muted/50 md:bg-background">

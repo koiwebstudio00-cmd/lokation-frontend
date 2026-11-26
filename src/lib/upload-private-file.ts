@@ -10,7 +10,7 @@ async function upload(mode: "vault" | "contract", contractId: string | undefined
   try {
     // Only metadata crosses the Server Action boundary; File stays in this browser.
     const ticket = await prepareDocumentUpload({...(text("folderId") ? {folderId:text("folderId")} : {}),mode,title:text("title"),kind:text("kind"),originalName:file.name.slice(0,255),size:file.size,
-      ...(mode === "contract" ? {contractId,visibility:text("visibility")} : linkedContract ? {contractId:linkedContract,personId:text("personId"),dossierKind:text("dossierKind")} : {})});
+      ...(mode === "contract" ? {contractId,visibility:text("visibility"),subjectPersonId:text("subjectPersonId")||undefined} : linkedContract ? {contractId:linkedContract,personId:text("personId"),dossierKind:text("dossierKind")} : {})});
     if(ticket.error || !ticket.url || !ticket.token) return {error:ticket.error ?? "No pudimos autorizar la carga."};
     const response = await fetch(ticket.url,{method:"POST",credentials:"omit",headers:{Authorization:`Bearer ${ticket.token}`,"Content-Type":mode === "contract" ? "application/pdf" : "application/octet-stream"},body:file});
     if(!response.ok) {

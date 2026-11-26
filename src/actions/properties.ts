@@ -103,7 +103,7 @@ export async function createProperty(
   try {
     const { property } = await apiFetch<{ property: { id: string } }>("/v1/properties", {
       method: "POST",
-      body: altaRapida(parsed.data),
+      body: { ...altaRapida(parsed.data), administrationOnly: formData.get("no_publicar")==="si" },
     });
     id = property.id;
   } catch (error) {
@@ -202,7 +202,7 @@ export async function updateDestacada(
 }
 
 /**
- * Borra la propiedad. La API se encarga de las fotos en R2 y de que solo el
+ * Borra la propiedad. La API se encarga de borrar las fotos y de que solo el
  * dueño pueda hacerlo. Devuelve el error, o redirige si salió bien.
  */
 export async function deleteProperty(id: string): Promise<string | null> {
