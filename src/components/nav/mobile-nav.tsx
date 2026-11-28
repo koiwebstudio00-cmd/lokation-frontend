@@ -30,6 +30,7 @@ const OCULTA_EN = [
   /^\/consultas\/nueva$/,
   /^\/captaciones\/nueva$/,
   /^\/captaciones\/[^/]+\/editar$/,
+  /^\/alquileres\/contratos\/nuevo$/,
 ];
 
 type Destino = {

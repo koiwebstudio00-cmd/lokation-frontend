@@ -1,0 +1,56 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ApiError, apiFetch } from "@/lib/api";
+import { searchRentalOptions } from "./rental-options";
+
+export type WizardOption = { value: string; label: string; description?: string };
+export type OptionKind = "property" | "propietario" | "inquilino" | "garante" | "client";
+
+/** Opciones de los combobox del asistente (búsqueda en el servidor). */
+export async function wizardOptions(kind: OptionKind, q: string): Promise<{ options: WizardOption[]; error?: string }> {
+  const result = await searchRentalOptions(kind, q, 1);
+  return {
+    error: result.error,
+    options: result.options.map((o) => {
+      const [label, ...rest] = o.label.split(" · ");
+      return { value: o.id, label, description: rest.join(" · ") || undefined };
+    }),
+  };
+}
+
+export type PropertyInfo = {
+  owners: { person_id: string; nombre: string | null; percentage: string; contact: boolean }[];
+  fee: string | null;
+  busy: boolean;
+};
+
+/** Titularidad vigente y comisión de la categoría de una propiedad existente. */
+export async function propertyInfo(id: string): Promise<PropertyInfo | { error: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "La propiedad no es válida." };
+  try {
+    const data = await apiFetch<{ owners: PropertyInfo["owners"]; fee: string | null; contracts: { status: string }[] }>(
+      `/v1/rental-properties/${id}/rental`);
+    return { owners: data.owners, fee: data.fee, busy: data.contracts.some((c) => c.status === "vigente" || c.status === "por_vencer") };
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos leer la propiedad." };
+  }
+}
+
+/** Crea el alquiler en una sola operación (borrador o activo) y abre su ficha. */
+export async function createRental(payload: Record<string, unknown>): Promise<{ error?: string }> {
+  let id: string;
+  try {
+    const result = await apiFetch<{ contract: { id: string } }>("/v1/rental-contracts", { method: "POST", body: payload });
+    id = result.contract.id;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const detail = error.details?.[0]?.message;
+      return { error: detail && error.status === 400 ? detail : error.message };
+    }
+    return { error: "No pudimos crear el alquiler. Probá de nuevo." };
+  }
+  revalidatePath("/alquileres", "layout");
+  redirect(`/alquileres/contratos/${id}?creado=1`);
+}

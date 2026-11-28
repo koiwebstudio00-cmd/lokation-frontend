@@ -147,7 +147,7 @@ export default async function ContractsPage({
         description={`${counts.todos} ${counts.todos === 1 ? "contrato" : "contratos"}`}
         primary={
           <Button asChild>
-            <Link href="/alquileres/contratos/nuevo">
+            <Link href={q.propiedad ? `/alquileres/contratos/nuevo?propiedad=${q.propiedad}` : "/alquileres/contratos/nuevo"}>
               <Plus />
               Nuevo alquiler
             </Link>
@@ -198,10 +198,10 @@ export default async function ContractsPage({
               {counts.todos === 0 && !filtered ? "Cargá el primero para ver acá su estado y cobros." : "Probá con otro estado o quitá algún filtro."}
             </EmptyDescription>
           </EmptyHeader>
-          {counts.todos === 0 && !filtered && (
+          {((counts.todos === 0 && !filtered) || q.propiedad) && (
             <EmptyContent>
               <Button asChild>
-                <Link href="/alquileres/contratos/nuevo">Nuevo alquiler</Link>
+                <Link href={q.propiedad ? `/alquileres/contratos/nuevo?propiedad=${q.propiedad}` : "/alquileres/contratos/nuevo"}>Nuevo alquiler</Link>
               </Button>
             </EmptyContent>
           )}

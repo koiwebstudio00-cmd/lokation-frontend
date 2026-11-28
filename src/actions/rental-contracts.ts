@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api";
+import { parseAmount } from "@/lib/rental-labels";
 
 export type ContractFormState = { error?: string };
 
@@ -100,8 +101,8 @@ const rescindForm = z.object({
   effective_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elegí la fecha de la rescisión."),
   terminated_by: z.enum(["inquilino", "propietario", "mutuo"], { message: "Elegí quién rescinde." }),
   reason: z.string().trim().min(5, "Contá el motivo en al menos 5 caracteres.").max(1000),
-  penalty_amount: z.string().trim().transform((v) => v.replace(/\./g, "").replace(",", "."))
-    .refine((v) => v === "" || /^\d{1,12}(\.\d{1,2})?$/.test(v), "Ingresá un importe válido, por ejemplo 50.000,00.")
+  penalty_amount: z.string().transform(parseAmount)
+    .refine((v) => v !== "invalid", "Ingresá un importe válido, por ejemplo 50.000,00.")
     .optional(),
 });
 

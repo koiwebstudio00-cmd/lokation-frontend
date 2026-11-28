@@ -122,3 +122,16 @@ export const ACTIVITY_TYPES = [
   { value: "documentos", label: "Documentos" },
   { value: "solicitudes", label: "Solicitudes" },
 ];
+
+/**
+ * Importe escrito en formato argentino a decimal de la API.
+ * «420.000,50», «385.000» y «420000.50» → «420000.50» / «385000» / «420000.50».
+ * Devuelve "" si está vacío e "invalid" si no se entiende.
+ */
+export function parseAmount(value: string) {
+  const clean = value.trim().replace(/\s/g, "");
+  if (!clean) return "";
+  const normalized = clean.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(clean)
+    ? clean.replace(/\./g, "").replace(",", ".") : clean;
+  return /^\d{1,12}(\.\d{1,2})?$/.test(normalized) ? normalized : "invalid";
+}
