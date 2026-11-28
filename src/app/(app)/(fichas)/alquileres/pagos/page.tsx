@@ -10,21 +10,13 @@ import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
-import { ReceivedList, ReceiptUpload, SettlementPay, type Received } from "@/components/rentals/payment-detail";
+import { ReceivedList, type Received } from "@/components/rentals/payment-detail";
+import { SettlementList, type Settlement } from "@/components/rentals/settlement-list";
 import { StatusFilter } from "@/components/rentals/status-filter";
 import type { PeriodoCartera, Resultado } from "@/lib/cartera";
-import { PAYMENT_METHODS, formatDay, formatMoney, periodo, saldoBadge, todayAR, type BadgeVariant } from "@/lib/rental-labels";
+import { PAYMENT_METHODS, formatDay, formatMoney, periodo, saldoBadge, todayAR } from "@/lib/rental-labels";
 
 export const metadata = { title: "Pagos — Cubiko AI" };
-
-type Settlement = {
-  id: string; contract_id: string; period: string; property: string; owner: string | null; gross: string; commission: string;
-  expenses: string; net: string; currency: string; status: string; paid_at: string | null;
-  attachments: { id: string; name: string; mime: string; kind: string }[];
-};
-const SETTLEMENT_STATE: Record<string, [string, BadgeVariant]> = {
-  preparada: ["Por pagar", "warning"], pagada: ["Pagado", "success"], cancelada: ["Cancelado", "secondary"],
-};
 
 /** Últimos 12 meses (valor aaaa-mm). */
 function lastMonths() {
@@ -186,50 +178,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </Empty>
       ) : (
         <>
-          <ItemGroup className="rounded-lg border bg-card">
-            {settlements.data.map((s, i) => {
-              const [label, variant] = SETTLEMENT_STATE[s.status] ?? [s.status, "secondary" as const];
-              const invoice = s.attachments.find((a) => a.kind === "factura");
-              const receipt = s.attachments.find((a) => a.kind === "comprobante");
-              return (
-                <div key={s.id}>
-                  {i > 0 && <ItemSeparator />}
-                  <Item size="sm">
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="w-full truncate">{s.owner ?? "Propietario"} · {periodo(s.period)}</ItemTitle>
-                      <ItemDescription className="truncate">
-                        <Link href={`/alquileres/contratos/${s.contract_id}?tab=pagos`} className="hover:underline">{s.property}</Link>
-                      </ItemDescription>
-                      <ItemDescription className="tabular-nums">
-                        Cobrado {formatMoney(s.currency, s.gross)} · comisión {formatMoney(s.currency, s.commission)} · gastos {formatMoney(s.currency, s.expenses)}
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions className="flex-col items-end gap-1">
-                      <span className="text-sm font-medium tabular-nums">Neto {formatMoney(s.currency, s.net)}</span>
-                      <Badge variant={variant}>{label}{s.paid_at ? ` ${formatDay(s.paid_at)}` : ""}</Badge>
-                    </ItemActions>
-                    <div className="flex basis-full flex-wrap gap-2">
-                      {s.status === "preparada" && (
-                        <SettlementPay contractId={s.contract_id} id={s.id} label={`${s.owner ?? "Propietario"} · ${periodo(s.period)} · neto ${formatMoney(s.currency, s.net)}`} />
-                      )}
-                      {s.status !== "cancelada" && (
-                        <>
-                          <ReceiptUpload settlementId={s.id} kind="comprobante" label={receipt ? "Reemplazar comprobante" : "Adjuntar comprobante"} />
-                          <ReceiptUpload settlementId={s.id} kind="factura" label={invoice ? "Reemplazar factura" : "Adjuntar factura"} />
-                        </>
-                      )}
-                      {[receipt, invoice].filter((a): a is NonNullable<typeof a> => Boolean(a)).map((a) => (
-                        <a key={a.id} href={`/api/comprobantes/${a.id}?preview=1`} target="_blank" rel="noopener noreferrer"
-                          className="inline-flex h-11 items-center text-sm underline-offset-4 hover:underline md:h-9">
-                          {a.kind === "factura" ? "Ver factura" : "Ver comprobante"}
-                        </a>
-                      ))}
-                    </div>
-                  </Item>
-                </div>
-              );
-            })}
-          </ItemGroup>
+          <SettlementList rows={settlements.data} />
           <Pager meta={settlements.meta} query={{ vista: "propietarios", mes: q.mes, estado: q.estado }} path="/alquileres/pagos" />
         </>
       ))}

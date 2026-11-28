@@ -172,7 +172,8 @@ export default async function ContractPage({
   const dossierFiles = (documents?.data ?? []).filter((d) => d.personId).map((d) => ({
     ...d, contractId: id, contract: { property: contract.property, owner: contract.owner, tenantPerson: contract.tenantPerson },
   }) as VaultFile);
-  const personLink = (person: { id: string; canOpenProfile?: boolean }) => (person.canOpenProfile ? `/clientes/${person.id}` : null);
+  // Toda parte del contrato abre su ficha de Personas (el Vendedor la ve por participar en sus contratos).
+  const personLink = (person: { id: string }) => `/alquileres/personas/${person.id}`;
   const portalOf = (personId: string) => portal?.find((p) => p.id === personId) ?? null;
   const lastPeriods = (charges?.data ?? []).slice(0, 6);
 

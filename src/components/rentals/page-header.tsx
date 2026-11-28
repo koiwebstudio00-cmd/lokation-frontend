@@ -57,7 +57,12 @@ export function RentalPageHeader({
       <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          {description &&
+            (typeof description === "string" ? (
+              <p className="text-sm text-muted-foreground">{description}</p>
+            ) : (
+              <div className="text-sm text-muted-foreground">{description}</div>
+            ))}
         </div>
         {actions.length > 0 &&
           menu(
