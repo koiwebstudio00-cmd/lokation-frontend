@@ -1,10 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   deleteRentalDraft,
+  purgeRentalDraft,
   rescindRentalContract,
   restoreRentalDraft,
   type ClosureState,
@@ -18,9 +21,17 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import {
   Field,
   FieldDescription,
@@ -279,5 +290,106 @@ export function RestoreDraftMenuItem({ id }: { id: string }) {
     >
       Restaurar
     </DropdownMenuItem>
+  );
+}
+
+/**
+ * Borrado definitivo de un borrador eliminado (plan 2 §2.2). Solo Admin. Pide
+ * el motivo y escribir el nombre de la propiedad para confirmar.
+ */
+export function PurgeDraft({ id, label, trigger, open: controlledOpen, onOpenChange, onDone }: {
+  id: string; label: string; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; onDone?: () => void;
+}) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
+  const router = useRouter();
+  const [state, setState] = useState<ClosureState>({});
+  const [confirm, setConfirm] = useState("");
+  const [pending, start] = useTransition();
+  const matches = confirm.trim().toLocaleLowerCase("es-AR") === label.trim().toLocaleLowerCase("es-AR");
+  function change(next: boolean) {
+    if (!next) { setConfirm(""); setState({}); }
+    setOpen(next);
+  }
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!matches) return;
+    const data = new FormData(event.currentTarget);
+    start(async () => {
+      const result = await purgeRentalDraft(id, {}, data);
+      setState(result);
+      if (result.ok) {
+        change(false);
+        toast.success("Borrador borrado definitivamente", { description: "Quedó anotado en la actividad." });
+        if (onDone) onDone();
+        else router.refresh();
+      } else if (result.error && !result.fields) toast.error(result.error);
+    });
+  }
+  return (
+    <AlertDialog open={open} onOpenChange={change}>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
+      <AlertDialogContent>
+        <form onSubmit={submit} className="grid gap-4" noValidate>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Borrar definitivamente?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se borran el borrador, sus garantes, condiciones y documentos. No se puede deshacer. La actividad conserva quién lo borró y cuándo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <FieldGroup>
+            <Field data-invalid={Boolean(state.fields?.reason) || undefined}>
+              <FieldLabel htmlFor="purgar-motivo">Motivo</FieldLabel>
+              <Textarea id="purgar-motivo" name="reason" rows={2} maxLength={1000} required />
+              {state.fields?.reason && <FieldError>{state.fields.reason}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="purgar-confirmar">Escribí «{label}» para confirmar</FieldLabel>
+              <Input id="purgar-confirmar" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+            </Field>
+          </FieldGroup>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button" disabled={pending}>Cancelar</AlertDialogCancel>
+            <Button type="submit" variant="destructive" disabled={pending || !matches}>
+              {pending && <Spinner />}
+              {pending ? "Borrando…" : "Borrar definitivamente"}
+            </Button>
+          </AlertDialogFooter>
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Menú de una fila de Eliminados: ver, restaurar y, para Admin, borrar definitivamente. */
+export function DeletedContractMenu({ id, label, admin }: { id: string; label: string; admin: boolean }) {
+  const [purging, setPurging] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="relative z-10" aria-label={`Acciones de ${label}`}>
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <Link href={`/alquileres/contratos/${id}`}>Ver</Link>
+          </DropdownMenuItem>
+          <RestoreDraftMenuItem id={id} />
+          {admin && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setPurging(true)}>
+                <Trash2 />
+                Borrar definitivamente
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {admin && <PurgeDraft id={id} label={label} open={purging} onOpenChange={setPurging} />}
+    </>
   );
 }

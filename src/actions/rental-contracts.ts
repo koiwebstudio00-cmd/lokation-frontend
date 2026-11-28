@@ -120,6 +120,20 @@ export async function deleteRentalDraft(id: string, _previous: ClosureState, for
   return { ok: true };
 }
 
+/** Plan 2 §2.2: borrado definitivo de un borrador eliminado. Solo Admin. */
+export async function purgeRentalDraft(id: string, _previous: ClosureState, form: FormData): Promise<ClosureState> {
+  if (!z.string().uuid().safeParse(id).success) return { error: "El contrato no es válido." };
+  const reason = z.string().trim().min(5, "Contá el motivo en al menos 5 caracteres.").max(1000).safeParse(form.get("reason"));
+  if (!reason.success) return { error: reason.error.issues[0].message, fields: { reason: reason.error.issues[0].message } };
+  try {
+    await apiFetch(`/v1/rental-contracts/${id}/permanent`, { method: "DELETE", body: { reason: reason.data } });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos borrar el borrador." };
+  }
+  revalidatePath("/alquileres", "layout");
+  return { ok: true };
+}
+
 export async function restoreRentalDraft(id: string): Promise<ClosureState> {
   if (!z.string().uuid().safeParse(id).success) return { error: "El contrato no es válido." };
   try {

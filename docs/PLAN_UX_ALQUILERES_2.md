@@ -70,8 +70,10 @@ Origen: revisión del 28/11/2026 sobre el módulo ya simplificado.
   revierten o anulan. Un contrato con cobros no se puede borrar físicamente.
 - **Persona:** no se puede eliminar si tiene contratos vigentes o borradores.
   «Suprimir datos» (ya existente) sigue siendo la vía para anonimizar.
-- **Backend:** el permiso se valida en la API y en RLS (las políticas de `DELETE`
-  piden `ctx_rol() IN ('admin','super_admin')`). La interfaz solo oculta botones.
+- **Backend:** el permiso se valida en la API y en la base. `app_rt` no tiene
+  `DELETE` sobre las tablas del módulo. El borrado definitivo corre por una
+  función de la base que exige `ctx_rol()` admin o super_admin, por ejemplo
+  `rental_contract_purge()`. La interfaz solo oculta los botones.
 
 ## 3. Pantallas
 

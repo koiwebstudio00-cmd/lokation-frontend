@@ -164,7 +164,7 @@ export default async function ContractPage({
   const actions: ContractActionsProps = {
     id, status: contract.status, deleted: Boolean(contract.deletedAt), endDate: contract.endDate,
     terminationDate: contract.terminationDate ?? null, currency: contract.currency, balance, admin, canRemove,
-    propertyId: contract.property.id, published: !contract.property.administrationOnly,
+    propertyId: contract.property.id, propertyTitle: contract.property.titulo, published: !contract.property.administrationOnly,
     collect: <CollectDialog contractId={id} defaultOpen={query.cobrar === "1"} />,
   };
   const applicable = terms?.applicable ?? contract.terms?.[0] ?? null;

@@ -13,7 +13,7 @@ import {
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { RestoreDraftMenuItem } from "@/components/rentals/contract-closure";
+import { DeletedContractMenu } from "@/components/rentals/contract-closure";
 import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
@@ -82,6 +82,7 @@ function Vigencia({ contract }: { contract: Contract }) {
 }
 
 function RowMenu({ contract, admin }: { contract: Contract; admin: boolean }) {
+  if (contract.deletedAt) return <DeletedContractMenu id={contract.id} label={contract.property.titulo} admin={admin} />;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -103,7 +104,6 @@ function RowMenu({ contract, admin }: { contract: Contract; admin: boolean }) {
             <Link href={`/alquileres/contratos/${contract.id}`}>Activar</Link>
           </DropdownMenuItem>
         )}
-        {contract.deletedAt && admin && <RestoreDraftMenuItem id={contract.id} />}
       </DropdownMenuContent>
     </DropdownMenu>
   );

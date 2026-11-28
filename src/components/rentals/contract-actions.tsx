@@ -32,7 +32,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMoney, todayAR } from "@/lib/rental-labels";
-import { DeleteDraft, RescindContract, RestoreDraft } from "./contract-closure";
+import { DeleteDraft, PurgeDraft, RescindContract, RestoreDraft } from "./contract-closure";
 import { DatePicker } from "./date-picker";
 import {
   ResponsiveDialog,
@@ -58,6 +58,8 @@ export type ContractActionsProps = {
   admin: boolean;
   canRemove: boolean;
   propertyId: string;
+  /** Título de la propiedad: se escribe para confirmar el borrado definitivo. */
+  propertyTitle: string;
   published: boolean;
   /** Botón «Registrar cobro» (diálogo de cobro existente), para contratos vigentes. */
   collect?: React.ReactNode;
@@ -76,13 +78,28 @@ const dayAfter = (value: string) => {
  */
 export function ContractPrimaryAction(props: ContractActionsProps) {
   const [dialog, setDialog] = useState<Dialog>(null);
-  if (props.deleted) return props.canRemove ? <RestoreDraft id={props.id} /> : null;
+  if (props.deleted) return <DeletedActions {...props} />;
   return (
     <>
       {props.status === "vigente" && props.collect}
       {props.status === "borrador" && <Button onClick={() => setDialog("activar")}>Activar contrato</Button>}
       {(props.status === "finalizado" || props.status === "rescindido") && <Button onClick={() => setDialog("renovar")}>Renovar</Button>}
       <ContractDialogs {...props} dialog={dialog} setDialog={setDialog} />
+    </>
+  );
+}
+
+/** Borrador eliminado: restaurar y, para Admin, borrar definitivamente (plan 2 §2.2). */
+function DeletedActions(props: ContractActionsProps) {
+  const router = useRouter();
+  return (
+    <>
+      {props.admin && (
+        <PurgeDraft id={props.id} label={props.propertyTitle}
+          onDone={() => router.push("/alquileres/contratos?status=eliminado")}
+          trigger={<Button variant="outline" className="text-destructive">Borrar definitivamente</Button>} />
+      )}
+      {props.canRemove && <RestoreDraft id={props.id} />}
     </>
   );
 }
