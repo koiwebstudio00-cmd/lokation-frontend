@@ -39,7 +39,7 @@ const FIELD_LABELS: Record<string, string> = {
   reference: "Referencia", note: "Nota", voided_at: "Revertido", void_reason: "Motivo del reverso",
   payer_person_id: "Pagó", period: "Período", due_date: "Vencimiento", concept: "Concepto",
   nombre: "Nombre", email: "Email", telefono: "Teléfono", roles: "Roles", dni: "DNI", cuit: "CUIT/CUIL",
-  whatsapp: "WhatsApp", modalidad: "Forma de cobro", entidad: "Entidad", titular: "Titular", cuenta: "Cuenta",
+  whatsapp: "WhatsApp", same_phone: "WhatsApp igual al teléfono", modalidad: "Forma de cobro", entidad: "Entidad", titular: "Titular", cuenta: "Cuenta",
   active: "Activo", gross: "Cobrado", commission: "Comisión", expenses: "Gastos", net: "Neto",
   commission_rate: "Comisión (%)", adjustment_method: "Método de ajuste", frequency_months: "Frecuencia (meses)",
   effective_period: "Desde", first_adjustment_period: "Primer ajuste", fixed_percent: "Ajuste fijo (%)",
