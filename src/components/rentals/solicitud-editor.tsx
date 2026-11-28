@@ -24,15 +24,19 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { RentalOptionPicker } from "./option-picker";
+import { searchRentalOptions } from "@/actions/rental-options";
+import { Combobox, type ComboboxOption } from "./combobox";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "./responsive-dialog";
+import { Plus } from "lucide-react";
 import {
   guardarSolicitud,
   ticketSolicitud,
@@ -196,6 +200,43 @@ export function Adjunto({
     </Button>
   );
 }
+/** Buscador en el servidor con Combobox (plan §3.3, reemplaza RentalOptionPicker). */
+function SearchPicker({ id, name, title, kind, onSelect }: {
+  id: string; name: string; title: string; kind: "managed" | "contrato" | "client"; onSelect?: (id: string) => void;
+}) {
+  const [options, setOptions] = useState<ComboboxOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const load = async (q: string) => {
+    const result = await searchRentalOptions(kind, q, 1);
+    return result.options.map((o) => {
+      const [label, ...rest] = o.label.split(" · ");
+      return { value: o.id, label, description: rest.join(" · ") || undefined };
+    });
+  };
+  useEffect(() => {
+    let active = true;
+    load("").then((next) => { if (active) { setOptions(next); setLoading(false); } });
+    return () => { active = false; clearTimeout(timer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
+  const search = (q: string) => {
+    clearTimeout(timer.current);
+    setLoading(true);
+    timer.current = setTimeout(async () => {
+      setOptions(await load(q));
+      setLoading(false);
+    }, 300);
+  };
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{title}</FieldLabel>
+      <Combobox id={id} name={name} title={title} options={options} loading={loading}
+        placeholder="Buscá y elegí" searchPlaceholder="Escribí para buscar…" emptyMessage="No hay coincidencias."
+        onSearchChange={search} onValueChange={(v) => onSelect?.(v)} />
+    </Field>
+  );
+}
 type Props = {
   slug?: string;
   contractId?: string;
@@ -295,28 +336,13 @@ function Editor({
         {!id && (
           <>
             {!contractId && !propertyId && (
-              <RentalOptionPicker
-                name="property_id"
-                title="Propiedad"
-                kind="managed"
-                onSelect={setProperty}
-              />
+              <SearchPicker id="solicitud-propiedad" name="property_id" title="Propiedad" kind="managed" onSelect={setProperty} />
             )}
             {!slug && !contractId && (
-              <RentalOptionPicker
-                name="contract_id"
-                title="Contrato"
-                kind="contrato"
-                optional
-              />
+              <SearchPicker id="solicitud-contrato" name="contract_id" title="Contrato (opcional)" kind="contrato" />
             )}
             {!slug && (
-              <RentalOptionPicker
-                kind="client"
-                name="solicitante"
-                title="Pedido por"
-                optional
-              />
+              <SearchPicker id="solicitud-solicitante" name="solicitante" title="Pedido por (opcional)" kind="client" />
             )}
             <Field>
               <FieldLabel htmlFor="asunto">Asunto</FieldLabel>
@@ -409,21 +435,25 @@ function Editor({
     </form>
   );
 }
-export function EditorSolicitud(props: Props) {
+export function EditorSolicitud(props: Props & { className?: string }) {
   const [open, setOpen] = useState(false);
   if (props.id) return <Editor {...props} />;
+  // Formulario largo: sheet en escritorio y drawer en celular (plan §4.2).
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button>Nueva solicitud</Button>
-      </SheetTrigger>
-      <SheetContent className="overflow-y-auto p-5">
-        <SheetHeader>
-          <SheetTitle>Nueva solicitud</SheetTitle>
-        </SheetHeader>
-        <Editor {...props} done={() => setOpen(false)} />
-      </SheetContent>
-    </Sheet>
+    <ResponsiveDialog open={open} onOpenChange={setOpen} desktop="sheet">
+      <ResponsiveDialogTrigger asChild>
+        <Button className={props.className}><Plus /> Nueva solicitud</Button>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Nueva solicitud</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>Consulta, mantenimiento o reclamo de un alquiler.</ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody>
+          <Editor {...props} done={() => setOpen(false)} />
+        </ResponsiveDialogBody>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 export function DatosSolicitud({

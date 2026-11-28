@@ -78,6 +78,13 @@ export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
   normal: ["Normal", "secondary"],
   baja: ["Baja", "outline"],
 };
+export const estadoSolicitudBadge: Record<string, [string, BadgeVariant]> = {
+  nueva: ["Nueva", "info"],
+  en_curso: ["En curso", "warning"],
+  esperando_cliente: ["Espera al cliente", "secondary"],
+  resuelta: ["Resuelta", "success"],
+  cancelada: ["Cancelada", "secondary"],
+};
 export const estadoSolicitud: Record<string, string> = {
   nueva: "Nueva",
   en_curso: "En curso",
@@ -152,4 +159,18 @@ export async function uploadReceipt(target: { batchId?: string; settlementId?: s
   if (response.ok) return null;
   const body = await response.json().catch(() => null) as { error?: string | { message?: string } } | null;
   return typeof body?.error === "string" ? body.error : body?.error?.message ?? "No pudimos subir el comprobante.";
+}
+
+/** Estado del acceso al portal de una persona. */
+export const PORTAL_STATE: Record<"activo" | "pendiente" | "sin_invitar", [string, BadgeVariant]> = {
+  activo: ["Activo", "success"],
+  pendiente: ["Invitación pendiente", "warning"],
+  sin_invitar: ["Sin invitar", "secondary"],
+};
+
+/** «DNI 30.123.456» o «CUIT 20-30123456-7» para mostrar debajo del nombre. */
+export function personId(person: { dni?: string | null; cuit?: string | null }) {
+  if (person.cuit && /^\d{11}$/.test(person.cuit)) return `CUIT ${person.cuit.slice(0, 2)}-${person.cuit.slice(2, 10)}-${person.cuit.slice(10)}`;
+  if (person.dni) return `DNI ${/^\d+$/.test(person.dni) ? Number(person.dni).toLocaleString("es-AR") : person.dni}`;
+  return null;
 }
