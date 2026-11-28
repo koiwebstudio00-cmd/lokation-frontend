@@ -22,7 +22,7 @@ import {
   CardContent,
   CardDescription,
 } from "@/components/ui/card";
-import { RentalOptionPicker } from "./option-picker";
+import { SearchPicker } from "@/components/rentals/search-picker";
 import { cambiarFicha } from "@/actions/ficha-alquiler";
 import type { Pagador } from "@/lib/fic";
 
@@ -122,7 +122,7 @@ export function CamposPagador({ onValid }: { onValid?: (v: boolean) => void }) {
         </NativeSelect>
       </Field>
       {mode === "persona" && (
-        <RentalOptionPicker
+        <SearchPicker
           kind="client"
           name="pagador_id"
           title="Persona que paga"

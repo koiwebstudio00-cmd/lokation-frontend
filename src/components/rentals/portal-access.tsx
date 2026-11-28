@@ -1,31 +1,123 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
-import {DialogoOperacion} from "./dialogo-operacion";
-import Form from "next/form";
-import { FieldError } from "@/components/ui/field";
-import Link from "next/link";
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { inviteRentalPerson, revokeRentalPerson } from "@/actions/rental-portal-admin";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldDescription } from "@/components/ui/field";
 
-export function PortalAccess({ personId, email, access,pending }: { personId: string; email: string | null;
-  pending?:boolean; access: { active: boolean; account: { email: string } } | null }) {
-  const [invited, invite, inviting] = useActionState(inviteRentalPerson.bind(null, personId), {});
-  const [revoked, revoke, revoking] = useActionState(revokeRentalPerson.bind(null, personId), {});
-  return <Card className="space-y-3 p-5">
-    <h2 className="font-semibold">Acceso al portal</h2>
-    <p className="text-sm text-muted-foreground">La invitación requiere un contrato vigente. La persona verá sólo sus contratos y los datos compartidos con su perfil.</p>
-    <p className="text-sm">Estado: {access?.active ? `Activo · ${access.account.email}` : pending || invited.success ? "Invitación pendiente" : "Sin invitar"}</p>
-    {!email && <p className="text-sm text-destructive">Agregá un correo a la ficha antes de invitarla.</p>}
-    <div className="flex flex-wrap gap-2">
-      <DialogoOperacion titulo={pending?"Reenviar invitación":"Invitar al portal"} descripcion="Se enviará un enlace de acceso al correo de esta persona." confirmar><Form action={invite}><Button disabled={!email || inviting} type="submit">{inviting ? "Enviando…" : access?.active ? "Reenviar invitación" : "Invitar al portal"}</Button></Form></DialogoOperacion>
-      {access?.active && <DialogoOperacion titulo="Revocar acceso" descripcion="La persona perderá el acceso al portal de esta inmobiliaria." confirmar><Form action={revoke}><Button disabled={revoking} type="submit" variant="destructive">Confirmar revocación</Button></Form></DialogoOperacion>}
-    </div>
-    {invited.error && <FieldError role="alert" className="text-sm text-destructive">{invited.error}</FieldError>}
-    {invited.success && <p role="status" className="text-sm">{invited.success}</p>}
-    {invited.devUrl && <p className="text-sm">Enlace local: <Link className="underline" href={invited.devUrl}>activar acceso</Link></p>}
-    {revoked.error && <FieldError role="alert" className="text-sm text-destructive">{revoked.error}</FieldError>}
-    {revoked.success && <p role="status" className="text-sm">{revoked.success}</p>}
-  </Card>;
+type Access = { active: boolean; account: { email: string } } | null;
+
+function Confirm({ trigger, title, description, action, actionLabel, destructive, disabled, onConfirm }: {
+  trigger: string; title: string; description: string; action: string; actionLabel: string;
+  destructive?: boolean; disabled?: boolean; onConfirm: () => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button variant={destructive ? "outline" : "default"} disabled={disabled} className={destructive ? "h-11 text-destructive md:h-9" : "h-11 md:h-9"}>
+          {trigger}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Volver</AlertDialogCancel>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            disabled={pending}
+            onClick={() => start(async () => { if (await onConfirm()) setOpen(false); })}
+          >
+            {pending ? `${action}…` : actionLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function PortalAccess({ personId, email, access, pending }: {
+  personId: string; email: string | null; pending?: boolean; access: Access;
+}) {
+  const [invited, setInvited] = useState(false);
+  const waiting = !access?.active && (pending || invited);
+  const invite = async () => {
+    const result = await inviteRentalPerson(personId, {});
+    if (result.error) {
+      toast.error(result.error);
+      return false;
+    }
+    setInvited(true);
+    const devUrl = result.devUrl;
+    toast.success(result.success ?? "Invitación enviada", devUrl
+      ? { description: "Enlace de desarrollo local.", action: { label: "Abrir enlace", onClick: () => window.open(devUrl, "_blank") } }
+      : { description: email ? `Se envió a ${email}.` : undefined });
+    return true;
+  };
+  const revoke = async () => {
+    const result = await revokeRentalPerson(personId, {});
+    if (result.error) {
+      toast.error(result.error);
+      return false;
+    }
+    toast.success(result.success ?? "Acceso revocado");
+    return true;
+  };
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1.5">
+          <CardTitle>Acceso al portal</CardTitle>
+          <CardDescription>Requiere un contrato vigente. La persona ve solo sus contratos y lo que se comparte con ella.</CardDescription>
+        </div>
+        {access?.active ? <Badge variant="success">Activo</Badge> : waiting ? <Badge variant="info">Invitación pendiente</Badge> : <Badge variant="outline">Sin invitar</Badge>}
+      </CardHeader>
+      <CardContent>
+        <Field>
+          <FieldDescription className="break-words">
+            {access?.active ? `Ingresa con ${access.account.email}.` : email ? `La invitación se envía a ${email}.` : "Agregá un correo a la persona antes de invitarla."}
+          </FieldDescription>
+        </Field>
+      </CardContent>
+      <CardFooter className="flex flex-wrap gap-2">
+        <Confirm
+          trigger={access?.active || waiting ? "Reenviar invitación" : "Invitar al portal"}
+          title={access?.active || waiting ? "¿Reenviar la invitación?" : "¿Invitar al portal?"}
+          description={`Se enviará un enlace de acceso a ${email ?? "su correo"}.`}
+          action="Enviando"
+          actionLabel="Enviar invitación"
+          disabled={!email}
+          onConfirm={invite}
+        />
+        {access?.active && (
+          <Confirm
+            trigger="Revocar acceso"
+            title="¿Revocar el acceso?"
+            description="La persona deja de poder ingresar al portal de esta inmobiliaria."
+            action="Revocando"
+            actionLabel="Revocar acceso"
+            destructive
+            onConfirm={revoke}
+          />
+        )}
+      </CardFooter>
+    </Card>
+  );
 }

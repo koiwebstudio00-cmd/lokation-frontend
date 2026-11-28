@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { contractAmount, contractDate, type RentalContract } from "@/lib/rental-contracts";
 import type { MaintenanceRequest } from "@/lib/maintenance";
-import type { RentalCharge } from "@/components/rentals/charges";
+import type { RentalCharge } from "@/lib/rental-contracts";
 import type { RentalServiceAccount } from "@/components/rentals/service-account-form";
 import type { RentalAdjustment, RentalSettlement } from "@/components/rentals/financials";
 

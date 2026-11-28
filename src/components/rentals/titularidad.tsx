@@ -22,7 +22,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { RentalOptionPicker } from "./option-picker";
+import { SearchPicker } from "@/components/rentals/search-picker";
 import { cambiarFicha } from "@/actions/ficha-alquiler";
 export function CambiarFicha({
   id,
@@ -104,7 +104,7 @@ export function CambiarFicha({
                 </Field>
                 {Array.from({ length: count }, (_, i) => (
                   <FieldGroup key={i}>
-                    <RentalOptionPicker
+                    <SearchPicker
                       kind="propietario"
                       name={"persona" + i}
                       title={"Titular " + (i + 1)}

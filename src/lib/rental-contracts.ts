@@ -33,3 +33,11 @@ export function contractAmount(value: string) {
   const [whole, cents = ""] = value.split(".");
   return `${new Intl.NumberFormat("es-AR").format(BigInt(whole))},${cents.padEnd(2, "0").slice(0, 2)}`;
 }
+
+export type RentalCharge = {
+  id: string; period: string; dueDate: string; amount: string; currency: "ARS" | "USD";
+  paid: string; balance: string; concept?: string;
+  commissionProposal?: { termsId: string; rate: string; basis: string; base: string; amount: string } | null;
+  payments: { id: string; amount: string; paidAt: string; method: string; reference: string | null;
+    voidedAt: string | null; voidReason: string | null; batchId?: string }[];
+};

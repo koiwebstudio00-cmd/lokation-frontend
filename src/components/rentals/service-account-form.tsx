@@ -1,15 +1,37 @@
 "use client";
 
-import {DialogoOperacion} from "./dialogo-operacion";
-import Form from "next/form";
-import { FieldError } from "@/components/ui/field";
-import { Card } from "@/components/ui/card";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { useActionState } from "react";
-import { createRentalService, deactivateRentalService } from "@/actions/rental-services";
+import { useActionState, useState, useTransition } from "react";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { createRentalService, deactivateRentalService, type ServiceState } from "@/actions/rental-services";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogClose,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  ResponsiveDialogTrigger,
+} from "./responsive-dialog";
 
 export type RentalServiceAccount = {
   id: string; type: string; provider: string; accountNumber: string | null;
@@ -17,49 +39,152 @@ export type RentalServiceAccount = {
   active: boolean;
 };
 
-function DeactivateService({ propertyId, contractId, id }: { propertyId: string; contractId: string; id: string }) {
-  const [state, action, pending] = useActionState(
-    deactivateRentalService.bind(null, propertyId, contractId, id), {}
+const TYPES: Record<string, string> = { luz: "Luz", gas: "Gas", agua: "Agua", internet: "Internet", otro: "Otro" };
+const VISIBILITY: Record<string, string> = { interna: "Solo inmobiliaria", inquilino: "Inquilino", propietario: "Propietario", ambos: "Inquilino y propietario" };
+
+function DeactivateService({ propertyId, contractId, account }: { propertyId: string; contractId: string; account: RentalServiceAccount }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const confirm = () => start(async () => {
+    const result = await deactivateRentalService(propertyId, contractId, account.id, {});
+    if (result.error) toast.error(result.error);
+    else {
+      toast.success("Servicio desactivado");
+      setOpen(false);
+    }
+  });
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-11 text-destructive md:h-8">Desactivar</Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Desactivar {TYPES[account.type]?.toLowerCase() ?? account.type} ({account.provider})?</AlertDialogTitle>
+          <AlertDialogDescription>El servicio deja de aparecer en los portales. Queda en el historial.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={pending}>Volver</AlertDialogCancel>
+          <AlertDialogAction disabled={pending} onClick={(e) => { e.preventDefault(); confirm(); }}>
+            {pending ? "Desactivando…" : "Desactivar"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
-  return <Form action={action} className="mt-2"><Button type="submit" size="sm" variant="outline" disabled={pending}>
-    {pending ? "Guardando…" : "Desactivar"}</Button>{state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-  </Form>;
 }
 
+function ServiceDialog({ propertyId, contractId, account }: { propertyId: string; contractId: string; account?: RentalServiceAccount }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(async (prev: ServiceState, form: FormData) => {
+    const result = await createRentalService(propertyId, contractId, prev, form);
+    if (result.success) {
+      toast.success(account ? "Servicio actualizado" : "Servicio agregado");
+      setOpen(false);
+      return {};
+    }
+    return { error: result.error };
+  }, {});
+  const key = account?.id ?? "nuevo";
+  return (
+    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+      <ResponsiveDialogTrigger asChild>
+        {account ? (
+          <Button variant="ghost" size="sm" className="h-11 md:h-8">Editar</Button>
+        ) : (
+          <Button variant="outline" className="h-11 w-full md:h-9 md:w-auto"><Plus />Agregar servicio</Button>
+        )}
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>{account ? "Editar servicio" : "Agregar servicio"}</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>Datos del prestador y quién puede verlos en su portal.</ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <form action={action} className="contents">
+          <ResponsiveDialogBody>
+            <FieldGroup>
+              {account && <input type="hidden" name="servicio" value={account.id} />}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor={`srv-tipo-${key}`}>Tipo</FieldLabel>
+                  <NativeSelect id={`srv-tipo-${key}`} name="type" defaultValue={account?.type ?? "luz"} required className="w-full">
+                    {Object.entries(TYPES).map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`srv-prov-${key}`}>Prestador</FieldLabel>
+                  <Input id={`srv-prov-${key}`} name="provider" defaultValue={account?.provider ?? ""} required maxLength={120} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`srv-cuenta-${key}`}>Número de cuenta</FieldLabel>
+                  <Input id={`srv-cuenta-${key}`} name="account_number" defaultValue={account?.accountNumber ?? ""} maxLength={100} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`srv-medidor-${key}`}>Número de medidor</FieldLabel>
+                  <Input id={`srv-medidor-${key}`} name="meter_number" defaultValue={account?.meterNumber ?? ""} maxLength={100} />
+                </Field>
+              </div>
+              <FieldDescription className="-mt-3">Completá al menos uno de los dos números.</FieldDescription>
+              <Field>
+                <FieldLabel htmlFor={`srv-titular-${key}`}>Titular (opcional)</FieldLabel>
+                <Input id={`srv-titular-${key}`} name="holder_name" defaultValue={account?.holderName ?? ""} maxLength={200} />
+              </Field>
+              <Field data-invalid={Boolean(state.error) || undefined}>
+                <FieldLabel htmlFor={`srv-vis-${key}`}>Quién lo ve</FieldLabel>
+                <NativeSelect id={`srv-vis-${key}`} name="visibility" defaultValue={account?.visibility ?? "interna"} className="w-full">
+                  {Object.entries(VISIBILITY).map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+                </NativeSelect>
+                {state.error && <FieldError>{state.error}</FieldError>}
+              </Field>
+            </FieldGroup>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
+            <ResponsiveDialogClose asChild><Button type="button" variant="outline">Cancelar</Button></ResponsiveDialogClose>
+            <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar servicio"}</Button>
+          </ResponsiveDialogFooter>
+        </form>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+}
+
+/** Servicios de la propiedad, dentro de «Editar» de la tarjeta Propiedad. */
 export function ServiceAccounts({ propertyId, contractId, accounts }: {
-  propertyId: string; contractId: string; accounts: RentalServiceAccount[]
+  propertyId: string; contractId: string; accounts: RentalServiceAccount[];
 }) {
-
-  return <Card className="space-y-4 p-5">
-    <div><h2 className="font-semibold">Servicios de la propiedad</h2>
-      <p className="text-sm text-muted-foreground">Números de cuenta y medidor para la administración del alquiler. Elegí quién puede consultar cada servicio en su portal.</p></div>
-    {accounts.length ? <ul className="divide-y text-sm">{accounts.map((account) => <li key={account.id} className="py-3">
-      <div className="flex flex-wrap justify-between gap-2"><strong className="capitalize">{account.type} · {account.provider}</strong>
-        <span>{account.active ? "Activo" : "Inactivo"} · visible: {account.visibility}</span></div>
-      <p>Cuenta: {account.accountNumber || "—"} · Medidor: {account.meterNumber || "—"}</p>
-      {account.holderName && <p>Titular: {account.holderName}</p>}
-      {account.active && <Servicio propertyId={propertyId} contractId={contractId} account={account}/>}
-      {account.active && <DialogoOperacion confirmar titulo="Desactivar servicio" descripcion="El servicio dejará de aparecer en el portal."><DeactivateService propertyId={propertyId} contractId={contractId} id={account.id} /></DialogoOperacion>}
-    </li>)}</ul> : <p className="text-sm text-muted-foreground">Todavía no hay servicios cargados.</p>}
-    <Servicio propertyId={propertyId} contractId={contractId}/></Card>;
-}
-function Servicio({propertyId,contractId,account}:{propertyId:string;contractId:string;account?:RentalServiceAccount}){
-  const [state, action, pending] = useActionState(createRentalService.bind(null, propertyId, contractId), {});
- return <DialogoOperacion titulo={account?"Editar servicio":"Agregar servicio"} descripcion="Completá los datos del prestador y elegí quién puede verlos."><Form action={action} className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-      {account&&<Input type="hidden" name="servicio" value={account.id}/>}
-      <Label className="text-sm">Tipo<NativeSelect name="type" defaultValue={account?.type} required className="mt-1">
-        {(["luz", "gas", "agua", "internet", "otro"] as const).map((type) => <NativeSelectOption key={type} value={type}>{type}</NativeSelectOption>)}
-      </NativeSelect></Label>
-      <Label className="text-sm">Prestador<Input name="provider" defaultValue={account?.provider??""} required maxLength={120} className="mt-1" /></Label>
-      <Label className="text-sm">Número de cuenta<Input name="account_number" defaultValue={account?.accountNumber??""} maxLength={100} className="mt-1" /></Label>
-      <Label className="text-sm">Número de medidor<Input name="meter_number" defaultValue={account?.meterNumber??""} maxLength={100} className="mt-1" /></Label>
-      <Label className="text-sm">Titular<Input name="holder_name" defaultValue={account?.holderName??""} maxLength={200} className="mt-1" /></Label>
-      <Label className="text-sm">Visible para<NativeSelect name="visibility" defaultValue={account?.visibility} className="mt-1">
-        <NativeSelectOption value="interna">Solo inmobiliaria</NativeSelectOption><NativeSelectOption value="inquilino">Inquilino</NativeSelectOption>
-        <NativeSelectOption value="propietario">Propietario</NativeSelectOption><NativeSelectOption value="ambos">Ambos</NativeSelectOption>
-      </NativeSelect></Label>
-      {state.error && <FieldError role="alert" className="text-sm text-destructive sm:col-span-2">{state.error}</FieldError>}
-      {state.success && <p role="status" className="text-sm sm:col-span-2">Servicio guardado.</p>}
-      <Button type="submit" disabled={pending} className="sm:col-span-2">{pending ? "Guardando…" : "Guardar servicio"}</Button>
-    </Form></DialogoOperacion>;
+  return (
+    <FieldSet>
+      <FieldLegend>Servicios</FieldLegend>
+      <FieldDescription>Cuentas y medidores de la propiedad. Elegí quién puede verlos en su portal.</FieldDescription>
+      {accounts.length > 0 && (
+        <ItemGroup>
+          {accounts.map((account, i) => (
+            <div key={account.id}>
+              {i > 0 && <ItemSeparator />}
+              <Item size="sm" className="px-0 md:px-0">
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="flex-wrap">
+                    {TYPES[account.type] ?? account.type} · {account.provider}
+                    {!account.active && <Badge variant="secondary">Inactivo</Badge>}
+                  </ItemTitle>
+                  <ItemDescription className="line-clamp-none break-words">
+                    Cuenta {account.accountNumber || "—"} · Medidor {account.meterNumber || "—"}
+                    {account.holderName ? ` · Titular ${account.holderName}` : ""}
+                  </ItemDescription>
+                  <ItemDescription>Lo ve: {VISIBILITY[account.visibility] ?? account.visibility}</ItemDescription>
+                </ItemContent>
+                {account.active && (
+                  <ItemActions className="flex-col items-end gap-0 sm:flex-row">
+                    <ServiceDialog propertyId={propertyId} contractId={contractId} account={account} />
+                    <DeactivateService propertyId={propertyId} contractId={contractId} account={account} />
+                  </ItemActions>
+                )}
+              </Item>
+            </div>
+          ))}
+        </ItemGroup>
+      )}
+      <ServiceDialog propertyId={propertyId} contractId={contractId} />
+    </FieldSet>
+  );
 }

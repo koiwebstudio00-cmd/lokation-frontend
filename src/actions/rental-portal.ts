@@ -2,7 +2,6 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ApiError } from "@/lib/api";
 import { API_URL } from "@/lib/session-cookies";
@@ -10,7 +9,6 @@ import { PORTAL_COOKIE, portalRequest } from "@/lib/rental-portal";
 
 export type PortalState = { error?: string; success?: string; devUrl?: string };
 const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/);
-const uuid = z.string().uuid();
 function message(error: unknown) { return error instanceof ApiError ? error.message : "No pudimos completar la operación."; }
 
 export async function portalLogin(slug: string, _state: PortalState, form: FormData): Promise<PortalState> {
@@ -46,19 +44,6 @@ export async function portalLogout(slug: string) {
   (await cookies()).set(PORTAL_COOKIE, "", { path: "/portal", maxAge: 0, httpOnly: true,
     secure: process.env.NODE_ENV === "production", sameSite: "lax" });
   redirect(`/portal/${slug}/ingresar`);
-}
-
-export async function portalInquiry(slug: string, contractId: string,
-  _state: PortalState, form: FormData): Promise<PortalState> {
-  if (!slugSchema.safeParse(slug).success || !uuid.safeParse(contractId).success) return { error: "Contrato inválido." };
-  const parsed = z.object({ category: z.enum(["consulta", "reclamo"]), title: z.string().trim().min(5).max(160),
-    description: z.string().trim().min(10).max(5000) }).safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  try { await portalRequest(slug, `/contracts/${contractId}/inquiries`, {
-    method: "POST", body: parsed.data, authenticated: true }); }
-  catch (error) { return { error: message(error) }; }
-  revalidatePath(`/portal/${slug}/contratos/${contractId}`);
-  return { success: "Recibimos tu consulta. Podés seguir el estado acá." };
 }
 
 export async function portalForgotPassword(slug: string, _state: PortalState, form: FormData): Promise<PortalState> {

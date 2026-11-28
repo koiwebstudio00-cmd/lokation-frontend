@@ -288,9 +288,7 @@ export function SettlementPay({ contractId, id, label }: { contractId: string; i
           <ResponsiveDialogTitle>Pago al propietario</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>{label}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
-        <ResponsiveDialogBody className="pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <SettlementActions contractId={contractId} id={id} />
-        </ResponsiveDialogBody>
+        <SettlementActions contractId={contractId} id={id} onDone={() => setOpen(false)} />
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

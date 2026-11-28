@@ -21,7 +21,7 @@ import {
   FieldError,
 } from "@/components/ui/field";
 
-import { RentalOptionPicker } from "@/components/rentals/option-picker";
+import { SearchPicker } from "@/components/rentals/search-picker";
 import { guardarFicha, actualizarPagadores } from "@/actions/fic";
 import type { FichaAdministrativa, Pagador } from "@/lib/fic";
 
@@ -211,7 +211,7 @@ export function FichaDatos({
             {r.titulo} · {r.caracter}
           </FieldDescription>
         ))}
-        <RentalOptionPicker
+        <SearchPicker
           name="inmueble"
           kind="managed"
           title="Inmueble administrado"
@@ -346,7 +346,7 @@ export function Pagadores({ id, rows }: { id: string; rows: Pagador[] }) {
             guardar={actualizarPagadores.bind(null, id)}
             boton="Vincular pagador"
           >
-            <RentalOptionPicker
+            <SearchPicker
               title="Cliente pagador"
               kind="client"
               name="persona"
@@ -361,7 +361,7 @@ export function ElegirContrato() {
   const [id, setId] = useState("");
   return (
     <FieldGroup className="gap-2">
-      <RentalOptionPicker
+      <SearchPicker
         title="Contrato del inmueble"
         name="contrato"
         kind="contrato"
@@ -370,7 +370,7 @@ export function ElegirContrato() {
       {id && (
         <Link
           className="underline"
-          href={"/alquileres/contratos/" + id + "/pagadores"}
+          href={"/alquileres/contratos/" + id}
         >
           Administrar pagadores
         </Link>

@@ -25,8 +25,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
-import { searchRentalOptions } from "@/actions/rental-options";
-import { Combobox, type ComboboxOption } from "./combobox";
+import { SearchPicker } from "./search-picker";
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -198,43 +197,6 @@ export function Adjunto({
     >
       {label}
     </Button>
-  );
-}
-/** Buscador en el servidor con Combobox (plan §3.3, reemplaza RentalOptionPicker). */
-function SearchPicker({ id, name, title, kind, onSelect }: {
-  id: string; name: string; title: string; kind: "managed" | "contrato" | "client"; onSelect?: (id: string) => void;
-}) {
-  const [options, setOptions] = useState<ComboboxOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const load = async (q: string) => {
-    const result = await searchRentalOptions(kind, q, 1);
-    return result.options.map((o) => {
-      const [label, ...rest] = o.label.split(" · ");
-      return { value: o.id, label, description: rest.join(" · ") || undefined };
-    });
-  };
-  useEffect(() => {
-    let active = true;
-    load("").then((next) => { if (active) { setOptions(next); setLoading(false); } });
-    return () => { active = false; clearTimeout(timer.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind]);
-  const search = (q: string) => {
-    clearTimeout(timer.current);
-    setLoading(true);
-    timer.current = setTimeout(async () => {
-      setOptions(await load(q));
-      setLoading(false);
-    }, 300);
-  };
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{title}</FieldLabel>
-      <Combobox id={id} name={name} title={title} options={options} loading={loading}
-        placeholder="Buscá y elegí" searchPlaceholder="Escribí para buscar…" emptyMessage="No hay coincidencias."
-        onSearchChange={search} onValueChange={(v) => onSelect?.(v)} />
-    </Field>
   );
 }
 type Props = {

@@ -23,25 +23,6 @@ const formSchema = z.object({
   message: "Propietario e inquilino deben ser personas distintas."
 });
 
-export async function createRentalContract(_previous: ContractFormState, formData: FormData): Promise<ContractFormState> {
-  const options = JSON.parse(String(formData.get("opciones")||"{}"));
-  const fields=Object.fromEntries(formData);
-  if(options.nuevo_inquilino)fields.tenant_person_id="00000000-0000-4000-8000-000000000000";
-  const parsed = formSchema.safeParse(fields);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  let id: string;
-  try {
-    const result = await apiFetch<{ contract: { id: string } }>("/v1/rental-contracts", {
-      method: "POST", body: { ...parsed.data, ...options }
-    });
-    id = result.contract.id;
-  } catch (error) {
-    return { error: error instanceof ApiError ? error.message : "No pudimos crear el contrato." };
-  }
-  revalidatePath("/alquileres/contratos");
-  redirect(`/alquileres/contratos/${id}?creado=1`);
-}
-
 export async function updateRentalContract(id: string, _previous: ContractFormState, formData: FormData): Promise<ContractFormState> {
   if (!z.string().uuid().safeParse(id).success) return { error: "El contrato no es válido." };
   const parsed = formSchema.safeParse(Object.fromEntries(formData));

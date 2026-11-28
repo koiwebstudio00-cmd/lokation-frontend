@@ -1,76 +1,89 @@
 "use client";
 
-import Form from "next/form";
-import { FieldError } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useActionState } from "react";
-import { portalAccept, portalForgotPassword, portalInquiry, portalLogin, portalResetPassword } from "@/actions/rental-portal";
+import { toast } from "sonner";
+import { portalAccept, portalForgotPassword, portalLogin, portalResetPassword, type PortalState } from "@/actions/rental-portal";
 import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+
+function Password({ id, label, autoComplete, minLength, error, description }: {
+  id: string; label: string; autoComplete: string; minLength?: number; error?: string; description?: string;
+}) {
+  return (
+    <Field data-invalid={Boolean(error) || undefined}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input id={id} name="password" type="password" autoComplete={autoComplete} minLength={minLength} required aria-invalid={Boolean(error) || undefined} />
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {error && <FieldError>{error}</FieldError>}
+    </Field>
+  );
+}
 
 export function PortalLoginForm({ slug }: { slug: string }) {
   const [state, action, pending] = useActionState(portalLogin.bind(null, slug), {});
-  return <Form action={action} className="space-y-4">
-    <Label className="block text-sm">Correo electrónico<Input name="email" type="email" autoComplete="email" required
-      className="mt-1" /></Label>
-    <Label className="block text-sm">Contraseña<Input name="password" type="password" autoComplete="current-password" required
-      className="mt-1" /></Label>
-    {state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-    <Button disabled={pending} className="w-full">{pending ? "Ingresando…" : "Ingresar"}</Button>
-  </Form>;
+  return (
+    <form action={action}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="portal-email">Correo electrónico</FieldLabel>
+          <Input id="portal-email" name="email" type="email" autoComplete="email" required />
+        </Field>
+        <Password id="portal-password" label="Contraseña" autoComplete="current-password" error={state.error} />
+        <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? "Ingresando…" : "Ingresar"}</Button>
+      </FieldGroup>
+    </form>
+  );
 }
 
 export function PortalAcceptForm({ slug, token }: { slug: string; token: string }) {
   const [state, action, pending] = useActionState(portalAccept.bind(null, slug, token), {});
-  return <Form action={action} className="space-y-4">
-    <Label className="block text-sm">Contraseña de acceso<Input name="password" type="password"
-      autoComplete="new-password" minLength={10} required className="mt-1" /></Label>
-    <p className="text-xs text-muted-foreground">Si ya tenés una cuenta del portal con este correo, ingresá su contraseña actual.</p>
-    {state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-    <Button disabled={pending} className="w-full">{pending ? "Activando…" : "Activar acceso"}</Button>
-  </Form>;
-}
-
-export function PortalInquiryForm({ slug, contractId, onSuccess }: { slug: string; contractId: string; onSuccess?: () => void }) {
-  const [state, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof portalInquiry>>, form: FormData) => {
-    const result = await portalInquiry(slug, contractId, previous, form);
-    if (result.success) onSuccess?.();
-    return result;
-  }, {});
-  return <Form action={action} className="grid gap-3">
-    <Label className="text-sm">Tipo<NativeSelect name="category" className="mt-1">
-      <NativeSelectOption value="consulta">Consulta</NativeSelectOption><NativeSelectOption value="reclamo">Queja o reclamo</NativeSelectOption>
-    </NativeSelect></Label>
-    <Label className="text-sm">Asunto<Input name="title" minLength={5} maxLength={160} required
-      className="mt-1" /></Label>
-    <Label className="text-sm">Detalle<Textarea name="description" minLength={10} maxLength={5000} required rows={4}
-      className="mt-1" /></Label>
-    {state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-    {state.success && <p role="status" className="text-sm">{state.success}</p>}
-    <Button disabled={pending}>{pending ? "Enviando…" : "Enviar a la inmobiliaria"}</Button>
-  </Form>;
+  return (
+    <form action={action}>
+      <FieldGroup>
+        <Password id="portal-accept" label="Contraseña de acceso" autoComplete="new-password" minLength={10} error={state.error}
+          description="Al menos 10 caracteres. Si ya tenés una cuenta del portal con este correo, ingresá su contraseña actual." />
+        <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? "Activando…" : "Activar acceso"}</Button>
+      </FieldGroup>
+    </form>
+  );
 }
 
 export function PortalForgotForm({ slug }: { slug: string }) {
-  const [state, action, pending] = useActionState(portalForgotPassword.bind(null, slug), {});
-  return <Form action={action} className="space-y-4">
-    <Label className="block text-sm">Correo electrónico<Input name="email" type="email" autoComplete="email" required
-      className="mt-1" /></Label>
-    {state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-    {state.success && <p role="status" className="text-sm">{state.success}</p>}
-    {state.devUrl && <a className="text-sm underline" href={state.devUrl}>Enlace local de restablecimiento</a>}
-    <Button disabled={pending} className="w-full">{pending ? "Enviando…" : "Enviar enlace"}</Button>
-  </Form>;
+  const [state, action, pending] = useActionState(async (prev: PortalState, form: FormData) => {
+    const result = await portalForgotPassword(slug, prev, form);
+    if (result.success) toast.success(result.success);
+    return result;
+  }, {});
+  return (
+    <form action={action}>
+      <FieldGroup>
+        <Field data-invalid={Boolean(state.error) || undefined}>
+          <FieldLabel htmlFor="portal-forgot">Correo electrónico</FieldLabel>
+          <Input id="portal-forgot" name="email" type="email" autoComplete="email" required aria-invalid={Boolean(state.error) || undefined} />
+          <FieldDescription>Te enviamos un enlace para elegir una contraseña nueva.</FieldDescription>
+          {state.error && <FieldError>{state.error}</FieldError>}
+        </Field>
+        {state.devUrl && (
+          <FieldDescription>
+            <a href={state.devUrl}>Enlace local de restablecimiento</a>
+          </FieldDescription>
+        )}
+        <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? "Enviando…" : "Enviar enlace"}</Button>
+      </FieldGroup>
+    </form>
+  );
 }
 
 export function PortalResetForm({ slug, token }: { slug: string; token: string }) {
   const [state, action, pending] = useActionState(portalResetPassword.bind(null, slug, token), {});
-  return <Form action={action} className="space-y-4">
-    <Label className="block text-sm">Contraseña nueva<Input name="password" type="password" autoComplete="new-password"
-      minLength={10} required className="mt-1" /></Label>
-    {state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-    <Button disabled={pending} className="w-full">{pending ? "Guardando…" : "Cambiar contraseña"}</Button>
-  </Form>;
+  return (
+    <form action={action}>
+      <FieldGroup>
+        <Password id="portal-reset" label="Contraseña nueva" autoComplete="new-password" minLength={10} error={state.error}
+          description="Al menos 10 caracteres." />
+        <Button type="submit" disabled={pending} className="h-11 w-full">{pending ? "Guardando…" : "Cambiar contraseña"}</Button>
+      </FieldGroup>
+    </form>
+  );
 }

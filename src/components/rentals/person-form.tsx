@@ -1,53 +1,64 @@
 "use client";
 
-import Form from "next/form";
-import { FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
-import { useActionState,useState } from "react";
+import { useActionState, useState } from "react";
 import { saveRentalPerson } from "@/actions/rental-people";
 import { Button } from "@/components/ui/button";
-
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { clientRoles, clientRoleLabels, type Client } from "@/lib/clients";
-export type RentalPerson = Client;
 
+/** Alta y edición de cliente. Quien lo usa avisa con un toast en `onSuccess`. */
 export function PersonForm({ person, onSuccess }: { person?: Client; onSuccess?: () => void }) {
-  const [fields,setFields]=useState({nombre:person?.nombre??"",email:person?.email??"",telefono:person?.telefono??""});
-  const [roles,setRoles]=useState(person?.roles??[]);
+  const [fields, setFields] = useState({ nombre: person?.nombre ?? "", email: person?.email ?? "", telefono: person?.telefono ?? "" });
+  const [roles, setRoles] = useState(person?.roles ?? []);
   const [state, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof saveRentalPerson>>, form: FormData) => {
     const result = await saveRentalPerson(person?.id ?? null, previous, form);
-    if (result.success) onSuccess?.();
+    if (result.success) {
+      onSuccess?.();
+      return {};
+    }
     return result;
   }, {});
 
   return (
-    <Form action={action} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Label className="grid gap-2">Nombre completo
-          <Input name="nombre" required maxLength={200} value={fields.nombre} onChange={e=>setFields({...fields,nombre:e.target.value})} />
-        </Label>
-        <Label className="grid gap-2">Email
-          <Input name="email" type="email" maxLength={320} value={fields.email} onChange={e=>setFields({...fields,email:e.target.value})} />
-        </Label>
-        <Label className="grid gap-2">Teléfono
-          <Input name="telefono" type="tel" maxLength={50} value={fields.telefono} onChange={e=>setFields({...fields,telefono:e.target.value})} />
-        </Label>
-      </div>
-      <FieldSet className="space-y-2">
-        <FieldLegend className="text-sm font-medium">Roles del cliente</FieldLegend>
-        <div className="flex flex-wrap gap-4">
-          {clientRoles.map((role) => (
-            <Label key={role} className="flex items-center gap-2 text-sm">
-              <Checkbox name="roles" value={role} checked={roles.includes(role)} onCheckedChange={checked=>setRoles(checked?[...roles,role]:roles.filter(r=>r!==role))} />{clientRoleLabels[role]}
-            </Label>
-          ))}
+    <form action={action}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="cliente-nombre">Nombre completo</FieldLabel>
+          <Input id="cliente-nombre" name="nombre" required maxLength={200} value={fields.nombre}
+            onChange={(e) => setFields({ ...fields, nombre: e.target.value })} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="cliente-email">Correo</FieldLabel>
+            <Input id="cliente-email" name="email" type="email" maxLength={320} value={fields.email}
+              onChange={(e) => setFields({ ...fields, email: e.target.value })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="cliente-telefono">Teléfono</FieldLabel>
+            <Input id="cliente-telefono" name="telefono" type="tel" maxLength={50} value={fields.telefono}
+              onChange={(e) => setFields({ ...fields, telefono: e.target.value })} />
+          </Field>
         </div>
-      </FieldSet>
-      <p className="text-xs text-muted-foreground">Estos roles organizan contactos. El acceso real al portal se concede por invitación y vínculo de contrato.</p>
-      {state.error && <FieldError role="alert" className="text-sm text-destructive">{state.error}</FieldError>}
-      {state.success && <p role="status" className="text-sm text-muted-foreground">{state.success}</p>}
-      <Button type="submit" disabled={pending||!roles.length||!fields.nombre.trim()}>{pending ? "Guardando…" : "Guardar cliente"}</Button>
-    </Form>
+        <FieldSet>
+          <FieldLegend variant="label">Roles</FieldLegend>
+          <FieldDescription>Organizan los contactos. El acceso al portal se da por invitación.</FieldDescription>
+          <div className="flex flex-wrap gap-x-6 gap-y-3">
+            {clientRoles.map((role) => (
+              <Field key={role} orientation="horizontal" className="w-auto">
+                <Checkbox id={`cliente-rol-${role}`} name="roles" value={role} checked={roles.includes(role)}
+                  onCheckedChange={(checked) => setRoles(checked ? [...roles, role] : roles.filter((r) => r !== role))} />
+                <FieldLabel htmlFor={`cliente-rol-${role}`} className="font-normal">{clientRoleLabels[role]}</FieldLabel>
+              </Field>
+            ))}
+          </div>
+        </FieldSet>
+        {state.error && <FieldError>{state.error}</FieldError>}
+        <Button type="submit" disabled={pending || !roles.length || !fields.nombre.trim()} className="h-11 md:h-9">
+          {pending ? "Guardando…" : "Guardar cliente"}
+        </Button>
+      </FieldGroup>
+    </form>
   );
 }

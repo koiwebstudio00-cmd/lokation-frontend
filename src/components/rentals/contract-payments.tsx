@@ -22,7 +22,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDay, formatMoney, methodLabel, parseAmount, periodo, saldoBadge, todayAR } from "@/lib/rental-labels";
-import type { RentalCharge } from "./charges";
+import type { RentalCharge } from "@/lib/rental-contracts";
 import { CollectDialog } from "./collect-dialog";
 import { PaymentDetail, type Received } from "./payment-detail";
 import {

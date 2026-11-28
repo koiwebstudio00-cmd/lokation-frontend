@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { DeleteDocument, RentalDocuments, type RentalDocument } from "@/components/rentals/documents";
+import { DeleteDocument, type RentalDocument } from "@/components/rentals/documents";
 import { formatDate } from "@/lib/utils";
 
 export type VaultFile = RentalDocument & Partial<VaultAccess> & { deletedAt?:string|null; updatedAt?: string; folderId?: string | null; canEdit?: boolean; mimeType: string; originalName: string | null; contractId: string | null; contract: null | {
@@ -40,7 +40,7 @@ export function FileVault({ files, compact = false, admin = true, folders = [], 
             <dl className="grid gap-4 text-sm sm:grid-cols-2">{file.person && <><div><dt className="text-muted-foreground">Persona del legajo</dt><dd>{file.person.nombre}</dd></div><div><dt className="text-muted-foreground">Documentación</dt><dd>{file.dossierKind ? dossierLabels[file.dossierKind] : "—"}</dd></div></>}<div><dt className="text-muted-foreground">Propietario</dt><dd>{file.contract?.owner.nombre ?? "—"}</dd></div><div><dt className="text-muted-foreground">Inquilino</dt><dd>{file.contract?.tenantPerson.nombre ?? "—"}</dd></div><div><dt className="text-muted-foreground">Tamaño</dt><dd>{(file.size / 1024).toFixed(1)} KB</dd></div><div><dt className="text-muted-foreground">Cargado</dt><dd>{formatDate(file.createdAt)}</dd></div></dl>
             {file.originalName && <p className="break-all text-sm text-muted-foreground">Nombre original: {file.originalName}</p>}
             {file.mimeType.startsWith("image/") && <Image src={`/api/documentos/${file.id}?preview=1`} alt={file.title} width={800} height={600} unoptimized className="max-h-80 w-full rounded-lg object-contain" />}
-            {admin && file.contractId && !file.personId ? <RentalDocuments contractId={file.contractId} documents={[file]} /> : <div className="flex gap-2"><Button asChild><a href={`/api/documentos/${file.id}`}>Descargar</a></Button>{admin && <DeleteDocument contractId={file.contractId} id={file.id} />}</div>}
+            <div className="flex flex-wrap gap-2"><Button asChild><a href={`/api/documentos/${file.id}`}>Descargar</a></Button>{admin && <DeleteDocument contractId={file.contractId} id={file.id} title={file.title} />}</div>
             {admin && file.contractId && <Button asChild variant="outline"><Link href={`/alquileres/contratos/${file.contractId}`}>Abrir contrato completo</Link></Button>}
           </DialogContent>
         </Dialog>

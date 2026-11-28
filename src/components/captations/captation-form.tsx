@@ -5,7 +5,7 @@ import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Select} from '@/components/ui/select';
 import {Textarea} from '@/components/ui/textarea';
-import {RentalOptionPicker} from "@/components/rentals/option-picker";
+import { SearchPicker } from "@/components/rentals/search-picker";
 import type {RentalOption} from "@/actions/rental-options";
 import {saveCaptation} from '@/actions/captations';
 import {captationStatuses,captationTypes,type Captation} from '@/lib/captations';
@@ -32,7 +32,7 @@ export function CaptationForm({item,members,initialClient,initialProperty,admin,
   <fieldset data-step hidden={step!==2} className="space-y-4"><legend className="mb-4 text-lg font-semibold">Disponibilidad y seguimiento</legend>
   {input('availability','Disponibilidad / fecha de ingreso',d?.availability)}{input('keys','¿Quién tiene las llaves?',d?.keys)}{input('visits','Condiciones para visitar',d?.visits)}
   <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="cap-publication">Permiso de publicación</Label><Select id="cap-publication" name="publication" defaultValue={d?.publication??'pendiente'}><option value="pendiente">Pendiente de autorización</option><option value="autorizada">Autorizada</option><option value="no_publicar">No publicar, solo ofrecer</option></Select></div><div className="space-y-2"><Label htmlFor="cap-status">Estado</Label><Select id="cap-status" name="status" defaultValue={item?.status??'nueva'}>{Object.entries(captationStatuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</Select></div></div>
-  {admin&&<><div className="space-y-2"><Label htmlFor="cap-assigned">Responsable</Label><Select id="cap-assigned" name="assignedToId" defaultValue={item?.assignedToId??userId}>{members.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</Select></div><div className="grid gap-4 sm:grid-cols-2"><RentalOptionPicker name="ownerPersonId" title="Cliente vinculado" kind="client" initial={initialClient} optional/><RentalOptionPicker name="propertyId" title="Propiedad existente" kind="all-properties" initial={initialProperty} optional/></div><p className="text-xs text-muted-foreground">Vincular no publica ni modifica la propiedad o los contratos. Los clientes se administran desde Clientes.</p></>}
+  {admin&&<><div className="space-y-2"><Label htmlFor="cap-assigned">Responsable</Label><Select id="cap-assigned" name="assignedToId" defaultValue={item?.assignedToId??userId}>{members.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}</Select></div><div className="grid gap-4 sm:grid-cols-2"><SearchPicker name="ownerPersonId" title="Cliente vinculado" kind="client" initial={initialClient} optional/><SearchPicker name="propertyId" title="Propiedad existente" kind="all-properties" initial={initialProperty} optional/></div><p className="text-xs text-muted-foreground">Vincular no publica ni modifica la propiedad o los contratos. Los clientes se administran desde Clientes.</p></>}
   <div className="space-y-2"><Label htmlFor="cap-notes">Observaciones internas</Label><Textarea id="cap-notes" name="notes" maxLength={3000} defaultValue={d?.notes}/></div>
   </fieldset>
   {state.error&&<p role="alert" className="text-sm text-destructive">{state.error}</p>}

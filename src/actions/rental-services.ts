@@ -29,7 +29,6 @@ export async function createRentalService(propertyId: string, contractId: string
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos guardar el servicio." };
   }
-  revalidatePath(`/alquileres/propiedades/${propertyId}`);
   if(contractId)revalidatePath(`/alquileres/contratos/${contractId}`);
   return { success: true };
 }
@@ -43,7 +42,6 @@ export async function deactivateRentalService(propertyId: string, contractId: st
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos desactivar el servicio." };
   }
-  revalidatePath(`/alquileres/propiedades/${propertyId}`);
   if(contractId)revalidatePath(`/alquileres/contratos/${contractId}`);
   return { success: true };
 }

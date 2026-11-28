@@ -2,13 +2,6 @@
 import { apiFetch } from "@/lib/api";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-export async function datosInmueble(id: string) {
-  z.string().uuid().parse(id);
-  return apiFetch<{
-    owners: { person_id: string; nombre: string; contact: boolean }[];
-    fee?: string | null;
-  }>("/v1/rental-properties/" + id + "/rental");
-}
 export async function cambiarFicha(
   id: string,
   operacion: "responsable" | "titularidad" | "pagador",
@@ -27,11 +20,8 @@ export async function cambiarFicha(
       method: operacion === "pagador" ? "PUT" : "POST",
       body,
     });
-    revalidatePath(
-      operacion === "pagador"
-        ? "/alquileres/contratos/" + id
-        : "/alquileres/propiedades/" + id,
-    );
+    // La propiedad no tiene ficha propia: se refrescan las fichas de contratos.
+    revalidatePath("/alquileres/contratos/[id]", "page");
     return {};
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No se pudo guardar." };
@@ -59,7 +49,7 @@ export async function guardarHonorarios(id: string, form: FormData) {
         method: "POST",
         body: { category_id: form.get("categoria") || null },
       });
-    revalidatePath("/alquileres/propiedades/" + id);
+    revalidatePath("/alquileres/contratos/[id]", "page");
     return { success: true };
   } catch (e) {
     return {

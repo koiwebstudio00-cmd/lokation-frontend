@@ -10,17 +10,17 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
 import { CardEditor } from "@/components/rentals/card-editor";
-import type { RentalCharge } from "@/components/rentals/charges";
+import type { RentalCharge } from "@/lib/rental-contracts";
 import { ContractPayments } from "@/components/rentals/contract-payments";
 import type { Received } from "@/components/rentals/payment-detail";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { ContractActionsMenu, ContractPrimaryAction, type ContractActionsProps } from "@/components/rentals/contract-actions";
 import { ContractDossier, type DossierPeople } from "@/components/rentals/contract-dossier";
-import { ContractTermsPanel, adjustmentLabels, commissionLabels, type TermsOverview } from "@/components/rentals/contract-terms";
+import { ContractTermsPanel, type TermsOverview } from "@/components/rentals/contract-terms";
 import { RepublicarPropiedad } from "@/components/rentals/contract-transition";
 import { RentalDocuments, type RentalDocument } from "@/components/rentals/documents";
 import type { VaultFile } from "@/components/rentals/file-vault";
-import { RentalFinancials, type RentalAdjustment, type RentalSettlement } from "@/components/rentals/financials";
+import { RentalFinancials, type RentalSettlement } from "@/components/rentals/financials";
 import { Honorarios } from "@/components/rentals/honorarios";
 import { PagadorContrato } from "@/components/rentals/pagador";
 import { Pager } from "@/components/rentals/pager";
@@ -33,7 +33,7 @@ import { StatusFilter } from "@/components/rentals/status-filter";
 import { CambiarFicha } from "@/components/rentals/titularidad";
 import type { Pagador } from "@/lib/fic";
 import type { RentalContract } from "@/lib/rental-contracts";
-import { ACTIVITY_TYPES, estadoContratoBadge, formatDay, formatMoney, periodo, saldoBadge, todayAR } from "@/lib/rental-labels";
+import { ACTIVITY_TYPES, adjustmentLabels, commissionLabels, estadoContratoBadge, formatDay, formatMoney, periodo, saldoBadge, todayAR } from "@/lib/rental-labels";
 
 export const metadata = { title: "Alquiler — Cubiko AI" };
 
@@ -120,12 +120,11 @@ export default async function ContractPage({
   const rent = contract.currentRent ?? contract.monthlyRent;
   const summary = tab === "resumen";
 
-  const [charges, terms, adjustments, settlements, batches, services, team, fees, payers, dossier, documents, portal] = await Promise.all([
+  const [charges, terms, settlements, batches, services, team, fees, payers, dossier, documents, portal] = await Promise.all([
     summary || tab === "pagos"
       ? apiFetch<{ data: RentalCharge[]; meta: { page: number; total: number; limit: number } }>(`/v1/rental-contracts/${id}/charges`, { query: { page: tab === "pagos" ? page : 1 } })
       : null,
-    summary || tab === "pagos" ? apiFetch<TermsOverview>(`/v1/rental-contracts/${id}/terms`) : null,
-    tab === "pagos" ? apiFetch<{ data: RentalAdjustment[] }>(`/v1/rental-contracts/${id}/adjustments`) : null,
+    summary ? apiFetch<TermsOverview>(`/v1/rental-contracts/${id}/terms`) : null,
     tab === "pagos" ? apiFetch<{ data: RentalSettlement[] }>(`/v1/rental-contracts/${id}/settlements`) : null,
     tab === "pagos" ? apiFetch<{ data: Received[] }>("/v1/rental-payments", { query: { contract_id: id, revertidos: "true", limit: 100 } }) : null,
     summary ? apiFetch<{ data: RentalServiceAccount[] }>(`/v1/rental-properties/${contract.property.id}/services`).catch(() => ({ data: [] })) : null,
@@ -252,7 +251,7 @@ export default async function ContractPage({
                 <Button asChild variant="ghost" size="sm" className="-my-1 h-11 md:h-8"><Link href={`${base}/editar`}>Editar</Link></Button>
               ) : terms && contract.status === "vigente" ? (
                 <CardEditor title="Actualización y comisión" description="Las condiciones nuevas rigen desde el período que elijas.">
-                  <ContractTermsPanel contractId={id} overview={terms} />
+                  <ContractTermsPanel contractId={id} overview={terms} currency={contract.currency} />
                 </CardEditor>
               ) : null}
             >
@@ -345,12 +344,7 @@ export default async function ContractPage({
                       <CambiarFicha id={contract.property.id} users={team} />
                     </div>
                   )}
-                  {fees && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">Categoría de honorarios</p>
-                      <Honorarios id={contract.property.id} categorias={fees} />
-                    </div>
-                  )}
+                  {fees && <Honorarios id={contract.property.id} categorias={fees} />}
                   {services && <ServiceAccounts propertyId={contract.property.id} contractId={id} accounts={services.data} />}
                 </CardEditor>
               }
@@ -411,18 +405,11 @@ export default async function ContractPage({
         </div>
       )}
 
-      {tab === "pagos" && charges && adjustments && settlements && terms && batches && (
+      {tab === "pagos" && charges && settlements && batches && (
         <div className="min-w-0 space-y-6">
           <ContractPayments contractId={id} status={contract.status} currency={contract.currency} charges={charges.data} batches={batches.data} />
           <Pager meta={charges.meta} query={{ tab: "pagos" }} path={base} />
-          <RentalFinancials
-            contractId={id}
-            status={contract.status === "rescindido" ? "finalizado" : contract.status}
-            adjustments={adjustments.data}
-            charges={charges.data}
-            settlements={settlements.data}
-            terms={terms}
-          />
+          <RentalFinancials contractId={id} charges={charges.data} settlements={settlements.data} />
         </div>
       )}
 
