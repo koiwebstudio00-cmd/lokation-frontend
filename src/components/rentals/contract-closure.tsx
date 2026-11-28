@@ -59,13 +59,19 @@ export function RescindContract({
   currency,
   balance,
   trigger,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   id: string;
   currency: string;
   balance: string;
-  trigger: React.ReactNode;
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [confirming, setConfirming] = useState(false);
   const [date, setDate] = useState<Date | undefined>(() => toDate(todayAR()));
   const form = useRef<HTMLFormElement>(null);
@@ -76,7 +82,7 @@ export function RescindContract({
   const debt = Number(balance) > 0;
   return (
     <ResponsiveDialog open={open} onOpenChange={setOpen}>
-      <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
+      {trigger && <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>}
       <ResponsiveDialogContent>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Rescindir contrato</ResponsiveDialogTitle>
@@ -171,8 +177,12 @@ export function RescindContract({
 }
 
 /** Eliminar borrador: solo borradores sin cobros, con motivo. Se puede restaurar. */
-export function DeleteDraft({ id, trigger }: { id: string; trigger: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function DeleteDraft({ id, trigger, open: controlledOpen, onOpenChange }: {
+  id: string; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const router = useRouter();
   const [state, setState] = useState<ClosureState>({});
   const [pending, start] = useTransition();
@@ -191,7 +201,7 @@ export function DeleteDraft({ id, trigger }: { id: string; trigger: React.ReactN
   }
   return (
     <ResponsiveDialog open={open} onOpenChange={setOpen}>
-      <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>
+      {trigger && <ResponsiveDialogTrigger asChild>{trigger}</ResponsiveDialogTrigger>}
       <ResponsiveDialogContent>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Eliminar borrador</ResponsiveDialogTitle>
