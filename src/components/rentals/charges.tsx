@@ -21,7 +21,7 @@ export type RentalCharge = {
   paid: string; balance: string; concept?:string;
   commissionProposal?: { termsId: string; rate: string; basis: string; base: string; amount: string } | null;
   payments: { id: string; amount: string; paidAt: string; method: string; reference: string | null;
-    voidedAt: string | null; voidReason: string | null }[];
+    voidedAt: string | null; voidReason: string | null; batchId?: string }[];
 };
 
 export function PaymentForm({ contractId, chargeId, idempotencyKey,onSaved }: { contractId: string; chargeId: string; idempotencyKey: string;onSaved?:()=>void }) {

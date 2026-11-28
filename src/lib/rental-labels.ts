@@ -135,3 +135,21 @@ export function parseAmount(value: string) {
     ? clean.replace(/\./g, "").replace(",", ".") : clean;
   return /^\d{1,12}(\.\d{1,2})?$/.test(normalized) ? normalized : "invalid";
 }
+
+/** Medios de pago (plan de Alquileres B-10). */
+export const PAYMENT_METHODS = [
+  ["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["deposito", "Depósito"],
+  ["cheque", "Cheque"], ["mercado_pago", "Mercado Pago"], ["otro", "Otro"],
+] as const;
+export const methodLabel = (method: string) => PAYMENT_METHODS.find(([v]) => v === method)?.[1] ?? method;
+
+/** Sube un comprobante por el proxy del panel. Devuelve el mensaje de error, si hubo. */
+export async function uploadReceipt(target: { batchId?: string; settlementId?: string; kind?: "comprobante" | "factura" }, file: File) {
+  if (file.size > 10 * 1024 * 1024) return "El archivo supera los 10 MB.";
+  const query = new URLSearchParams({ nombre: file.name,
+    ...(target.batchId ? { lote: target.batchId } : { liquidacion: target.settlementId!, tipo: target.kind ?? "comprobante" }) });
+  const response = await fetch(`/api/comprobantes?${query}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+  if (response.ok) return null;
+  const body = await response.json().catch(() => null) as { error?: string | { message?: string } } | null;
+  return typeof body?.error === "string" ? body.error : body?.error?.message ?? "No pudimos subir el comprobante.";
+}
