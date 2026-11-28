@@ -1,3 +1,5 @@
+import type { VariantProps } from "class-variance-authority";
+import type { badgeVariants } from "@/components/ui/badge";
 import type { StatusTone } from "@/components/ui/status-badge";
 export const etiquetas: Record<string, [string, StatusTone]> = {
   sin_activar: ["Sin activar", "neutral"],
@@ -35,3 +37,88 @@ export function estadoContrato(c: {
       ? "por_vencer"
       : "vigente";
 }
+
+/* ── Plan de Alquileres §3.3: un solo mapa de estado → variante de badge. ── */
+export type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
+
+export const estadoContratoBadge: Record<string, [string, BadgeVariant]> = {
+  vigente: ["Vigente", "success"],
+  por_comenzar: ["Por comenzar", "info"],
+  borrador: ["Borrador", "secondary"],
+  finalizado: ["Finalizado", "secondary"],
+  rescindido: ["Rescindido", "warning"],
+  eliminado: ["Eliminado", "destructive"],
+};
+
+/** Pago del mes del contrato (cargos del período actual). */
+export const pagoDelMesBadge: Record<string, [string, BadgeVariant]> = {
+  pagado: ["Al día", "success"],
+  pendiente: ["Pendiente", "warning"],
+  parcial: ["Pendiente", "warning"],
+  vencido: ["Vencido", "destructive"],
+};
+
+/** Saldo de un cargo. */
+export const saldoBadge: Record<string, [string, BadgeVariant]> = {
+  pendiente: ["Pendiente", "secondary"],
+  parcial: ["Parcial", "warning"],
+  vencido: ["Vencido", "destructive"],
+  pagado: ["Pagado", "success"],
+};
+
+export const tipoSolicitud: Record<string, string> = {
+  consulta: "Consulta",
+  reparacion: "Mantenimiento",
+  reclamo: "Reclamo",
+  otro: "Otro",
+};
+export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
+  urgente: ["Urgente", "destructive"],
+  alta: ["Alta", "warning"],
+  normal: ["Normal", "secondary"],
+  baja: ["Baja", "outline"],
+};
+export const estadoSolicitud: Record<string, string> = {
+  nueva: "Nueva",
+  en_curso: "En curso",
+  esperando_cliente: "Espera al cliente",
+  resuelta: "Resuelta",
+  cancelada: "Cancelada",
+};
+
+/** «ARS 420.000,00» a partir del decimal que devuelve la API. */
+export function formatMoney(currency: string, value: string | number) {
+  const amount = typeof value === "number" ? value : Number(value);
+  return `${currency} ${new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}`;
+}
+
+/** dd/mm/aaaa de una fecha (date o timestamp). */
+export function formatDay(value: string) {
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return `${day}/${month}/${year}`;
+}
+
+/** dd/mm/aaaa hh:mm en hora de Argentina. */
+export function formatDayTime(value: string) {
+  const parts = new Intl.DateTimeFormat("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(value));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")}/${get("year")} ${get("hour")}:${get("minute")}`;
+}
+
+/** Fecha de hoy en Argentina (aaaa-mm-dd). */
+export function todayAR() {
+  return new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/** Filtro por tipo del registro de actividad (plan §8.3). */
+export const ACTIVITY_TYPES = [
+  { value: "todos", label: "Todo" },
+  { value: "contrato", label: "Contrato" },
+  { value: "pagos", label: "Pagos" },
+  { value: "personas", label: "Personas" },
+  { value: "documentos", label: "Documentos" },
+  { value: "solicitudes", label: "Solicitudes" },
+];

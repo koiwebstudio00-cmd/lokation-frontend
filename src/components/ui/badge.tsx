@@ -3,6 +3,8 @@
  * (docs/PLAN_UX_ALQUILERES.md §3.1):
  * - Variantes `destructive`, `success`, `warning` e `info`. Los tonos salen de
  *   los tokens `--status-*` de globals.css, que tienen valor en :root y .dark.
+ * - `secondary` en modo oscuro usa el tono neutro: el token --secondary del tema
+ *   oscuro es casi blanco y el badge quedaba encendido sobre fondo oscuro.
  * - `EstadoBadge` (estado de propiedad) es anterior al plan y se conserva.
  */
 import * as React from "react";
@@ -16,7 +18,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground",
-        secondary: "bg-secondary text-secondary-foreground border",
+        secondary: "bg-secondary text-secondary-foreground border dark:border-transparent dark:bg-status-neutral-bg dark:text-status-neutral-fg",
         outline: "border text-foreground",
         destructive: "bg-status-danger-bg text-status-danger-fg",
         success: "bg-status-success-bg text-status-success-fg",

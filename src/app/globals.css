@@ -122,6 +122,8 @@
   --color-status-danger-fg: var(--status-danger-fg);
   --color-status-info-bg: var(--status-info-bg);
   --color-status-info-fg: var(--status-info-fg);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-fg: var(--status-neutral-fg);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
