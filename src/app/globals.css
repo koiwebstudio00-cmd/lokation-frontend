@@ -209,8 +209,12 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-* {
-  border-color: var(--border);
+/* En @layer base (como en la plantilla de shadcn): fuera de una capa le ganaba
+   a las utilidades y anulaba border-transparent, por ejemplo en item. */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 body {
