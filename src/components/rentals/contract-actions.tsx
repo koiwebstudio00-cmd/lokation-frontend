@@ -61,6 +61,8 @@ export type ContractActionsProps = {
   /** Título de la propiedad: se escribe para confirmar el borrado definitivo. */
   propertyTitle: string;
   published: boolean;
+  /** Diálogo que se abre al entrar (enlaces de «Para hacer» del Resumen). */
+  initialDialog?: "renovar" | "finalizar";
   /** Botón «Registrar cobro» (diálogo de cobro existente), para contratos vigentes. */
   collect?: React.ReactNode;
 };
@@ -77,7 +79,7 @@ const dayAfter = (value: string) => {
  * (plan §6.3). Celular: el botón principal va a la barra fija inferior.
  */
 export function ContractPrimaryAction(props: ContractActionsProps) {
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<Dialog>(props.deleted ? null : (props.initialDialog ?? null));
   if (props.deleted) return <DeletedActions {...props} />;
   return (
     <>

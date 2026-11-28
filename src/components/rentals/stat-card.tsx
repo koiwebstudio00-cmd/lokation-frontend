@@ -30,17 +30,18 @@ export function StatCard({ href, icon: Icon, tone, title, value, progress, child
 }) {
   const card = (
     <Card className={cn("h-full gap-3 py-4", href && "transition-colors group-hover:bg-accent/40")}>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 px-4">
+      {/* Celular: ícono arriba para que entren dos tarjetas por fila. */}
+      <CardHeader className="flex flex-col-reverse gap-2 px-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-4">
         <div className="min-w-0 space-y-1.5">
           <CardDescription>{title}</CardDescription>
-          <CardTitle className="text-xl whitespace-nowrap tabular-nums 2xl:text-2xl">{value}</CardTitle>
+          <CardTitle className="text-lg tabular-nums sm:text-xl sm:whitespace-nowrap 2xl:text-2xl">{value}</CardTitle>
         </div>
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", toneSoft[tone])} aria-hidden="true">
-          <Icon className="size-5" />
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10", toneSoft[tone])} aria-hidden="true">
+          <Icon className="size-4 sm:size-5" />
         </span>
       </CardHeader>
       {(children || progress !== undefined) && (
-        <CardContent className="space-y-2 px-4 text-xs text-muted-foreground">
+        <CardContent className="space-y-2 px-3 text-xs text-muted-foreground sm:px-4">
           {progress !== undefined && (
             <Progress value={progress} className={cn("h-1.5 bg-muted", progressTone[tone])} />
           )}

@@ -1,26 +1,50 @@
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Clock, FileSignature, Home, MessagesSquare, Plus, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileSignature,
+  HandCoins,
+  History,
+  Home,
+  MessageCircle,
+  MessagesSquare,
+  Plus,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { apiFetch, getCurrentUser } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { CollectionsChart } from "@/components/rentals/collections-chart";
 import { RentalPageHeader } from "@/components/rentals/page-header";
+import { PortfolioChart, type Portfolio } from "@/components/rentals/portfolio-chart";
 import { StatCard } from "@/components/rentals/stat-card";
+import { cn } from "@/lib/utils";
 import {
-  estadoSolicitud,
+  adjustmentLabels,
+  estadoSolicitudBadge,
   formatDay,
   formatMoney,
   periodo,
-  prioridadSolicitud,
-  saldoBadge,
   tipoSolicitud,
+  tipoSolicitudTone,
+  toneSoft,
+  type Tone,
 } from "@/lib/rental-labels";
 
 export const metadata = { title: "Resumen de alquileres — Cubiko AI" };
+
+type TodoKind = "cobro" | "ajuste" | "vencimiento" | "pago_propietario" | "solicitud";
+type Todo = { kind: TodoKind; id: string; contractId: string | null; title: string; subtitle: string | null;
+  period: string | null; date: string; amount: string | null; currency: string | null };
 
 type Summary = {
   date: string;
@@ -31,19 +55,68 @@ type Summary = {
     receivable: { currency: string; balance: string; overdue: number; dueSoon: number }[];
     requests: { open: number; urgent: number; awaiting: number };
   };
-  charges: { id: string; contractId: string; tenant: string | null; property: string; period: string; dueDate: string;
-    balance: string; currency: string; concept: string; status: string }[];
   requests: { id: string; number: number; type: string; title: string; property: string; priority: string; status: string;
     awaitingTeam: boolean; createdAt: string }[];
   series: { month: string; currency: string; expected: string; collected: string }[];
-  methods: { method: string; currency: string; amount: string; count: number }[];
-  upcoming: { ending: number; adjustments: number; renewals: number;
-    endingContracts: { id: string; property: string; tenant: string | null; endDate: string }[] };
+  portfolio: Portfolio;
+  todo: { items: Todo[]; counts: Partial<Record<TodoKind, number>>; total: number };
 };
 
-function age(date: string, today: string) {
-  const days = Math.max(0, Math.round((Date.parse(today) - Date.parse(date.slice(0, 10))) / 86_400_000));
-  return days === 0 ? "hoy" : days === 1 ? "hace 1 día" : `hace ${days} días`;
+const DAY = 86_400_000;
+const days = (from: string, to: string) => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / DAY);
+
+function since(date: string, today: string) {
+  const n = days(date, today);
+  return n <= 0 ? "hoy" : n === 1 ? "hace 1 día" : `hace ${n} días`;
+}
+function until(date: string, today: string) {
+  const n = days(today, date);
+  return n <= 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`;
+}
+
+const TODO_META: Record<TodoKind, { icon: LucideIcon; tone: Tone; label: string }> = {
+  cobro: { icon: Wallet, tone: "danger", label: "Cobros vencidos" },
+  ajuste: { icon: TrendingUp, tone: "info", label: "Ajustes" },
+  vencimiento: { icon: CalendarClock, tone: "warning", label: "Vencimientos" },
+  pago_propietario: { icon: HandCoins, tone: "success", label: "Pagos a propietarios" },
+  solicitud: { icon: MessageCircle, tone: "warning", label: "Sin respuesta" },
+};
+
+function TodoAction({ item }: { item: Todo }) {
+  const contract = `/alquileres/contratos/${item.contractId}`;
+  const link = (href: string, label: string) => (
+    <Button asChild variant="outline" size="sm">
+      <Link href={href}>{label}</Link>
+    </Button>
+  );
+  switch (item.kind) {
+    case "cobro":
+      return <CollectDialog contractId={item.contractId!} chargeId={item.id} label="Cobrar" variant="outline" size="sm" />;
+    case "ajuste":
+      return link(`${contract}?editar=condiciones&ajustar=1`, "Aplicar ajuste");
+    case "vencimiento":
+      return link(`${contract}?accion=renovar`, "Renovar");
+    case "pago_propietario":
+      return link(`${contract}?tab=pagos`, "Pagar");
+    case "solicitud":
+      return link(`/alquileres/solicitudes/${item.id}`, "Responder");
+  }
+}
+
+function todoText(item: Todo, today: string) {
+  const money = item.amount && item.currency ? formatMoney(item.currency, item.amount) : null;
+  switch (item.kind) {
+    case "cobro":
+      return { title: item.title, detail: `${item.subtitle} · alquiler ${periodo(item.period!)} · venció ${since(item.date, today)}`, money };
+    case "ajuste":
+      return { title: item.title, detail: `Ajuste ${adjustmentLabels[item.subtitle ?? ""] ?? item.subtitle ?? ""} desde ${periodo(item.date)}`, money };
+    case "vencimiento":
+      return { title: item.title, detail: `${item.subtitle ? `${item.subtitle} · ` : ""}vence el ${formatDay(item.date)} (${until(item.date, today)})`, money };
+    case "pago_propietario":
+      return { title: item.title, detail: `${item.subtitle} · pago${item.period ? ` de ${periodo(item.period)}` : ""} listo para transferir`, money };
+    case "solicitud":
+      return { title: item.title, detail: `${tipoSolicitud[item.subtitle ?? ""] ?? "Solicitud"} · espera respuesta desde ${formatDay(item.date)}`, money };
+  }
 }
 
 function BlockHeader({ title, description, href, label }: { title: string; description?: string; href?: string; label?: string }) {
@@ -77,15 +150,11 @@ export default async function SummaryPage() {
       </Link>
     </Button>
   );
-  const actions = [
-    { label: "Nuevo alquiler", href: "/alquileres/contratos/nuevo" },
-    ...(admin ? [{ label: "Actividad", href: "/alquileres/actividad" }] : []),
-  ];
 
   if (summary.empty) {
     return (
       <section className="min-w-0 space-y-6">
-        <RentalPageHeader title="Resumen de alquileres" description={`Estado al ${formatDay(summary.date)}`} actions={admin ? actions.slice(1) : []} />
+        <RentalPageHeader title="Resumen de alquileres" description={`Estado al ${formatDay(summary.date)}`} />
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -109,39 +178,57 @@ export default async function SummaryPage() {
   const collected = ind.collected[0];
   const overdue = ind.receivable.reduce((n, r) => n + r.overdue, 0);
   const dueSoon = ind.receivable.reduce((n, r) => n + r.dueSoon, 0);
+  const counts = (Object.keys(TODO_META) as TodoKind[]).filter((k) => summary.todo.counts[k]);
 
-  const chargesBlock = (
+  const todoBlock = (
     <Card className="min-w-0">
-      <BlockHeader title="Cobros por realizar" description="Vencidos primero" href="/alquileres/pagos?vista=por-cobrar" label="Ver todos" />
-      <CardContent>
-        {summary.charges.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No hay cobros pendientes.</p>
+      <BlockHeader
+        title="Para hacer"
+        description={summary.todo.total ? `${summary.todo.total} ${summary.todo.total === 1 ? "pendiente" : "pendientes"}, lo más antiguo primero` : undefined}
+      />
+      <CardContent className="space-y-4">
+        {counts.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {counts.map((kind) => {
+              const meta = TODO_META[kind];
+              return (
+                <span key={kind} className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium", toneSoft[meta.tone])}>
+                  <meta.icon className="size-3.5" aria-hidden="true" />
+                  {meta.label}: {summary.todo.counts[kind]}
+                </span>
+              );
+            })}
+          </div>
+        )}
+        {summary.todo.items.length === 0 ? (
+          <Empty className="border border-dashed py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CheckCircle2 />
+              </EmptyMedia>
+              <EmptyTitle>Nada pendiente</EmptyTitle>
+              <EmptyDescription>No hay cobros vencidos, ajustes, vencimientos, pagos ni solicitudes sin respuesta.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <ItemGroup>
-            {summary.charges.map((c, i) => {
-              const [label, variant] = saldoBadge[c.status] ?? [c.status, "secondary" as const];
+            {summary.todo.items.map((item, i) => {
+              const meta = TODO_META[item.kind];
+              const text = todoText(item, summary.date);
               return (
-                <div key={c.id}>
+                <div key={`${item.kind}-${item.id}`}>
                   {i > 0 && <ItemSeparator />}
-                  <Item size="sm" className="px-0 md:px-0">
+                  <Item size="sm" className="flex-wrap px-0 sm:flex-nowrap md:px-0">
+                    <ItemMedia variant="icon" className={cn("size-9 rounded-lg border-0", toneSoft[meta.tone])}>
+                      <meta.icon />
+                    </ItemMedia>
                     <ItemContent className="min-w-0">
-                      <ItemTitle className="w-full truncate">
-                        <Link href={`/alquileres/contratos/${c.contractId}`} className="truncate hover:underline">
-                          {c.tenant ?? "Sin inquilino"} · {c.property}
-                        </Link>
-                      </ItemTitle>
-                      <ItemDescription className="tabular-nums">
-                        {c.concept === "alquiler" ? "Alquiler" : c.concept} {periodo(c.period)} · vence {formatDay(c.dueDate)}
-                      </ItemDescription>
+                      <ItemTitle className="w-full truncate">{text.title}</ItemTitle>
+                      <ItemDescription className="line-clamp-2">{text.detail}</ItemDescription>
                     </ItemContent>
-                    <ItemActions className="flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
-                      <div className="flex flex-col items-end gap-1">
-                        <span className="text-sm font-medium tabular-nums">{formatMoney(c.currency, c.balance)}</span>
-                        <Badge variant={variant}>{label}</Badge>
-                      </div>
-                      <span className="hidden sm:block">
-                        <CollectDialog contractId={c.contractId} chargeId={c.id} label="Cobrar" variant="outline" size="sm" />
-                      </span>
+                    <ItemActions className="ml-auto gap-3 max-sm:w-full max-sm:justify-between max-sm:pl-13">
+                      {text.money && <span className="text-sm font-medium whitespace-nowrap tabular-nums">{text.money}</span>}
+                      <TodoAction item={item} />
                     </ItemActions>
                   </Item>
                 </div>
@@ -153,89 +240,18 @@ export default async function SummaryPage() {
     </Card>
   );
 
-  const requestsBlock = (
+  const portfolioBlock = (
     <Card className="min-w-0">
-      <BlockHeader title="Solicitudes activas" href="/alquileres/solicitudes" label="Ver todas" />
+      <BlockHeader title="Estado de la cartera" href="/alquileres/contratos" label="Contratos" />
       <CardContent>
-        {summary.requests.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No hay solicitudes abiertas.</p>
-        ) : (
-          <ItemGroup>
-            {summary.requests.map((r, i) => {
-              const [priority, variant] = prioridadSolicitud[r.priority] ?? [r.priority, "secondary" as const];
-              return (
-                <div key={r.id}>
-                  {i > 0 && <ItemSeparator />}
-                  <Item asChild size="sm" className="px-0 md:px-0">
-                    <Link href={`/alquileres/solicitudes/${r.id}`} className="min-h-11">
-                      <ItemContent className="min-w-0">
-                        <ItemTitle className="w-full truncate">{r.title}</ItemTitle>
-                        <ItemDescription className="truncate">
-                          {tipoSolicitud[r.type] ?? r.type} · {r.property} · {age(r.createdAt, summary.date)}
-                        </ItemDescription>
-                      </ItemContent>
-                      <ItemActions className="flex-col items-end gap-1">
-                        <Badge variant={variant}>{priority}</Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {r.awaitingTeam ? "Espera respuesta" : (estadoSolicitud[r.status] ?? r.status)}
-                        </span>
-                      </ItemActions>
-                    </Link>
-                  </Item>
-                </div>
-              );
-            })}
-          </ItemGroup>
-        )}
+        <PortfolioChart portfolio={summary.portfolio} />
       </CardContent>
     </Card>
   );
 
-  const upcomingBlock = (
-    <Card className="min-w-0">
-      <BlockHeader title="Próximos 30 días" />
-      <CardContent>
-        <ItemGroup>
-          <Item asChild size="sm" className="px-0 md:px-0">
-            <Link href="/alquileres/contratos?vence=30" className="min-h-11">
-              <ItemContent>
-                <ItemTitle>Contratos que terminan</ItemTitle>
-                {summary.upcoming.endingContracts.length > 0 && (
-                  <ItemDescription className="line-clamp-2">
-                    {summary.upcoming.endingContracts.map((c) => `${c.property} (${formatDay(c.endDate)})`).join(" · ")}
-                  </ItemDescription>
-                )}
-              </ItemContent>
-              <ItemActions className="tabular-nums">{summary.upcoming.ending}</ItemActions>
-            </Link>
-          </Item>
-          <ItemSeparator />
-          <Item asChild size="sm" className="px-0 md:px-0">
-            <Link href="/alquileres/contratos?status=vigente" className="min-h-11">
-              <ItemContent>
-                <ItemTitle>Ajustes a aplicar</ItemTitle>
-              </ItemContent>
-              <ItemActions className="tabular-nums">{summary.upcoming.adjustments}</ItemActions>
-            </Link>
-          </Item>
-          <ItemSeparator />
-          <Item asChild size="sm" className="px-0 md:px-0">
-            <Link href="/alquileres/contratos?vence=90" className="min-h-11">
-              <ItemContent>
-                <ItemTitle>Renovaciones a 90 días</ItemTitle>
-              </ItemContent>
-              <ItemActions className="tabular-nums">{summary.upcoming.renewals}</ItemActions>
-            </Link>
-          </Item>
-        </ItemGroup>
-      </CardContent>
-    </Card>
-  );
-
-  const monthMethods = summary.methods;
   const chartBlock = (
     <Card className="min-w-0">
-      <BlockHeader title="Cobros de los últimos 6 meses" description="Esperado y cobrado" />
+      <BlockHeader title="Cobranza de los últimos 6 meses" description="Cobrado y pendiente de cada mes" href="/alquileres/pagos" label="Pagos" />
       <CardContent className="space-y-4">
         {currencies.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavía no hay cargos.</p>
@@ -247,23 +263,40 @@ export default async function SummaryPage() {
             </div>
           ))
         )}
-        <div>
-          <p className="mb-2 text-sm font-medium">Cobrado este mes por medio</p>
-          {monthMethods.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sin cobros este mes.</p>
-          ) : (
-            <ItemGroup>
-              {monthMethods.map((m) => (
-                <Item key={`${m.method}-${m.currency}`} size="sm" className="px-0 py-1 md:px-0">
-                  <ItemContent>
-                    <ItemDescription className="capitalize text-foreground">{m.method.toLowerCase()}</ItemDescription>
-                  </ItemContent>
-                  <ItemActions className="text-sm tabular-nums">{formatMoney(m.currency, m.amount)}</ItemActions>
-                </Item>
-              ))}
-            </ItemGroup>
-          )}
-        </div>
+      </CardContent>
+    </Card>
+  );
+
+  const requestsBlock = (
+    <Card className="min-w-0">
+      <BlockHeader title="Solicitudes recientes" href="/alquileres/solicitudes" label="Ver todas" />
+      <CardContent>
+        {summary.requests.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No hay solicitudes abiertas.</p>
+        ) : (
+          <ItemGroup>
+            {summary.requests.map((r, i) => {
+              const [status, statusVariant] = estadoSolicitudBadge[r.status] ?? [r.status, "neutral" as const];
+              return (
+                <div key={r.id}>
+                  {i > 0 && <ItemSeparator />}
+                  <Item asChild size="sm" className="px-0 md:px-0">
+                    <Link href={`/alquileres/solicitudes/${r.id}`} className="min-h-11">
+                      <ItemContent className="min-w-0 gap-1.5">
+                        <ItemTitle className="w-full truncate">{r.title}</ItemTitle>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          <Badge variant={tipoSolicitudTone[r.type] ?? "neutral"}>{tipoSolicitud[r.type] ?? r.type}</Badge>
+                          {r.awaitingTeam ? <Badge variant="warning">Espera respuesta</Badge> : <Badge variant={statusVariant}>{status}</Badge>}
+                          <span>{since(r.createdAt, summary.date)}</span>
+                        </div>
+                      </ItemContent>
+                    </Link>
+                  </Item>
+                </div>
+              );
+            })}
+          </ItemGroup>
+        )}
       </CardContent>
     </Card>
   );
@@ -279,18 +312,15 @@ export default async function SummaryPage() {
             <CollectDialog />
           </>
         }
-        actions={actions}
       />
 
-      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
-        <StatCard href="/alquileres/contratos?status=vigente" icon={FileSignature} tone="success" title="Alquileres vigentes"
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard href="/alquileres/contratos?status=vigente" icon={FileSignature} tone="success" title="Vigentes"
           value={ind.contracts.vigentes} progress={occupancy}>
-          <p>
-            de {ind.contracts.managed} {ind.contracts.managed === 1 ? "propiedad" : "propiedades"} · {occupancy} % ocupado
-          </p>
+          <p>{occupancy} % de {ind.contracts.managed} {ind.contracts.managed === 1 ? "propiedad" : "propiedades"}</p>
         </StatCard>
         <StatCard
-          href="/alquileres/pagos?vista=recibidos"
+          href="/alquileres/pagos"
           icon={Wallet}
           tone="info"
           title="Cobrado en el mes"
@@ -316,30 +346,42 @@ export default async function SummaryPage() {
           <p>
             <span className={overdue ? "font-medium text-status-danger-fg" : undefined}>
               {overdue} {overdue === 1 ? "vencido" : "vencidos"}
-            </span>{" "}
-            · {dueSoon} {dueSoon === 1 ? "vence" : "vencen"} en 7 días
+            </span>
+            {" "}· {dueSoon} en 7 días
           </p>
         </StatCard>
         <StatCard href="/alquileres/solicitudes" icon={MessagesSquare} tone={ind.requests.awaiting ? "warning" : "info"}
-          title="Solicitudes activas" value={ind.requests.open}>
+          title="Solicitudes" value={ind.requests.open}>
           <p>
-            {ind.requests.urgent} {ind.requests.urgent === 1 ? "urgente" : "urgentes"} · {ind.requests.awaiting}{" "}
-            {ind.requests.awaiting === 1 ? "espera" : "esperan"} respuesta
+            {ind.requests.awaiting} {ind.requests.awaiting === 1 ? "espera" : "esperan"} respuesta
+            {ind.requests.urgent > 0 && ` · ${ind.requests.urgent} ${ind.requests.urgent === 1 ? "urgente" : "urgentes"}`}
           </p>
         </StatCard>
       </div>
 
-      {/* Celular: Cobros, Solicitudes, Próximos 30 días y el gráfico al final. Escritorio: 2fr / 1fr. */}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[2fr_1fr]">
+      {/* Celular: Para hacer, solicitudes, cartera y cobranza. Escritorio: 2fr / 1fr. */}
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          {chargesBlock}
-          {requestsBlock}
+          {todoBlock}
+          <div className="max-lg:hidden">{chartBlock}</div>
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <div className="order-2 lg:order-1">{chartBlock}</div>
-          <div className="order-1 lg:order-2">{upcomingBlock}</div>
+        <div className="min-w-0 space-y-6">
+          {requestsBlock}
+          {portfolioBlock}
+          <div className="lg:hidden">{chartBlock}</div>
         </div>
       </div>
+
+      {admin && (
+        <div className="flex justify-center">
+          <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+            <Link href="/alquileres/actividad">
+              <History />
+              Ver el registro de actividad
+            </Link>
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

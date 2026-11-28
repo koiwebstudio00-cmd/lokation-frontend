@@ -165,6 +165,7 @@ export default async function ContractPage({
     id, status: contract.status, deleted: Boolean(contract.deletedAt), endDate: contract.endDate,
     terminationDate: contract.terminationDate ?? null, currency: contract.currency, balance, admin, canRemove,
     propertyId: contract.property.id, propertyTitle: contract.property.titulo, published: !contract.property.administrationOnly,
+    initialDialog: query.accion === "renovar" || query.accion === "finalizar" ? query.accion : undefined,
     collect: <CollectDialog contractId={id} defaultOpen={query.cobrar === "1"} />,
   };
   const applicable = terms?.applicable ?? contract.terms?.[0] ?? null;
@@ -250,8 +251,8 @@ export default async function ContractPage({
               editor={contract.status === "borrador" && !contract.deletedAt ? (
                 <Button asChild variant="ghost" size="sm" className="-my-1 h-11 md:h-8"><Link href={`${base}/editar`}>Editar</Link></Button>
               ) : terms && contract.status === "vigente" ? (
-                <CardEditor title="Actualización y comisión" description="Las condiciones nuevas rigen desde el período que elijas.">
-                  <ContractTermsPanel contractId={id} overview={terms} currency={contract.currency} />
+                <CardEditor param="condiciones" title="Actualización y comisión" description="Las condiciones nuevas rigen desde el período que elijas.">
+                  <ContractTermsPanel contractId={id} overview={terms} currency={contract.currency} openAdjustment={query.ajustar === "1"} />
                 </CardEditor>
               ) : null}
             >

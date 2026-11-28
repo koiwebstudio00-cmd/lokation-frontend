@@ -111,8 +111,8 @@ export function AdjustmentForm({ contractId, terms, onDone }: { contractId: stri
 }
 
 /** Botón «Aplicar ajuste» con su diálogo. */
-export function AdjustmentDialog({ contractId, terms }: { contractId: string; terms: TermsOverview }) {
-  const [open, setOpen] = useState(false);
+export function AdjustmentDialog({ contractId, terms, defaultOpen = false }: { contractId: string; terms: TermsOverview; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <ResponsiveDialog open={open} onOpenChange={setOpen}>
       <ResponsiveDialogTrigger asChild><Button variant="outline">Aplicar ajuste</Button></ResponsiveDialogTrigger>

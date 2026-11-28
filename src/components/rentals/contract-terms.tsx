@@ -105,7 +105,9 @@ function TermsForm({ contractId, overview }: { contractId: string; overview: Ter
 }
 
 /** Contenido de «Editar» en la tarjeta Contrato: condiciones vigentes, ajuste y nueva versión. */
-export function ContractTermsPanel({ contractId, overview, currency }: { contractId: string; overview: TermsOverview; currency: string }) {
+export function ContractTermsPanel({ contractId, overview, currency, openAdjustment = false }: {
+  contractId: string; overview: TermsOverview; currency: string; openAdjustment?: boolean;
+}) {
   const current = overview.applicable;
   const closed = overview.status === "finalizado" || overview.status === "rescindido";
   return (
@@ -139,7 +141,7 @@ export function ContractTermsPanel({ contractId, overview, currency }: { contrac
         </Item>
       </ItemGroup>
 
-      {overview.status === "vigente" && <AdjustmentDialog contractId={contractId} terms={overview} />}
+      {overview.status === "vigente" && <AdjustmentDialog contractId={contractId} terms={overview} defaultOpen={openAdjustment} />}
 
       {!closed && <TermsForm contractId={contractId} overview={overview} />}
 

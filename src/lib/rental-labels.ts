@@ -62,6 +62,13 @@ export const tipoSolicitud: Record<string, string> = {
   reclamo: "Reclamo",
   otro: "Otro",
 };
+/** Color del tipo de solicitud (plan 2 §3.1 y §3.4). */
+export const tipoSolicitudTone: Record<string, BadgeVariant> = {
+  consulta: "info",
+  reparacion: "warning",
+  reclamo: "destructive",
+  otro: "neutral",
+};
 export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
   urgente: ["Urgente", "destructive"],
   alta: ["Alta", "warning"],
