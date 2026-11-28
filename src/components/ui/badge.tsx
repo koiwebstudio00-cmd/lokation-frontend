@@ -1,3 +1,10 @@
+/**
+ * Badge de shadcn/ui con personalizaciones permitidas por el plan de Alquileres
+ * (docs/PLAN_UX_ALQUILERES.md §3.1):
+ * - Variantes `destructive`, `success`, `warning` e `info`. Los tonos salen de
+ *   los tokens `--status-*` de globals.css, que tienen valor en :root y .dark.
+ * - `EstadoBadge` (estado de propiedad) es anterior al plan y se conserva.
+ */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
@@ -11,6 +18,10 @@ const badgeVariants = cva(
         default: "bg-primary text-primary-foreground",
         secondary: "bg-secondary text-secondary-foreground border",
         outline: "border text-foreground",
+        destructive: "bg-status-danger-bg text-status-danger-fg",
+        success: "bg-status-success-bg text-status-success-fg",
+        warning: "bg-status-warning-bg text-status-warning-fg",
+        info: "bg-status-info-bg text-status-info-fg",
       },
     },
     defaultVariants: { variant: "default" },
