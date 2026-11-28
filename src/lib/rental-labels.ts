@@ -10,13 +10,34 @@ export const periodo = (date: string) =>
 /* ── Plan de Alquileres §3.3: un solo mapa de estado → variante de badge. ── */
 export type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
 
+/**
+ * Tonos de estado (plan 2 §2.1): verde cobrado o vigente, ámbar pendiente o
+ * borrador, rojo vencido o rescindido, azul en curso o nueva y gris para lo
+ * cerrado. `toneSolid` es el color pleno para íconos, barras y gráficos.
+ */
+export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+export const toneSolid: Record<Tone, string> = {
+  success: "var(--status-success-solid)",
+  warning: "var(--status-warning-solid)",
+  danger: "var(--status-danger-solid)",
+  info: "var(--status-info-solid)",
+  neutral: "var(--status-neutral-solid)",
+};
+export const toneSoft: Record<Tone, string> = {
+  success: "bg-status-success-bg text-status-success-fg",
+  warning: "bg-status-warning-bg text-status-warning-fg",
+  danger: "bg-status-danger-bg text-status-danger-fg",
+  info: "bg-status-info-bg text-status-info-fg",
+  neutral: "bg-status-neutral-bg text-status-neutral-fg",
+};
+
 export const estadoContratoBadge: Record<string, [string, BadgeVariant]> = {
   vigente: ["Vigente", "success"],
   por_comenzar: ["Por comenzar", "info"],
-  borrador: ["Borrador", "secondary"],
-  finalizado: ["Finalizado", "secondary"],
-  rescindido: ["Rescindido", "warning"],
-  eliminado: ["Eliminado", "destructive"],
+  borrador: ["Borrador", "warning"],
+  finalizado: ["Finalizado", "neutral"],
+  rescindido: ["Rescindido", "destructive"],
+  eliminado: ["Eliminado", "neutral"],
 };
 
 /** Pago del mes del contrato (cargos del período actual). */
@@ -29,7 +50,7 @@ export const pagoDelMesBadge: Record<string, [string, BadgeVariant]> = {
 
 /** Saldo de un cargo. */
 export const saldoBadge: Record<string, [string, BadgeVariant]> = {
-  pendiente: ["Pendiente", "secondary"],
+  pendiente: ["Pendiente", "warning"],
   parcial: ["Parcial", "warning"],
   vencido: ["Vencido", "destructive"],
   pagado: ["Pagado", "success"],
@@ -44,15 +65,15 @@ export const tipoSolicitud: Record<string, string> = {
 export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
   urgente: ["Urgente", "destructive"],
   alta: ["Alta", "warning"],
-  normal: ["Normal", "secondary"],
+  normal: ["Normal", "neutral"],
   baja: ["Baja", "outline"],
 };
 export const estadoSolicitudBadge: Record<string, [string, BadgeVariant]> = {
   nueva: ["Nueva", "info"],
-  en_curso: ["En curso", "warning"],
-  esperando_cliente: ["Espera al cliente", "secondary"],
+  en_curso: ["En curso", "info"],
+  esperando_cliente: ["Espera al cliente", "warning"],
   resuelta: ["Resuelta", "success"],
-  cancelada: ["Cancelada", "secondary"],
+  cancelada: ["Cancelada", "neutral"],
 };
 export const estadoSolicitud: Record<string, string> = {
   nueva: "Nueva",
@@ -134,7 +155,7 @@ export async function uploadReceipt(target: { batchId?: string; settlementId?: s
 export const PORTAL_STATE: Record<"activo" | "pendiente" | "sin_invitar", [string, BadgeVariant]> = {
   activo: ["Activo", "success"],
   pendiente: ["Invitación pendiente", "warning"],
-  sin_invitar: ["Sin invitar", "secondary"],
+  sin_invitar: ["Sin invitar", "neutral"],
 };
 
 /** «DNI 30.123.456» o «CUIT 20-30123456-7» para mostrar debajo del nombre. */

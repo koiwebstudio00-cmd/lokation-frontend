@@ -14,6 +14,12 @@
   --status-info-fg: oklch(0.35 0.13 250);
   --status-neutral-bg: oklch(0.94 0.0052499999999999995 245);
   --status-neutral-fg: oklch(0.35 0.015 245);
+  /* Tonos sólidos para íconos, barras y gráficos (plan 2 de Alquileres §2.1). */
+  --status-success-solid: oklch(0.62 0.15 150);
+  --status-warning-solid: oklch(0.72 0.15 75);
+  --status-danger-solid: oklch(0.6 0.2 28);
+  --status-info-solid: oklch(0.6 0.15 250);
+  --status-neutral-solid: oklch(0.65 0.015 245);
   --background: oklch(0.9818 0.0054 95.0986);
   --foreground: oklch(0.3438 0.0269 95.7226);
   --card: oklch(0.9818 0.0054 95.0986);
@@ -124,6 +130,11 @@
   --color-status-info-fg: var(--status-info-fg);
   --color-status-neutral-bg: var(--status-neutral-bg);
   --color-status-neutral-fg: var(--status-neutral-fg);
+  --color-status-success-solid: var(--status-success-solid);
+  --color-status-warning-solid: var(--status-warning-solid);
+  --color-status-danger-solid: var(--status-danger-solid);
+  --color-status-info-solid: var(--status-info-solid);
+  --color-status-neutral-solid: var(--status-neutral-solid);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -285,6 +296,11 @@ body {
   --status-info-fg: oklch(0.89 0.13 250);
   --status-neutral-bg: oklch(0.3 0.0052499999999999995 245);
   --status-neutral-fg: oklch(0.89 0.015 245);
+  --status-success-solid: oklch(0.7 0.15 150);
+  --status-warning-solid: oklch(0.78 0.14 75);
+  --status-danger-solid: oklch(0.68 0.19 28);
+  --status-info-solid: oklch(0.68 0.14 250);
+  --status-neutral-solid: oklch(0.6 0.015 245);
   --background: oklch(0.2679 0.0036 106.6427);
   --foreground: oklch(0.8074 0.0142 93.0137);
   --card: oklch(0.2679 0.0036 106.6427);

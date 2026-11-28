@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { ChevronRight, Home, Plus } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, FileSignature, Home, MessagesSquare, Plus, Wallet } from "lucide-react";
 import { apiFetch, getCurrentUser } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
-import { Progress } from "@/components/ui/progress";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { CollectionsChart } from "@/components/rentals/collections-chart";
 import { RentalPageHeader } from "@/components/rentals/page-header";
+import { StatCard } from "@/components/rentals/stat-card";
 import {
   estadoSolicitud,
   formatDay,
@@ -44,20 +44,6 @@ type Summary = {
 function age(date: string, today: string) {
   const days = Math.max(0, Math.round((Date.parse(today) - Date.parse(date.slice(0, 10))) / 86_400_000));
   return days === 0 ? "hoy" : days === 1 ? "hace 1 día" : `hace ${days} días`;
-}
-
-function Indicator({ href, title, value, children }: { href: string; title: string; value: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <Link href={href} className="group rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-      <Card className="h-full gap-2 py-4 transition-colors group-hover:bg-accent/40">
-        <CardHeader className="px-4">
-          <CardDescription>{title}</CardDescription>
-          <CardTitle className="text-xl tabular-nums md:text-2xl">{value}</CardTitle>
-        </CardHeader>
-        {children && <CardContent className="space-y-1 px-4 text-xs text-muted-foreground">{children}</CardContent>}
-      </Card>
-    </Link>
-  );
 }
 
 function BlockHeader({ title, description, href, label }: { title: string; description?: string; href?: string; label?: string }) {
@@ -120,6 +106,7 @@ export default async function SummaryPage() {
 
   const occupancy = ind.contracts.managed ? Math.round((ind.contracts.rented / ind.contracts.managed) * 100) : 0;
   const currencies = [...new Set(summary.series.map((s) => s.currency))];
+  const collected = ind.collected[0];
   const overdue = ind.receivable.reduce((n, r) => n + r.overdue, 0);
   const dueSoon = ind.receivable.reduce((n, r) => n + r.dueSoon, 0);
 
@@ -295,28 +282,31 @@ export default async function SummaryPage() {
         actions={actions}
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicator href="/alquileres/contratos?status=vigente" title="Alquileres vigentes" value={ind.contracts.vigentes}>
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
+        <StatCard href="/alquileres/contratos?status=vigente" icon={FileSignature} tone="success" title="Alquileres vigentes"
+          value={ind.contracts.vigentes} progress={occupancy}>
           <p>
             de {ind.contracts.managed} {ind.contracts.managed === 1 ? "propiedad" : "propiedades"} · {occupancy} % ocupado
           </p>
-        </Indicator>
-        <Indicator
+        </StatCard>
+        <StatCard
           href="/alquileres/pagos?vista=recibidos"
+          icon={Wallet}
+          tone="info"
           title="Cobrado en el mes"
-          value={ind.collected.length ? formatMoney(ind.collected[0]!.currency, ind.collected[0]!.paid) : formatMoney("ARS", 0)}
+          value={collected ? formatMoney(collected.currency, collected.paid) : formatMoney("ARS", 0)}
+          progress={collected && Number(collected.expected) ? (Number(collected.paid) / Number(collected.expected)) * 100 : 0}
         >
           {ind.collected.map((c) => (
-            <div key={c.currency} className="space-y-1">
-              <Progress value={Number(c.expected) ? Math.min(100, (Number(c.paid) / Number(c.expected)) * 100) : 0} aria-label={`Cobrado en ${c.currency}`} />
-              <p className="tabular-nums">
-                {ind.collected.length > 1 && `${formatMoney(c.currency, c.paid)} `}de {formatMoney(c.currency, c.expected)}
-              </p>
-            </div>
+            <p key={c.currency} className="tabular-nums">
+              {ind.collected.length > 1 && `${formatMoney(c.currency, c.paid)} `}de {formatMoney(c.currency, c.expected)}
+            </p>
           ))}
-        </Indicator>
-        <Indicator
+        </StatCard>
+        <StatCard
           href="/alquileres/pagos?vista=por-cobrar"
+          icon={overdue ? AlertTriangle : Clock}
+          tone={overdue ? "danger" : "warning"}
           title="Por cobrar"
           value={ind.receivable.length ? formatMoney(ind.receivable[0]!.currency, ind.receivable[0]!.balance) : formatMoney("ARS", 0)}
         >
@@ -324,15 +314,19 @@ export default async function SummaryPage() {
             <p key={r.currency} className="tabular-nums">{formatMoney(r.currency, r.balance)}</p>
           ))}
           <p>
-            {overdue} {overdue === 1 ? "vencido" : "vencidos"} · {dueSoon} {dueSoon === 1 ? "vence" : "vencen"} en 7 días
+            <span className={overdue ? "font-medium text-status-danger-fg" : undefined}>
+              {overdue} {overdue === 1 ? "vencido" : "vencidos"}
+            </span>{" "}
+            · {dueSoon} {dueSoon === 1 ? "vence" : "vencen"} en 7 días
           </p>
-        </Indicator>
-        <Indicator href="/alquileres/solicitudes" title="Solicitudes activas" value={ind.requests.open}>
+        </StatCard>
+        <StatCard href="/alquileres/solicitudes" icon={MessagesSquare} tone={ind.requests.awaiting ? "warning" : "info"}
+          title="Solicitudes activas" value={ind.requests.open}>
           <p>
             {ind.requests.urgent} {ind.requests.urgent === 1 ? "urgente" : "urgentes"} · {ind.requests.awaiting}{" "}
             {ind.requests.awaiting === 1 ? "espera" : "esperan"} respuesta
           </p>
-        </Indicator>
+        </StatCard>
       </div>
 
       {/* Celular: Cobros, Solicitudes, Próximos 30 días y el gráfico al final. Escritorio: 2fr / 1fr. */}

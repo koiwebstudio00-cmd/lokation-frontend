@@ -1,7 +1,7 @@
 /**
  * Badge de shadcn/ui con personalizaciones permitidas por el plan de Alquileres
  * (docs/PLAN_UX_ALQUILERES.md §3.1):
- * - Variantes `destructive`, `success`, `warning` e `info`. Los tonos salen de
+ * - Variantes `destructive`, `success`, `warning`, `info` y `neutral`. Los tonos salen de
  *   los tokens `--status-*` de globals.css, que tienen valor en :root y .dark.
  * - `secondary` en modo oscuro usa el tono neutro: el token --secondary del tema
  *   oscuro es casi blanco y el badge quedaba encendido sobre fondo oscuro.
@@ -24,6 +24,7 @@ const badgeVariants = cva(
         success: "bg-status-success-bg text-status-success-fg",
         warning: "bg-status-warning-bg text-status-warning-fg",
         info: "bg-status-info-bg text-status-info-fg",
+        neutral: "bg-status-neutral-bg text-status-neutral-fg",
       },
     },
     defaultVariants: { variant: "default" },
