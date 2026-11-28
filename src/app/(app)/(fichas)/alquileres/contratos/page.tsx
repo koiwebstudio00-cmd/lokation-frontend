@@ -95,7 +95,7 @@ function RowMenu({ contract, admin }: { contract: Contract; admin: boolean }) {
         </DropdownMenuItem>
         {contract.status === "vigente" && (
           <DropdownMenuItem asChild>
-            <Link href={`/alquileres/contratos/${contract.id}?tab=cuenta`}>Registrar cobro</Link>
+            <Link href={`/alquileres/contratos/${contract.id}?tab=pagos&cobrar=1`}>Registrar cobro</Link>
           </DropdownMenuItem>
         )}
         {contract.status === "borrador" && !contract.deletedAt && (

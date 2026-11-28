@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
-import { Cobrar } from "@/components/rentals/cobrar";
+import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { CollectionsChart } from "@/components/rentals/collections-chart";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import {
@@ -153,7 +153,7 @@ export default async function SummaryPage() {
                         <Badge variant={variant}>{label}</Badge>
                       </div>
                       <span className="hidden sm:block">
-                        <Cobrar initial={c.contractId} cargo={c.id} />
+                        <CollectDialog contractId={c.contractId} chargeId={c.id} label="Cobrar" variant="outline" size="sm" />
                       </span>
                     </ItemActions>
                   </Item>
@@ -289,7 +289,7 @@ export default async function SummaryPage() {
         primary={
           <>
             <span className="hidden md:contents">{newRental}</span>
-            <Cobrar />
+            <CollectDialog />
           </>
         }
         actions={actions}

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { ApiError, apiFetch, getCurrentUser } from "@/lib/api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,8 +10,10 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
 import { CardEditor } from "@/components/rentals/card-editor";
-import { RentalCharges, type RentalCharge } from "@/components/rentals/charges";
-import { Cobrar } from "@/components/rentals/cobrar";
+import type { RentalCharge } from "@/components/rentals/charges";
+import { ContractPayments } from "@/components/rentals/contract-payments";
+import type { Received } from "@/components/rentals/payment-detail";
+import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { ContractActionsMenu, ContractPrimaryAction, type ContractActionsProps } from "@/components/rentals/contract-actions";
 import { ContractDossier, type DossierPeople } from "@/components/rentals/contract-dossier";
 import { ContractTermsPanel, adjustmentLabels, commissionLabels, type TermsOverview } from "@/components/rentals/contract-terms";
@@ -119,13 +120,14 @@ export default async function ContractPage({
   const rent = contract.currentRent ?? contract.monthlyRent;
   const summary = tab === "resumen";
 
-  const [charges, terms, adjustments, settlements, services, team, fees, payers, dossier, documents, portal] = await Promise.all([
+  const [charges, terms, adjustments, settlements, batches, services, team, fees, payers, dossier, documents, portal] = await Promise.all([
     summary || tab === "pagos"
       ? apiFetch<{ data: RentalCharge[]; meta: { page: number; total: number; limit: number } }>(`/v1/rental-contracts/${id}/charges`, { query: { page: tab === "pagos" ? page : 1 } })
       : null,
     summary || tab === "pagos" ? apiFetch<TermsOverview>(`/v1/rental-contracts/${id}/terms`) : null,
     tab === "pagos" ? apiFetch<{ data: RentalAdjustment[] }>(`/v1/rental-contracts/${id}/adjustments`) : null,
     tab === "pagos" ? apiFetch<{ data: RentalSettlement[] }>(`/v1/rental-contracts/${id}/settlements`) : null,
+    tab === "pagos" ? apiFetch<{ data: Received[] }>("/v1/rental-payments", { query: { contract_id: id, revertidos: "true", limit: 100 } }) : null,
     summary ? apiFetch<{ data: RentalServiceAccount[] }>(`/v1/rental-properties/${contract.property.id}/services`).catch(() => ({ data: [] })) : null,
     summary && admin
       ? apiFetch<{ data: { id: string; nombre: string; rol: string }[] }>("/v1/users", { query: { estado: "activo" } }).then((r) => r.data.filter((u) => ["admin", "agente"].includes(u.rol)))
@@ -164,7 +166,7 @@ export default async function ContractPage({
     id, status: contract.status, deleted: Boolean(contract.deletedAt), endDate: contract.endDate,
     terminationDate: contract.terminationDate ?? null, currency: contract.currency, balance, admin, canRemove,
     propertyId: contract.property.id, published: !contract.property.administrationOnly,
-    collect: <Cobrar initial={id} />,
+    collect: <CollectDialog contractId={id} defaultOpen={query.cobrar === "1"} />,
   };
   const applicable = terms?.applicable ?? contract.terms?.[0] ?? null;
   const dossierFiles = (documents?.data ?? []).filter((d) => d.personId).map((d) => ({
@@ -408,15 +410,9 @@ export default async function ContractPage({
         </div>
       )}
 
-      {tab === "pagos" && charges && adjustments && settlements && terms && (
+      {tab === "pagos" && charges && adjustments && settlements && terms && batches && (
         <div className="min-w-0 space-y-6">
-          <RentalCharges
-            contractId={id}
-            status={contract.status === "rescindido" ? "finalizado" : contract.status}
-            charges={charges.data}
-            settledChargeIds={settlements.data.filter((s) => s.status !== "cancelada").map((s) => s.chargeId)}
-            paymentKeys={Object.fromEntries(charges.data.map((c) => [c.id, randomUUID()]))}
-          />
+          <ContractPayments contractId={id} status={contract.status} currency={contract.currency} charges={charges.data} batches={batches.data} />
           <Pager meta={charges.meta} query={{ tab: "pagos" }} path={base} />
           <RentalFinancials
             contractId={id}
