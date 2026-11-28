@@ -6,8 +6,12 @@ import { PagadorContrato } from "@/components/rentals/pagador";
 import { Lista } from "@/components/rentals/solicitudes";
 import { DialogoOperacion } from "@/components/rentals/dialogo-operacion";
 import { PageTabs } from "@/components/ui/page-tabs";
-import { Estado } from "@/components/rentals/estado";
-import { estadoContrato } from "@/lib/rental-labels";
+import { ACTIVITY_TYPES, estadoContratoBadge, formatDay, formatMoney, todayAR } from "@/lib/rental-labels";
+import { Badge } from "@/components/ui/badge";
+import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
+import { StatusFilter } from "@/components/rentals/status-filter";
+import { DeleteDraft, RescindContract, RestoreDraft } from "@/components/rentals/contract-closure";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -36,7 +40,6 @@ import {
   contractDate,
   type RentalContract,
 } from "@/lib/rental-contracts";
-import { formatDate } from "@/lib/utils";
 import {
   ContractTransition,
   RepublicarPropiedad,
@@ -61,6 +64,7 @@ export default async function ContractPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{
     tab?: string;
+    tipo?: string;
     publicar?: string;
     creado?: string;
     page?: string;
@@ -78,7 +82,11 @@ export default async function ContractPage({
   }
   const query = await searchParams;
   const page = Math.max(1, Number.parseInt(query.page ?? "1", 10) || 1);
-  const admin = (await getCurrentUser())?.rol === "admin";
+  const me = await getCurrentUser();
+  const admin = me?.rol === "admin";
+  const canRemove = admin || contract.createdById === me?.id;
+  const displayStatus = contract.deletedAt ? "eliminado"
+    : contract.status === "vigente" && contract.startDate.slice(0, 10) > todayAR() ? "por_comenzar" : contract.status;
   const [charges, adjustments, settlements, documents, terms, dossier, payers] =
     await Promise.all([
       apiFetch<{
@@ -142,19 +150,18 @@ export default async function ContractPage({
         )
       : [];
   const balance = contract.outstanding ?? "0";
-  const eventLabels: Record<string, string> = {
-    edited: "Contrato editado",
-    activated: "Contrato activado",
-    finished: "Contrato finalizado",
-    terms_changed: "Condiciones actualizadas",
-    cobro: "Cobro registrado",
-    cobro_revertido: "Cobro revertido",
-    ajuste: "Ajuste de alquiler",
-    pago_propietario: "Pago al propietario",
-    garantes: "Cambio de garantes",
-    pagador: "Cambio de pagador",
-    servicios: "Cambio de servicios",
-  };
+  const tipo = query.tipo && query.tipo !== "todos" ? query.tipo : undefined;
+  const [history, previous] = tab === "historial"
+    ? await Promise.all([
+        apiFetch<{ data: ActivityEntry[]; meta: { total: number } }>("/v1/rental-activity", {
+          query: { contract_id: id, tipo, limit: 100 },
+        }),
+        apiFetch<{ data: { id: string; startDate: string; endDate: string; terminationDate: string | null; currency: string;
+          currentRent: string; display_status: string; tenantPerson: { nombre: string } }[] }>("/v1/rental-contracts", {
+          query: { property_id: contract.property.id, status: "todos", limit: 50 },
+        }).then((r) => r.data.filter((c) => c.id !== id)),
+      ])
+    : [null, null];
   return (
     <section className="space-y-6">
       {query.creado === "1" && <AvisoContratoCreado />}
@@ -168,7 +175,9 @@ export default async function ContractPage({
           <p className="text-sm">
             {contract.tenantPerson.nombre} · {contract.owner.nombre}
           </p>
-          <Estado value={estadoContrato(contract)} />
+          <Badge variant={estadoContratoBadge[displayStatus]?.[1] ?? "secondary"}>
+            {estadoContratoBadge[displayStatus]?.[0] ?? displayStatus}
+          </Badge>
           <p className="text-sm">
             Alquiler {contract.currency}{" "}
             {contractAmount(contract.currentRent ?? contract.monthlyRent)} ·
@@ -177,6 +186,7 @@ export default async function ContractPage({
           <p className="text-xs text-muted-foreground">
             {contractDate(contract.startDate)} al{" "}
             {contractDate(contract.endDate)}
+            {contract.terminationDate ? ` · Rescindido el ${formatDay(contract.terminationDate)}` : ""}
             {contract.nextDue
               ? " · Vencimiento " + contractDate(contract.nextDue)
               : ""}
@@ -207,7 +217,9 @@ export default async function ContractPage({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {contract.status === "borrador" ? (
+          {contract.deletedAt ? (
+            canRemove && <RestoreDraft id={id} />
+          ) : contract.status === "borrador" ? (
             <DialogoOperacion
               titulo="Activar contrato"
               descripcion="La propiedad quedará alquilada."
@@ -216,6 +228,17 @@ export default async function ContractPage({
             </DialogoOperacion>
           ) : (
             <RenovarContrato id={id} endDate={contract.endDate} />
+          )}
+          {contract.status === "borrador" && !contract.deletedAt && canRemove && (
+            <DeleteDraft id={id} trigger={<Button variant="outline">Eliminar borrador</Button>} />
+          )}
+          {contract.status === "vigente" && (
+            <RescindContract
+              id={id}
+              currency={contract.currency}
+              balance={balance}
+              trigger={<Button variant="outline">Rescindir</Button>}
+            />
           )}
           {contract.status === "vigente" && (
             <DialogoOperacion
@@ -228,7 +251,16 @@ export default async function ContractPage({
           )}
         </section>
       </header>
-      {contract.status === "finalizado" &&
+      {contract.deletedAt && (
+        <Alert variant="destructive">
+          <AlertTitle>Borrador eliminado</AlertTitle>
+          <AlertDescription>
+            {contract.deleteReason ? `Motivo: ${contract.deleteReason}. ` : ""}
+            {canRemove ? "Podés restaurarlo para seguir editándolo." : "Solo el Admin o quien lo cargó puede restaurarlo."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {(contract.status === "finalizado" || contract.status === "rescindido") &&
         (await searchParams).publicar === "1" && (
           <Card className="p-4">
             <h2>¿Volver a publicar la propiedad como disponible?</h2>
@@ -349,17 +381,48 @@ export default async function ContractPage({
           params={{ estado: "" }}
         />
       )}
-      {tab === "historial" && (
-        <Card className="p-4">
-          {contract.events?.length
-            ? contract.events.map((e) => (
-                <p key={e.id}>
-                  {formatDate(e.createdAt)} ·{" "}
-                  {eventLabels[e.action] ?? e.action} {e.details.note}
-                </p>
-              ))
-            : "Sin eventos registrados."}
-        </Card>
+      {tab === "historial" && history && (
+        <div className="space-y-4">
+          <StatusFilter
+            label="Tipo de operación"
+            param="tipo"
+            value={query.tipo ?? "todos"}
+            defaultValue="todos"
+            options={ACTIVITY_TYPES}
+          />
+          <ActivityTimeline entries={history.data} />
+          {history.meta.total > history.data.length && (
+            <p className="text-sm text-muted-foreground">
+              Se muestran las últimas {history.data.length} operaciones de {history.meta.total}.
+              {admin && (
+                <>
+                  {" "}
+                  <Link href={`/alquileres/actividad?contrato=${id}`} className="underline">Ver todas en Actividad</Link>
+                </>
+              )}
+            </p>
+          )}
+          {previous && previous.length > 0 && (
+            <Card className="p-4">
+              <h2 className="mb-2 font-semibold">Contratos anteriores de la propiedad</h2>
+              <ul className="space-y-2 text-sm">
+                {previous.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <Link href={`/alquileres/contratos/${c.id}`} className="underline">
+                      {formatDay(c.startDate)} al {formatDay(c.terminationDate ?? c.endDate)} · {c.tenantPerson.nombre}
+                    </Link>
+                    <span className="flex items-center gap-2 tabular-nums">
+                      {formatMoney(c.currency, c.currentRent)}
+                      <Badge variant={estadoContratoBadge[c.display_status]?.[1] ?? "secondary"}>
+                        {estadoContratoBadge[c.display_status]?.[0] ?? c.display_status}
+                      </Badge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
       )}
     </section>
   );

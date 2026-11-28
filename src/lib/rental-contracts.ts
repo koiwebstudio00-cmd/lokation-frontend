@@ -1,6 +1,6 @@
 export type RentalContract = {
   id: string;
-  status: "borrador" | "vigente" | "finalizado";
+  status: "borrador" | "vigente" | "finalizado" | "rescindido";
   startDate: string;
   endDate: string;
   monthlyRent: string;
@@ -13,8 +13,12 @@ export type RentalContract = {
   dueDay: number;
   createdAt: string;
   closedAt: string | null;
-  events?: { id: string; action: "edited" | "activated" | "finished" | "terms_changed";
-    details: { note?: string }; actorId: string; createdAt: string }[];
+  createdById?: string;
+  terminationDate?: string | null;
+  terminatedBy?: "inquilino" | "propietario" | "mutuo" | null;
+  terminationReason?: string | null;
+  deletedAt?: string | null;
+  deleteReason?: string | null;
   property: { id: string; titulo: string; slug: string; managed?: boolean };
   owner: { id: string; nombre: string; canOpenProfile?: boolean };
   tenantPerson: { id: string; nombre: string; canOpenProfile?: boolean };

@@ -92,3 +92,59 @@ export async function renewRentalContract(id: string, _previous: ContractFormSta
   revalidatePath("/alquileres/contratos");
   redirect(`/alquileres/contratos/${renewedId}`);
 }
+
+/* ── Plan de Alquileres B-1 y B-2: rescindir, eliminar y restaurar. ── */
+export type ClosureState = { error?: string; fields?: Record<string, string>; ok?: boolean };
+
+const rescindForm = z.object({
+  effective_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Elegí la fecha de la rescisión."),
+  terminated_by: z.enum(["inquilino", "propietario", "mutuo"], { message: "Elegí quién rescinde." }),
+  reason: z.string().trim().min(5, "Contá el motivo en al menos 5 caracteres.").max(1000),
+  penalty_amount: z.string().trim().transform((v) => v.replace(/\./g, "").replace(",", "."))
+    .refine((v) => v === "" || /^\d{1,12}(\.\d{1,2})?$/.test(v), "Ingresá un importe válido, por ejemplo 50.000,00.")
+    .optional(),
+});
+
+export async function rescindRentalContract(id: string, _previous: ClosureState, form: FormData): Promise<ClosureState> {
+  if (!z.string().uuid().safeParse(id).success) return { error: "El contrato no es válido." };
+  const parsed = rescindForm.safeParse(Object.fromEntries(form));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue.message, fields: { [String(issue.path[0])]: issue.message } };
+  }
+  const { penalty_amount, ...body } = parsed.data;
+  try {
+    await apiFetch(`/v1/rental-contracts/${id}/rescind`, {
+      method: "POST",
+      body: { ...body, ...(penalty_amount && Number(penalty_amount) > 0 ? { penalty_amount } : {}) },
+    });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos rescindir el contrato." };
+  }
+  revalidatePath("/alquileres", "layout");
+  redirect(`/alquileres/contratos/${id}?publicar=1`);
+}
+
+export async function deleteRentalDraft(id: string, _previous: ClosureState, form: FormData): Promise<ClosureState> {
+  if (!z.string().uuid().safeParse(id).success) return { error: "El contrato no es válido." };
+  const reason = z.string().trim().min(5, "Contá el motivo en al menos 5 caracteres.").max(1000).safeParse(form.get("reason"));
+  if (!reason.success) return { error: reason.error.issues[0].message, fields: { reason: reason.error.issues[0].message } };
+  try {
+    await apiFetch(`/v1/rental-contracts/${id}`, { method: "DELETE", body: { reason: reason.data } });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos eliminar el borrador." };
+  }
+  revalidatePath("/alquileres", "layout");
+  return { ok: true };
+}
+
+export async function restoreRentalDraft(id: string): Promise<ClosureState> {
+  if (!z.string().uuid().safeParse(id).success) return { error: "El contrato no es válido." };
+  try {
+    await apiFetch(`/v1/rental-contracts/${id}/restore`, { method: "POST" });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos restaurar el borrador." };
+  }
+  revalidatePath("/alquileres", "layout");
+  return { ok: true };
+}
