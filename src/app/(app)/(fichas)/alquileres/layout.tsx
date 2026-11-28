@@ -1,4 +1,3 @@
-import { RentalsNav } from "@/components/rentals/rentals-nav";
 
 export default function RentalLayout({
   children,
@@ -7,7 +6,6 @@ export default function RentalLayout({
 }) {
   return (
     <section className="min-w-0 space-y-6">
-      <RentalsNav />
       {children}
     </section>
   );

@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
       { source: "/alquileres/mantenimiento", destination: "/alquileres/solicitudes?tipo=reparacion", permanent: true },
       { source: "/alquileres/mantenimiento/:id", destination: "/alquileres/solicitudes/:id", permanent: true },
       { source: "/alquileres/consultas", destination: "/alquileres/solicitudes", permanent: true },
+      // Plan de Alquileres §5.2. La página puente de /alquileres/propiedades/:id llega en la Etapa 2.
+      { source: "/alquileres/propiedades", destination: "/alquileres/contratos", permanent: false },
+      { source: "/alquileres/cobros", destination: "/alquileres/pagos?vista=por-cobrar", permanent: false },
       { source: "/alquileres/contratos/:id/pagadores", destination: "/alquileres/contratos/:id?tab=personas", permanent: true },
       { source: "/login/:path*", destination: "/ingresar/:path*", permanent: true },
       { source: "/feedback/:path*", destination: "/sugerencias-y-reportes/:path*", permanent: true },
