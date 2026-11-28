@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, FileText, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, Download, FileText, MoreHorizontal, Plus } from "lucide-react";
 import { apiFetch, getCurrentUser } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
 import { StatusFilter } from "@/components/rentals/status-filter";
-import { estadoContratoBadge, formatDay, formatMoney, pagoDelMesBadge } from "@/lib/rental-labels";
+import { estadoContratoBadge, formatDay, formatMoney, type Tone } from "@/lib/rental-labels";
 
 export const metadata = { title: "Alquileres — Cubiko AI" };
 
@@ -40,12 +40,12 @@ type Contract = {
 };
 type Counts = { vigente: number; borrador: number; finalizado: number; rescindido: number; eliminado?: number; todos: number };
 
-const ESTADOS: { value: string; label: string; key: keyof Counts; admin?: boolean }[] = [
-  { value: "vigente", label: "Vigentes", key: "vigente" },
-  { value: "borrador", label: "Borradores", key: "borrador" },
-  { value: "finalizado", label: "Finalizados", key: "finalizado" },
-  { value: "rescindido", label: "Rescindidos", key: "rescindido" },
-  { value: "eliminado", label: "Eliminados", key: "eliminado", admin: true },
+const ESTADOS: { value: string; label: string; key: keyof Counts; admin?: boolean; tone?: Tone }[] = [
+  { value: "vigente", label: "Vigentes", key: "vigente", tone: "success" },
+  { value: "borrador", label: "Borradores", key: "borrador", tone: "warning" },
+  { value: "finalizado", label: "Finalizados", key: "finalizado", tone: "neutral" },
+  { value: "rescindido", label: "Rescindidos", key: "rescindido", tone: "danger" },
+  { value: "eliminado", label: "Eliminados", key: "eliminado", admin: true, tone: "neutral" },
   { value: "todos", label: "Todos", key: "todos" },
 ];
 
@@ -55,7 +55,7 @@ function owners(list: string[]) {
 }
 
 function StatusBadge({ contract }: { contract: Contract }) {
-  const [label, variant] = estadoContratoBadge[contract.display_status] ?? [contract.display_status, "secondary"];
+  const [label, variant] = estadoContratoBadge[contract.display_status] ?? [contract.display_status, "neutral"];
   return (
     <Badge variant={variant}>
       {contract.display_status === "por_comenzar" ? `Comienza ${formatDay(contract.startDate)}` : label}
@@ -63,20 +63,20 @@ function StatusBadge({ contract }: { contract: Contract }) {
   );
 }
 
-function PaymentBadge({ status }: { status: string | null }) {
-  if (!status) return <span className="text-muted-foreground">—</span>;
-  const [label, variant] = pagoDelMesBadge[status] ?? [status, "secondary"];
-  return <Badge variant={variant}>{label}</Badge>;
-}
-
+/** Vigencia en una línea, con «vence en N días» debajo si faltan menos de 90 (plan 2 §3.2). */
 function Vigencia({ contract }: { contract: Contract }) {
   const end = contract.terminationDate ?? contract.endDate;
   const soon = contract.status === "vigente" && contract.days_to_end >= 0 && contract.days_to_end <= 90;
   return (
     <div className="tabular-nums">
-      <div>{formatDay(contract.startDate)} al</div>
-      <div>{formatDay(end)}</div>
-      {soon && <div className="text-xs text-muted-foreground">Faltan {contract.days_to_end} días</div>}
+      <div className="whitespace-nowrap">
+        {formatDay(contract.startDate)} <span className="text-muted-foreground">→</span> {formatDay(end)}
+      </div>
+      {soon && (
+        <div className={contract.days_to_end <= 30 ? "text-xs font-medium text-status-danger-fg" : "text-xs text-status-warning-fg"}>
+          {contract.days_to_end === 0 ? "Vence hoy" : contract.days_to_end === 1 ? "Vence mañana" : `Vence en ${contract.days_to_end} días`}
+        </div>
+      )}
     </div>
   );
 }
@@ -123,7 +123,6 @@ export default async function ContractsPage({
       query: {
         status: status === "eliminado" && !admin ? "vigente" : status,
         q: q.q,
-        pago_del_mes: q.pago,
         vence_en_dias: q.vence,
         responsable: admin ? q.responsable : undefined,
         property_id: q.propiedad,
@@ -134,11 +133,11 @@ export default async function ContractsPage({
     admin ? apiFetch<{ data: { id: string; nombre: string }[] }>("/v1/users", { query: { estado: "activo" } }) : null,
   ]);
   const { data, counts, meta } = result;
-  const query = { status: q.status, q: q.q, pago: q.pago, vence: q.vence, responsable: q.responsable, propiedad: q.propiedad };
+  const query = { status: q.status, q: q.q, vence: q.vence, responsable: q.responsable, propiedad: q.propiedad };
   const exportHref = `/alquileres/contratos/exportar?${new URLSearchParams(
     Object.entries(query).filter((e): e is [string, string] => Boolean(e[1])),
   )}`;
-  const filtered = Boolean(q.q || q.pago || q.vence || q.responsable || q.propiedad);
+  const filtered = Boolean(q.q || q.vence || q.responsable || q.propiedad);
 
   return (
     <section className="min-w-0 space-y-6">
@@ -153,26 +152,27 @@ export default async function ContractsPage({
             </Link>
           </Button>
         }
-        actions={[{ label: "Exportar CSV", href: exportHref, download: true }]}
       />
 
       <div className="space-y-3">
-        <StatusFilter
-          label="Estado del contrato"
-          param="status"
-          value={status}
-          defaultValue="vigente"
-          options={ESTADOS.filter((e) => !e.admin || admin).map((e) => ({ value: e.value, label: e.label, count: counts[e.key] ?? 0 }))}
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusFilter
+            className="min-w-0 flex-1"
+            label="Estado del contrato"
+            param="status"
+            value={status}
+            defaultValue="vigente"
+            options={ESTADOS.filter((e) => !e.admin || admin).map((e) => ({ value: e.value, label: e.label, count: counts[e.key] ?? 0, tone: e.tone }))}
+          />
+          <Button asChild variant="outline" size="icon" className="size-11 shrink-0 md:size-9">
+            <a href={exportHref} download aria-label="Exportar la lista en CSV" title="Exportar CSV">
+              <Download />
+            </a>
+          </Button>
+        </div>
         <ListFilters
           search={{ placeholder: "Propiedad, dirección, inquilino o propietario", label: "Buscar alquileres" }}
           selects={[
-            { name: "pago", label: "Pago del mes", options: [
-              { value: "", label: "Pago del mes: todos" },
-              { value: "al_dia", label: "Al día" },
-              { value: "pendiente", label: "Pendiente" },
-              { value: "vencido", label: "Vencido" },
-            ] },
             { name: "vence", label: "Vence en", options: [
               { value: "", label: "Vence en: cualquier fecha" },
               { value: "30", label: "Vence en 30 días" },
@@ -221,9 +221,12 @@ export default async function ContractsPage({
                         <span className="truncate">{contract.tenantPerson.nombre}</span>
                         <span className="tabular-nums">{formatMoney(contract.currency, contract.currentRent)}</span>
                       </ItemDescription>
+                      {contract.status === "vigente" && contract.days_to_end >= 0 && contract.days_to_end <= 90 && (
+                        <ItemDescription className="text-xs text-status-warning-fg">Vence el {formatDay(contract.endDate)}</ItemDescription>
+                      )}
                     </ItemContent>
                     <ItemActions>
-                      {status === "vigente" ? <PaymentBadge status={contract.payment_status} /> : <StatusBadge contract={contract} />}
+                      <StatusBadge contract={contract} />
                     </ItemActions>
                     <ChevronRight className="size-4 text-muted-foreground" />
                   </Link>
@@ -237,20 +240,19 @@ export default async function ContractsPage({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Propiedad</TableHead>
+                  <TableHead className="h-11 pl-4">Propiedad</TableHead>
                   <TableHead>Inquilino</TableHead>
                   <TableHead className="hidden xl:table-cell">Propietario</TableHead>
-                  <TableHead className="text-right">Alquiler vigente</TableHead>
-                  <TableHead className="hidden xl:table-cell">Vigencia</TableHead>
-                  <TableHead>Pago del mes</TableHead>
-                  <TableHead>Estado</TableHead>
+                  <TableHead className="w-36 pr-8 text-right">Alquiler</TableHead>
+                  <TableHead>Vigencia</TableHead>
+                  <TableHead className="w-28">Estado</TableHead>
                   <TableHead className="w-12"><span className="sr-only">Acciones</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.map((contract) => (
                   <TableRow key={contract.id} className="relative">
-                    <TableCell className="max-w-44 xl:max-w-52">
+                    <TableCell className="max-w-44 py-3 pl-4 xl:max-w-52">
                       <Link
                         href={`/alquileres/contratos/${contract.id}`}
                         className="font-medium after:absolute after:inset-0 hover:underline"
@@ -263,9 +265,8 @@ export default async function ContractsPage({
                     </TableCell>
                     <TableCell className="max-w-36 truncate">{contract.tenantPerson.nombre}</TableCell>
                     <TableCell className="hidden max-w-36 truncate xl:table-cell">{owners(contract.owners)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatMoney(contract.currency, contract.currentRent)}</TableCell>
-                    <TableCell className="hidden xl:table-cell"><Vigencia contract={contract} /></TableCell>
-                    <TableCell><PaymentBadge status={contract.payment_status} /></TableCell>
+                    <TableCell className="pr-8 text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(contract.currency, contract.currentRent)}</TableCell>
+                    <TableCell><Vigencia contract={contract} /></TableCell>
                     <TableCell><StatusBadge contract={contract} /></TableCell>
                     <TableCell className="text-right">
                       <div className="relative z-10 flex items-center justify-end gap-1">

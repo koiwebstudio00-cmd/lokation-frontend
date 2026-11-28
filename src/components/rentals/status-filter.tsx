@@ -6,7 +6,10 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
-export type StatusOption = { value: string; label: string; count?: number };
+import { toneSoft, type Tone } from "@/lib/rental-labels";
+
+/** `tone` pinta el contador con el color del estado (plan 2 §3.2) cuando es mayor que cero. */
+export type StatusOption = { value: string; label: string; count?: number; tone?: Tone };
 
 /**
  * Filtro de estado o de vista como grupo de botones (plan §3.3 y §4.2). Se
@@ -55,7 +58,14 @@ export function StatusFilter({
           <ToggleGroupItem key={option.value} value={option.value} className="h-11 px-3 md:h-9">
             {option.label}
             {option.count !== undefined && (
-              <span className="text-muted-foreground tabular-nums">{option.count}</span>
+              <span
+                className={cn(
+                  "tabular-nums",
+                  option.tone && option.count ? cn("rounded px-1.5 text-xs font-medium", toneSoft[option.tone]) : "text-muted-foreground",
+                )}
+              >
+                {option.count}
+              </span>
             )}
           </ToggleGroupItem>
         ))}
