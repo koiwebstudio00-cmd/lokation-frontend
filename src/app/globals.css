@@ -333,6 +333,26 @@ body {
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
 }
 
+/*
+ * Barra fija de acción principal en el celular (plan de Alquileres §4.2).
+ * Si la navegación inferior está en pantalla, la barra se apoya encima de ella
+ * (h-16 + borde + zona segura); si no, va al borde y respeta la zona segura.
+ */
+:root {
+  --mobile-action-offset: 0px;
+  --mobile-action-safe-area: env(safe-area-inset-bottom);
+}
+:root:has([data-mobile-nav]) {
+  --mobile-action-offset: calc(4rem + 1px + env(safe-area-inset-bottom));
+  --mobile-action-safe-area: 0px;
+}
+/* Alto de la barra (botón h-11 + py-3 + borde) reservado al final de la página. */
+@media (width < 48rem) {
+  :root:has([data-slot="primary-action-bar"]) [data-slot="sidebar-inset"] {
+    padding-bottom: calc(4.25rem + 1px + var(--mobile-action-safe-area));
+  }
+}
+
 @layer base {
   body {
     letter-spacing: var(--tracking-normal);

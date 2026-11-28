@@ -89,6 +89,7 @@ export function MobileNav({ rol, count }: { rol: Rol; count: number }) {
       <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden print:hidden" />
 
       <nav
+        data-mobile-nav
         aria-label="Navegación principal"
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden print:hidden"
       >
