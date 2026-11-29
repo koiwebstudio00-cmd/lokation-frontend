@@ -54,6 +54,16 @@ export type DatosInternos = {
 
 export type Rol = "super_admin" | "admin" | "agente" | "community";
 
+/** GET /v1/push: avisos de la campana también en el celular (PWA). */
+export type PushEstado = {
+  /** null = el servidor no tiene claves VAPID: no se ofrece activar. */
+  vapid_public_key: string | null;
+  notif_push: boolean;
+  /** Avisos prendidos y al menos un dispositivo registrado. */
+  push_activo: boolean;
+  dispositivos: { id: string; etiqueta: string | null; created_at: string; ultimo_uso: string | null }[];
+};
+
 // ── Analíticas comerciales (cohortes con datos actuales) ────────────────────
 
 export type AnalyticsPeriod = {

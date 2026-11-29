@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import type { Rol } from "@/lib/types";
-import { getPerfil } from "@/lib/queries";
+import { getPerfil, getPushEstado } from "@/lib/queries";
+import { NotificacionesCard } from "@/components/pwa/notificaciones-card";
 
 export const metadata = { title: "Mi perfil — Cubiko AI" };
 
@@ -26,6 +27,9 @@ function getIniciales(nombre: string) {
 
 export default async function PerfilPage() {
   const profile = await getPerfil();
+  // Avisos push: solo admin y vendedores (los que tienen campana).
+  const pushEstado =
+    profile?.rol === "admin" || profile?.rol === "agente" ? await getPushEstado() : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -80,6 +84,8 @@ export default async function PerfilPage() {
           </div>
         </CardContent>
       </Card>
+
+      {pushEstado && <NotificacionesCard estado={pushEstado} />}
 
       {profile?.created_at && (
         <p className="text-xs text-muted-foreground">

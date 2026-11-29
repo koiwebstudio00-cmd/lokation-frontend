@@ -27,6 +27,7 @@ import type {
   EstadoPropiedad,
   EstadoUsuario,
   Llaves,
+  PushEstado,
   FeedbackDetalle,
   FeedbackEstado,
   FeedbackItem,
@@ -372,6 +373,27 @@ export async function getResponsables(): Promise<{ id: string; nombre: string }[
     .filter((u) => u.rol === "admin" || u.rol === "agente")
     .map((u) => ({ id: u.id, nombre: u.nombre }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/** Avisos push del usuario (sección de avisos del perfil). Solo admin y vendedores. */
+export async function getPushEstado(): Promise<PushEstado> {
+  const r = await apiFetch<{
+    vapid_public_key: string | null;
+    notif_push: boolean;
+    push_activo: boolean;
+    dispositivos: { id: string; etiqueta: string | null; createdAt: string; ultimoUso: string | null }[];
+  }>("/v1/push");
+  return {
+    vapid_public_key: r.vapid_public_key,
+    notif_push: r.notif_push,
+    push_activo: r.push_activo,
+    dispositivos: r.dispositivos.map((d) => ({
+      id: d.id,
+      etiqueta: d.etiqueta,
+      created_at: d.createdAt,
+      ultimo_uso: d.ultimoUso,
+    })),
+  };
 }
 
 export interface Perfil {

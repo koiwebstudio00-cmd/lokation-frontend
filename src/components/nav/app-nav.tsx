@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { usePathname } from "next/navigation";
+import { cerrarSesionPanel } from "@/components/pwa/cerrar-sesion";
 import {
   Building2,
   FolderLock,
@@ -301,7 +302,7 @@ export function AppNav({
       </SidebarContent>
 
       <SidebarFooter>
-        <NavUser nombre={nombre} email={email} />
+        <NavUser nombre={nombre} email={email} onSignOut={cerrarSesionPanel} />
       </SidebarFooter>
 
       <SidebarRail />

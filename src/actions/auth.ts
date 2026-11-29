@@ -53,7 +53,17 @@ export async function acceptInvitation(
   redirect("/");
 }
 
-export async function signOut() {
+export async function signOut(pushEndpoint?: string) {
+  // Si este dispositivo recibía avisos push, se da de baja antes de cerrar la
+  // sesión: si no, un celular compartido seguiría recibiendo los avisos de
+  // quien salió. Cerrar la sesión no depende de que esto funcione.
+  if (typeof pushEndpoint === "string" && pushEndpoint.startsWith("https://")) {
+    try {
+      await apiFetch("/v1/push/dispositivos/baja", { method: "POST", body: { endpoint: pushEndpoint } });
+    } catch {
+      // Sigue el cierre de sesión.
+    }
+  }
   await endSession();
   revalidatePath("/", "layout");
   redirect("/ingresar");

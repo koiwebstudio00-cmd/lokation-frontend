@@ -9,6 +9,7 @@ import { AppNav } from "@/components/nav/app-nav";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { apiFetch,getCurrentUser } from "@/lib/api";
 import { getConsultasSinTomarCount } from "@/lib/queries";
+import { PwaInit } from "@/components/pwa/pwa-init";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // El middleware ya frena a quien no tiene sesión; esto cubre el caso de un
@@ -45,6 +46,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto w-full min-w-0 p-4 sm:p-6 print:p-0">{children}</div>
       <MobileNav rol={me.rol} count={consultasSinTomar}/>
       </SidebarInset>
+      {/* Service worker de la app instalable y de los avisos push. */}
+      <PwaInit />
     </SidebarProvider>
   );
 }

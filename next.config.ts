@@ -37,6 +37,21 @@ const nextConfig: NextConfig = {
       { source: "/whatsapp/conectar/callback", destination: "/whatsapp/conectar/confirmacion", permanent: false },
     ];
   },
+  /**
+   * El service worker (PWA) no se cachea: si no, un cambio en `sw.js` tardaría
+   * días en llegar a los celulares que ya instalaron la app.
+   */
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+    ];
+  },
   experimental: { serverActions: { bodySizeLimit: "11mb" } },
   devIndicators: { position: "bottom-right" },
   logging: { incomingRequests: { ignore: [/\/api\/auth\/callback\//] } },
