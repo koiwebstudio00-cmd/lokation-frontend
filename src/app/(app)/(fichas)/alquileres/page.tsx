@@ -334,7 +334,7 @@ export default async function SummaryPage() {
           ))}
         </StatCard>
         <StatCard
-          href="/alquileres/pagos?vista=por-cobrar"
+          href="/alquileres/pagos?estado=por_cobrar"
           icon={overdue ? AlertTriangle : Clock}
           tone={overdue ? "danger" : "warning"}
           title="Por cobrar"

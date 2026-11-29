@@ -1,170 +1,108 @@
-import Link from "next/link";
-import { Wallet } from "lucide-react";
+import { Download, Wallet } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
+import { DateRangeFilter } from "@/components/rentals/date-range-filter";
 import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
-import { ReceivedList, type Received } from "@/components/rentals/payment-detail";
+import { ReceivedFeed, type ReceivedRow } from "@/components/rentals/payment-detail";
 import { SettlementList, type Settlement } from "@/components/rentals/settlement-list";
 import { StatusFilter } from "@/components/rentals/status-filter";
-import type { PeriodoCartera, Resultado } from "@/lib/cartera";
-import { PAYMENT_METHODS, formatDay, formatMoney, periodo, saldoBadge, todayAR } from "@/lib/rental-labels";
+import { PAYMENT_METHODS, formatMoney } from "@/lib/rental-labels";
 
 export const metadata = { title: "Pagos — Cubiko AI" };
 
-/** Últimos 12 meses (valor aaaa-mm). */
-function lastMonths() {
-  return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(`${todayAR().slice(0, 7)}-01T12:00:00Z`);
-    d.setUTCMonth(d.getUTCMonth() - i);
-    return { value: d.toISOString().slice(0, 7), label: new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(d) };
-  });
-}
+type Totals = { currency: string; collected: string; pending: string; overdue: number }[];
 
-/** Pagos (plan §6.6): Recibidos, Por cobrar y A propietarios. */
+const METHOD_OPTIONS = [{ value: "", label: "Medio: todos" }, ...PAYMENT_METHODS.map(([value, label]) => ({ value, label }))];
+
+/**
+ * Pagos (plan 2 §3.3): Recibidos (lo que entra a la inmobiliaria: cobros y
+ * saldos por cobrar) y Realizados (pagos a propietarios). Búsqueda por
+ * inquilino, propietario, propiedad o DNI; rango de fechas; medio y estado.
+ */
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const vista = q.vista === "por-cobrar" || q.vista === "propietarios" ? q.vista : "recibidos";
-  const mes = q.mes ?? todayAR().slice(0, 7);
-  const months = lastMonths();
+  // Direcciones anteriores: «Por cobrar» es Recibidos con saldo; «A propietarios», Realizados.
+  const vista = q.vista === "realizados" || q.vista === "propietarios" ? "realizados" : "recibidos";
+  const estado = q.estado ?? (q.vista === "por-cobrar" ? "por_cobrar" : undefined);
+  const common = { q: q.q, desde: q.desde, hasta: q.hasta, medio: q.medio };
 
   const received = vista === "recibidos"
-    ? await apiFetch<{ data: Received[]; totals: { currency: string; amount: string }[]; meta: { page: number; limit: number; total: number } }>(
-        "/v1/rental-payments", { query: { mes, medio: q.medio, comprobante: q.comprobante, q: q.q, revertidos: q.revertidos, page: q.page } })
+    ? await apiFetch<{ data: ReceivedRow[]; totals: Totals; meta: { page: number; limit: number; total: number } }>(
+        "/v1/rental-received", { query: { ...common, estado, page: q.page } })
     : null;
-  const pending = vista === "por-cobrar"
-    ? await apiFetch<Resultado<PeriodoCartera>>("/v1/rental-charges", { query: { estado: "adeudado", page: q.page } })
-    : null;
-  const settlements = vista === "propietarios"
-    ? await apiFetch<{ data: Settlement[]; meta: { page: number; limit: number; total: number } }>("/v1/rental-settlements",
-        { query: { mes: q.mes, estado: q.estado, page: q.page } })
+  const settlements = vista === "realizados"
+    ? await apiFetch<{ data: Settlement[]; meta: { page: number; limit: number; total: number } }>(
+        "/v1/rental-settlements", { query: { ...common, estado, page: q.page } })
     : null;
 
+  const totals = received?.totals ?? [];
   const description = received
-    ? received.totals.length ? `Cobrado: ${received.totals.map((t) => formatMoney(t.currency, t.amount)).join(" · ")}` : "Sin cobros en el período"
-    : pending ? `${pending.meta.total} ${pending.meta.total === 1 ? "período con saldo" : "períodos con saldo"}`
+    ? totals.length
+      ? totals.map((t) => `Cobrado ${formatMoney(t.currency, t.collected)} · por cobrar ${formatMoney(t.currency, t.pending)}`).join(" · ")
+      : "Sin movimientos con estos filtros"
     : `${settlements!.meta.total} ${settlements!.meta.total === 1 ? "pago a propietario" : "pagos a propietarios"}`;
-  const exportQuery = new URLSearchParams(Object.entries({ mes: q.mes, medio: q.medio, comprobante: q.comprobante, q: q.q, revertidos: q.revertidos })
-    .filter((e): e is [string, string] => Boolean(e[1])));
+  const filterQuery = { vista: vista === "realizados" ? "realizados" : undefined, ...common, estado };
+  const exportQuery = new URLSearchParams(Object.entries({ ...common, estado }).filter((e): e is [string, string] => Boolean(e[1])));
+  const filtered = Boolean(q.q || q.desde || q.hasta || q.medio || estado);
 
   return (
     <section className="min-w-0 space-y-6">
-      <RentalPageHeader
-        title="Pagos"
-        description={description}
-        primary={<CollectDialog />}
-        actions={vista === "recibidos" ? [{ label: "Exportar CSV", href: `/alquileres/pagos/exportar?${exportQuery}`, download: true }] : []}
-      />
+      <RentalPageHeader title="Pagos" description={description} primary={<CollectDialog />} />
       <div className="space-y-3">
-        <StatusFilter label="Vista" param="vista" value={vista} defaultValue="recibidos"
-          options={[{ value: "recibidos", label: "Recibidos" }, { value: "por-cobrar", label: "Por cobrar" }, { value: "propietarios", label: "A propietarios" }]} />
-        {received && (
-          <ListFilters
-            search={{ placeholder: "Inquilino, pagador o propiedad", label: "Buscar cobros" }}
-            selects={[
-              { name: "mes", label: "Mes", options: months.map((m, i) => ({ value: i === 0 ? "" : m.value, label: m.label })) },
-              { name: "medio", label: "Medio", options: [{ value: "", label: "Medio: todos" }, ...PAYMENT_METHODS.map(([value, label]) => ({ value, label }))] },
-              { name: "comprobante", label: "Comprobante", options: [{ value: "", label: "Comprobante: todos" }, { value: "con", label: "Con comprobante" }, { value: "sin", label: "Sin comprobante" }] },
-              { name: "revertidos", label: "Revertidos", options: [{ value: "", label: "Sin revertidos" }, { value: "true", label: "Mostrar revertidos" }] },
-            ]}
-          />
-        )}
-        {settlements && (
-          <ListFilters selects={[
-            { name: "mes", label: "Período", options: [{ value: "", label: "Período: todos" }, ...months] },
-            { name: "estado", label: "Estado", options: [{ value: "", label: "Estado: todos" }, { value: "preparada", label: "Por pagar" }, { value: "pagada", label: "Pagado" }, { value: "cancelada", label: "Cancelado" }] },
-          ]} />
-        )}
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusFilter className="min-w-0 flex-1" label="Vista" param="vista" value={vista} defaultValue="recibidos"
+            options={[{ value: "recibidos", label: "Recibidos" }, { value: "realizados", label: "Realizados" }]} />
+          {received && (
+            <Button asChild variant="outline" size="icon" className="size-11 shrink-0 md:size-9">
+              <a href={`/alquileres/pagos/exportar?${exportQuery}`} download aria-label="Exportar la lista en CSV" title="Exportar CSV">
+                <Download />
+              </a>
+            </Button>
+          )}
+        </div>
+        <ListFilters
+          key={vista}
+          search={{ placeholder: "Inquilino, propietario, propiedad o DNI", label: "Buscar pagos" }}
+          extra={<DateRangeFilter label="Fecha" />}
+          extraParams={["desde", "hasta"]}
+          selects={[
+            { name: "medio", label: "Medio de pago", options: METHOD_OPTIONS },
+            received
+              ? { name: "estado", label: "Estado", options: [
+                  { value: "", label: "Estado: todos" },
+                  { value: "por_cobrar", label: "Por cobrar (con saldo)" },
+                  { value: "cobrado", label: "Cobrado" },
+                  { value: "parcial", label: "Parcial" },
+                  { value: "pendiente", label: "Pendiente" },
+                  { value: "vencido", label: "Vencido" },
+                  { value: "revertido", label: "Revertido" },
+                ] }
+              : { name: "estado", label: "Estado", options: [
+                  { value: "", label: "Estado: todos" },
+                  { value: "preparada", label: "Por pagar" },
+                  { value: "pagada", label: "Pagado" },
+                  { value: "cancelada", label: "Cancelado" },
+                ] },
+          ]}
+        />
       </div>
 
       {received && (received.data.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon"><Wallet /></EmptyMedia>
-            <EmptyTitle>No hay cobros con estos filtros</EmptyTitle>
-            <EmptyDescription>Elegí otro mes o registrá un cobro.</EmptyDescription>
+            <EmptyTitle>{filtered ? "No hay pagos con estos filtros" : "Todavía no hay cobros"}</EmptyTitle>
+            <EmptyDescription>{filtered ? "Probá con otras fechas o quitá algún filtro." : "Registrá el primer cobro de un alquiler vigente."}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <>
-          <ReceivedList key={q.cobro ?? "lista"} rows={received.data} initialOpen={q.cobro} />
-          <Pager meta={received.meta} query={{ mes: q.mes, medio: q.medio, comprobante: q.comprobante, q: q.q, revertidos: q.revertidos }} path="/alquileres/pagos" />
-        </>
-      ))}
-
-      {pending && (pending.data.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><Wallet /></EmptyMedia>
-            <EmptyTitle>No hay saldos por cobrar</EmptyTitle>
-            <EmptyDescription>Todos los períodos están pagos.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <>
-          <ItemGroup className="rounded-lg border bg-card lg:hidden">
-            {pending.data.map((b, i) => {
-              const [label, variant] = saldoBadge[b.status] ?? [b.status, "secondary" as const];
-              return (
-                <div key={b.id}>
-                  {i > 0 && <ItemSeparator />}
-                  <Item size="sm">
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="w-full truncate">
-                        <Link href={`/alquileres/contratos/${b.contract_id}?tab=pagos`} className="truncate hover:underline">{b.titulo}</Link>
-                      </ItemTitle>
-                      <ItemDescription className="truncate tabular-nums">{periodo(b.period)} · vence {formatDay(b.due_date)}</ItemDescription>
-                    </ItemContent>
-                    <ItemActions className="flex-col items-end gap-1">
-                      <span className="text-sm font-medium tabular-nums">{formatMoney(b.currency, b.balance)}</span>
-                      <Badge variant={variant}>{label}</Badge>
-                    </ItemActions>
-                    <div className="basis-full"><CollectDialog contractId={b.contract_id} chargeId={b.id} label="Cobrar" variant="outline" className="h-11 w-full" /></div>
-                  </Item>
-                </div>
-              );
-            })}
-          </ItemGroup>
-          <Card className="hidden py-0 lg:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Propiedad</TableHead>
-                  <TableHead>Período</TableHead>
-                  <TableHead className="hidden xl:table-cell">Concepto</TableHead>
-                  <TableHead>Vence</TableHead>
-                  <TableHead className="text-right">Saldo</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead><span className="sr-only">Cobrar</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pending.data.map((b) => {
-                  const [label, variant] = saldoBadge[b.status] ?? [b.status, "secondary" as const];
-                  return (
-                    <TableRow key={b.id}>
-                      <TableCell className="max-w-36 truncate xl:max-w-64">
-                        <Link href={`/alquileres/contratos/${b.contract_id}?tab=pagos`} className="font-medium hover:underline">{b.titulo}</Link>
-                      </TableCell>
-                      <TableCell>{periodo(b.period)}</TableCell>
-                      <TableCell className="hidden xl:table-cell">{b.concept === "alquiler" ? "Alquiler" : b.concept}</TableCell>
-                      <TableCell className="tabular-nums">{formatDay(b.due_date)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatMoney(b.currency, b.balance)}</TableCell>
-                      <TableCell><Badge variant={variant}>{label}</Badge></TableCell>
-                      <TableCell className="text-right"><CollectDialog contractId={b.contract_id} chargeId={b.id} label="Cobrar" variant="outline" size="sm" /></TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </Card>
-          <Pager meta={pending.meta} query={{ vista: "por-cobrar" }} path="/alquileres/pagos" />
+          <ReceivedFeed key={q.cobro ?? "lista"} rows={received.data} initialOpen={q.cobro} />
+          <Pager meta={received.meta} query={filterQuery} path="/alquileres/pagos" />
         </>
       ))}
 
@@ -172,14 +110,14 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon"><Wallet /></EmptyMedia>
-            <EmptyTitle>No hay pagos a propietarios</EmptyTitle>
+            <EmptyTitle>{filtered ? "No hay pagos a propietarios con estos filtros" : "No hay pagos a propietarios"}</EmptyTitle>
             <EmptyDescription>Se preparan desde la pestaña Pagos de cada contrato, con el período ya cobrado.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <>
           <SettlementList rows={settlements.data} />
-          <Pager meta={settlements.meta} query={{ vista: "propietarios", mes: q.mes, estado: q.estado }} path="/alquileres/pagos" />
+          <Pager meta={settlements.meta} query={filterQuery} path="/alquileres/pagos" />
         </>
       ))}
     </section>

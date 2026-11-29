@@ -1,18 +1,21 @@
 "use client";
 
 /**
- * Pagos → Recibidos (plan de Alquileres §6.6): lista o tabla de cobros y su
- * detalle en sheet (drawer en celular) con la vista previa del comprobante,
- * el desglose por período, quién lo registró o revirtió, y las acciones
- * adjuntar o reemplazar comprobante y revertir cobro.
+ * Pagos → Recibidos (plan 2 §3.3).
+ * - `ReceivedFeed`: lista unificada de cobros y cargos con saldo.
+ * - `PaymentDetail`: detalle del cobro en un modal centrado (drawer en
+ *   celular) con importe, fecha, medio, moneda, quién pagó y quién lo
+ *   registró, desglose, comprobante visible, datos del alquiler y las acciones
+ *   Ver contrato, Editar cobro y Revertir cobro.
+ * - `ReceivedList`: lista de cobros (ficha de la persona).
  */
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, FileText, Paperclip } from "lucide-react";
+import { ChevronRight, Download, FileText, Paperclip, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { removeAttachment, voidCollection } from "@/actions/pagos";
+import { editCollection, loadCollection, removeAttachment, voidCollection } from "@/actions/pagos";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -25,17 +28,33 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { CollectDialog } from "./collect-dialog";
+import { DatePicker } from "./date-picker";
 import { SettlementActions } from "./financials";
-import { formatDay, formatDayTime, formatMoney, methodLabel, periodo, uploadReceipt } from "@/lib/rental-labels";
+import { SearchPicker } from "./search-picker";
+import {
+  PAYMENT_METHODS,
+  formatDay,
+  formatDayTime,
+  formatMoney,
+  methodLabel,
+  periodo,
+  uploadReceipt,
+  type BadgeVariant,
+} from "@/lib/rental-labels";
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
+  ResponsiveDialogClose,
   ResponsiveDialogContent,
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
@@ -46,16 +65,33 @@ import {
 export type Received = {
   id: string; paidAt: string; amount: string; currency: string; method: string; reference: string | null; note: string | null;
   voidedAt: string | null; voidReason: string | null; createdAt: string; contractId: string; property: string; tenant: string | null;
-  payer: string | null; createdBy: string | null; voidedBy: string | null;
+  owner?: string | null; payer: string | null; payerPersonId?: string | null; createdBy: string | null; voidedBy: string | null;
   periods: { charge_id: string; period: string; concept: string; amount: string }[];
   attachment: { id: string; name: string; mime: string; size: number } | null;
 };
 
-const periodList = (r: Received) => [...new Set(r.periods.map((p) => periodo(p.period)))].join(", ");
+/** Fila de Pagos → Recibidos: un cobro o un cargo con saldo. */
+export type ReceivedRow = {
+  kind: "cobro" | "cargo"; id: string; contractId: string; date: string; amount: string; total: string | null; currency: string;
+  method: string | null; status: "cobrado" | "parcial" | "pendiente" | "vencido" | "revertido"; property: string;
+  tenant: string | null; owner: string | null; payer: string | null;
+  periods: { charge_id: string; period: string; concept: string; amount: string }[]; attachment: boolean;
+};
+
+export const RECEIVED_STATE: Record<ReceivedRow["status"], [string, BadgeVariant]> = {
+  cobrado: ["Cobrado", "success"],
+  parcial: ["Parcial", "warning"],
+  pendiente: ["Pendiente", "warning"],
+  vencido: ["Vencido", "destructive"],
+  revertido: ["Revertido", "neutral"],
+};
+
+const periodList = (periods: { period: string }[]) => [...new Set(periods.map((p) => periodo(p.period)))].join(", ");
+const concept = (value: string) => (value === "alquiler" ? "Alquiler" : value);
 
 /** Adjuntar o reemplazar un comprobante (cobro) o comprobante/factura (pago al propietario). */
-export function ReceiptUpload({ batchId, settlementId, kind, label }: {
-  batchId?: string; settlementId?: string; kind?: "comprobante" | "factura"; label: string;
+export function ReceiptUpload({ batchId, settlementId, kind, label, onDone }: {
+  batchId?: string; settlementId?: string; kind?: "comprobante" | "factura"; label: string; onDone?: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -72,6 +108,7 @@ export function ReceiptUpload({ batchId, settlementId, kind, label }: {
             if (error) toast.error(error);
             else {
               toast.success(kind === "factura" ? "Factura adjunta" : "Comprobante adjunto");
+              onDone?.();
               router.refresh();
             }
           });
@@ -92,13 +129,13 @@ function VoidCollection({ batch, onDone }: { batch: Received; onDone: () => void
   const router = useRouter();
   return (
     <>
-      <Button type="button" variant="destructive" className="h-11 md:h-9" onClick={() => setOpen(true)}>Revertir cobro</Button>
+      <Button type="button" variant="outline" className="h-11 text-destructive md:h-9" onClick={() => setOpen(true)}>Revertir cobro</Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Revertir el cobro?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se revierte el cobro completo de {formatMoney(batch.currency, batch.amount)}: {batch.periods.length > 1 ? "los períodos vuelven" : "el período vuelve"} a tener saldo ({periodList(batch)}).
+              Se revierte el cobro completo de {formatMoney(batch.currency, batch.amount)}: {batch.periods.length > 1 ? "los períodos vuelven" : "el período vuelve"} a tener saldo ({periodList(batch.periods)}). Queda en la actividad.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field data-invalid={Boolean(error) || undefined}>
@@ -126,16 +163,149 @@ function VoidCollection({ batch, onDone }: { batch: Received; onDone: () => void
   );
 }
 
-export function PaymentDetail({ batch, onClose }: { batch: Received; onClose: () => void }) {
+/** Editar fecha, medio, referencia, nota y quién pagó. El importe y los períodos se corrigen revirtiendo. */
+function EditCollection({ batch, onDone }: { batch: Received; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [paidAt, setPaidAt] = useState<Date | undefined>(new Date(`${batch.paidAt.slice(0, 10)}T12:00:00`));
+  const [method, setMethod] = useState(batch.method);
+  const [reference, setReference] = useState(batch.reference ?? "");
+  const [note, setNote] = useState(batch.note ?? "");
+  const [payer, setPayer] = useState<string | null>(batch.payerPersonId ?? null);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
   const router = useRouter();
-  const [removing, start] = useTransition();
-  const preview = batch.attachment ? `/api/comprobantes/${batch.attachment.id}?preview=1` : null;
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()} desktop="sheet">
+    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+      <Button type="button" variant="outline" className="h-11 md:h-9" onClick={() => setOpen(true)}>
+        <Pencil />
+        Editar cobro
+      </Button>
       <ResponsiveDialogContent>
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Cobro de {formatMoney(batch.currency, batch.amount)}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>{batch.tenant ?? "Sin inquilino"} · {batch.property}</ResponsiveDialogDescription>
+          <ResponsiveDialogTitle>Editar cobro</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
+            El importe ({formatMoney(batch.currency, batch.amount)}) y los períodos no cambian: para corregirlos, revertí el cobro y registralo de nuevo. Los cambios quedan en la actividad.
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <form className="contents" onSubmit={(event) => {
+          event.preventDefault();
+          if (!paidAt) { setError("Elegí la fecha del cobro."); return; }
+          start(async () => {
+            const result = await editCollection(batch.id, { paidAt: iso(paidAt), method, reference, note, payerPersonId: payer });
+            if (result.error) { setError(result.error); return; }
+            toast.success("Cobro actualizado");
+            setOpen(false);
+            onDone();
+            router.refresh();
+          });
+        }}>
+          <ResponsiveDialogBody>
+            <FieldGroup>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="editar-cobro-fecha">Fecha</FieldLabel>
+                  <DatePicker id="editar-cobro-fecha" value={paidAt} onValueChange={setPaidAt} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="editar-cobro-medio">Medio de pago</FieldLabel>
+                  <NativeSelect id="editar-cobro-medio" value={method} onChange={(e) => setMethod(e.target.value)} className="w-full">
+                    {PAYMENT_METHODS.map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+                  </NativeSelect>
+                </Field>
+              </div>
+              <SearchPicker id="editar-cobro-pagador" name="payer" title="Quién pagó" kind="client" optional
+                initial={batch.payerPersonId && batch.payer ? { id: batch.payerPersonId, label: batch.payer } : undefined}
+                description={`Vacío: pagó ${batch.tenant ?? "el inquilino"}.`} onSelect={(id) => setPayer(id || null)} />
+              <Field>
+                <FieldLabel htmlFor="editar-cobro-referencia">Referencia</FieldLabel>
+                <Input id="editar-cobro-referencia" maxLength={160} value={reference} onChange={(e) => setReference(e.target.value)} />
+                <FieldDescription>Número de operación o de recibo.</FieldDescription>
+              </Field>
+              <Field data-invalid={Boolean(error) || undefined}>
+                <FieldLabel htmlFor="editar-cobro-nota">Nota</FieldLabel>
+                <Textarea id="editar-cobro-nota" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+                {error && <FieldError>{error}</FieldError>}
+              </Field>
+            </FieldGroup>
+          </ResponsiveDialogBody>
+          <ResponsiveDialogFooter>
+            <ResponsiveDialogClose asChild>
+              <Button type="button" variant="outline">Cancelar</Button>
+            </ResponsiveDialogClose>
+            <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</Button>
+          </ResponsiveDialogFooter>
+        </form>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+}
+
+function Datum({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? "col-span-2" : undefined}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm break-words">{children}</dd>
+    </div>
+  );
+}
+
+function Receipt({ batch, onChanged }: { batch: Received; onChanged: () => void }) {
+  const router = useRouter();
+  const [removing, start] = useTransition();
+  const file = batch.attachment;
+  const preview = file ? `/api/comprobantes/${file.id}?preview=1` : null;
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-medium">Comprobante</h3>
+      {file && preview ? (
+        file.mime.startsWith("image/") ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={preview} alt={`Comprobante ${file.name}`} className="max-h-72 w-full rounded-md border bg-muted object-contain" />
+        ) : (
+          <object data={preview} type="application/pdf" className="h-72 w-full rounded-md border bg-muted" aria-label={`Comprobante ${file.name}`}>
+            <Button asChild variant="outline" className="m-2">
+              <a href={preview} target="_blank" rel="noopener noreferrer"><FileText /> {file.name}</a>
+            </Button>
+          </object>
+        )
+      ) : (
+        <div className="flex h-24 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">Sin comprobante</div>
+      )}
+      {!batch.voidedAt && (
+        <div className="flex flex-wrap gap-2">
+          <ReceiptUpload batchId={batch.id} label={file ? "Reemplazar" : "Adjuntar comprobante"} onDone={onChanged} />
+          {file && preview && (
+            <Button asChild variant="ghost" className="h-11 md:h-9">
+              <a href={preview} download={file.name}><Download /> Descargar</a>
+            </Button>
+          )}
+          {file && (
+            <Button type="button" variant="ghost" className="h-11 text-destructive md:h-9" disabled={removing} onClick={() => start(async () => {
+              const result = await removeAttachment(file.id);
+              if (result.error) toast.error(result.error);
+              else { toast.success("Comprobante quitado"); onChanged(); router.refresh(); }
+            })}>Quitar</Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function PaymentDetail({ batch, onClose, onChanged }: { batch: Received; onClose: () => void; onChanged?: () => void }) {
+  const refresh = onChanged ?? (() => undefined);
+  return (
+    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
+      <ResponsiveDialogContent className="sm:max-w-3xl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle className="flex flex-wrap items-center gap-2">
+            <span className="text-xl tabular-nums">{formatMoney(batch.currency, batch.amount)}</span>
+            {batch.voidedAt ? <Badge variant="neutral">Revertido</Badge> : <Badge variant="success">Cobrado</Badge>}
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
+            Cobro del {formatDay(batch.paidAt)} · {batch.tenant ?? "Sin inquilino"} · {batch.property}
+          </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody className="space-y-5">
           {batch.voidedAt && (
@@ -143,95 +313,148 @@ export function PaymentDetail({ batch, onClose }: { batch: Received; onClose: ()
               Revertido el {formatDayTime(batch.voidedAt)}{batch.voidedBy ? ` por ${batch.voidedBy}` : ""}. Motivo: {batch.voidReason}
             </p>
           )}
-          <section className="space-y-2">
-            <h3 className="text-sm font-medium">Comprobante</h3>
-            {batch.attachment && preview ? (
-              batch.attachment.mime.startsWith("image/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt={`Comprobante ${batch.attachment.name}`} className="max-h-80 w-full rounded-md border object-contain" />
-              ) : (
-                <Button asChild variant="outline" className="h-11 w-full justify-start md:h-9">
-                  <a href={preview} target="_blank" rel="noopener noreferrer"><FileText /> {batch.attachment.name}</a>
-                </Button>
-              )
-            ) : (
-              <p className="text-sm text-muted-foreground">Sin comprobante.</p>
-            )}
-            {!batch.voidedAt && (
-              <div className="flex flex-wrap gap-2">
-                <ReceiptUpload batchId={batch.id} label={batch.attachment ? "Reemplazar comprobante" : "Adjuntar comprobante"} />
-                {batch.attachment && (
-                  <Button type="button" variant="ghost" className="h-11 md:h-9" disabled={removing} onClick={() => start(async () => {
-                    const result = await removeAttachment(batch.attachment!.id);
-                    if (result.error) toast.error(result.error);
-                    else { toast.success("Comprobante quitado"); router.refresh(); }
-                  })}>Quitar</Button>
-                )}
-              </div>
-            )}
-          </section>
-          <section className="space-y-2">
-            <h3 className="text-sm font-medium">Desglose por período</h3>
-            <ItemGroup className="rounded-lg border">
-              {batch.periods.map((p, i) => (
-                <div key={p.charge_id}>
-                  {i > 0 && <ItemSeparator />}
-                  <Item size="sm">
-                    <ItemContent><ItemTitle>{p.concept === "alquiler" ? "Alquiler" : p.concept} {periodo(p.period)}</ItemTitle></ItemContent>
-                    <ItemActions className="text-sm tabular-nums">{formatMoney(batch.currency, p.amount)}</ItemActions>
-                  </Item>
-                </div>
-              ))}
-            </ItemGroup>
-          </section>
-          <section className="grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-muted-foreground">Fecha</p><p className="tabular-nums">{formatDay(batch.paidAt)}</p></div>
-            <div><p className="text-muted-foreground">Medio</p><p>{methodLabel(batch.method)}</p></div>
-            {batch.payer && <div><p className="text-muted-foreground">Pagó</p><p>{batch.payer}</p></div>}
-            {batch.reference && <div><p className="text-muted-foreground">Referencia</p><p className="break-words">{batch.reference}</p></div>}
-            {batch.note && <div className="col-span-2"><p className="text-muted-foreground">Nota</p><p className="break-words">{batch.note}</p></div>}
-            <div className="col-span-2"><p className="text-muted-foreground">Registró</p>
-              <p>{batch.createdBy ?? "—"} · {formatDayTime(batch.createdAt)}</p></div>
-          </section>
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="space-y-5">
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">Datos del cobro</h3>
+                <dl className="grid grid-cols-2 gap-3">
+                  <Datum label="Fecha"><span className="tabular-nums">{formatDay(batch.paidAt)}</span></Datum>
+                  <Datum label="Medio de pago">{methodLabel(batch.method)}</Datum>
+                  <Datum label="Moneda">{batch.currency}</Datum>
+                  <Datum label="Pagó">{batch.payer ?? batch.tenant ?? "El inquilino"}</Datum>
+                  {batch.reference && <Datum label="Referencia">{batch.reference}</Datum>}
+                  <Datum label="Registró" wide>{batch.createdBy ?? "—"} · {formatDayTime(batch.createdAt)}</Datum>
+                  {batch.note && <Datum label="Nota" wide>{batch.note}</Datum>}
+                </dl>
+              </section>
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">Qué se cobró</h3>
+                <ItemGroup className="rounded-lg border">
+                  {batch.periods.map((p, i) => (
+                    <div key={p.charge_id}>
+                      {i > 0 && <ItemSeparator />}
+                      <Item size="sm">
+                        <ItemContent><ItemTitle>{concept(p.concept)} {periodo(p.period)}</ItemTitle></ItemContent>
+                        <ItemActions className="text-sm tabular-nums">{formatMoney(batch.currency, p.amount)}</ItemActions>
+                      </Item>
+                    </div>
+                  ))}
+                </ItemGroup>
+              </section>
+            </div>
+            <div className="space-y-5">
+              <Receipt batch={batch} onChanged={refresh} />
+              <Separator />
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">Alquiler</h3>
+                <dl className="grid grid-cols-2 gap-3">
+                  <Datum label="Propiedad" wide>{batch.property}</Datum>
+                  <Datum label="Inquilino">{batch.tenant ?? "—"}</Datum>
+                  {batch.owner && <Datum label="Propietario">{batch.owner}</Datum>}
+                </dl>
+              </section>
+            </div>
+          </div>
         </ResponsiveDialogBody>
-        <ResponsiveDialogFooter>
-          <Button asChild variant="outline"><Link href={`/alquileres/contratos/${batch.contractId}?tab=pagos`}>Ver contrato</Link></Button>
-          {!batch.voidedAt && <VoidCollection batch={batch} onDone={onClose} />}
+        <ResponsiveDialogFooter className="sm:justify-between">
+          <Button asChild variant="ghost" className="h-11 md:h-9">
+            <Link href={`/alquileres/contratos/${batch.contractId}?tab=pagos`}>Ver contrato <ChevronRight /></Link>
+          </Button>
+          {!batch.voidedAt && (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <VoidCollection batch={batch} onDone={onClose} />
+              <EditCollection key={[batch.paidAt, batch.method, batch.reference, batch.note, batch.payerPersonId].join("|")} batch={batch} onDone={refresh} />
+            </div>
+          )}
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
 }
 
-function StateBadge({ batch }: { batch: Received }) {
-  return batch.voidedAt ? <Badge variant="destructive">Revertido</Badge> : <Badge variant="success">Registrado</Badge>;
+/** Abre el detalle de un cobro a partir de su id (lo trae del servidor). */
+export function PaymentDetailById({ id, onClose }: { id: string; onClose: () => void }) {
+  const [batch, setBatch] = useState<Received | null>(null);
+  const [version, setVersion] = useState(0);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    let active = true;
+    loadCollection(id).then((result) => {
+      if (!active) return;
+      if (result.batch) setBatch(result.batch);
+      else { toast.error(result.error ?? "No pudimos leer el cobro."); closeRef.current(); }
+    });
+    return () => { active = false; };
+  }, [id, version]);
+  if (!batch) {
+    return (
+      <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
+        <ResponsiveDialogContent className="sm:max-w-3xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>Cobro</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>Cargando el detalle…</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogBody className="space-y-3">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-40 w-full" />
+          </ResponsiveDialogBody>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+    );
+  }
+  return <PaymentDetail batch={batch} onClose={onClose} onChanged={() => setVersion((v) => v + 1)} />;
 }
 
-export function ReceivedList({ rows, initialOpen }: { rows: Received[]; initialOpen?: string }) {
-  const [openId, setOpenId] = useState<string | null>(initialOpen && rows.some((r) => r.id === initialOpen) ? initialOpen : null);
-  const open = rows.find((r) => r.id === openId) ?? null;
+function StateBadge({ status }: { status: ReceivedRow["status"] }) {
+  const [label, variant] = RECEIVED_STATE[status];
+  return <Badge variant={variant}>{label}</Badge>;
+}
+
+/** Pagos → Recibidos: cobros (abren el detalle) y cargos con saldo (botón Cobrar). */
+export function ReceivedFeed({ rows, initialOpen }: { rows: ReceivedRow[]; initialOpen?: string }) {
+  const [openId, setOpenId] = useState<string | null>(initialOpen ?? null);
+  const close = () => setOpenId(null);
+  const who = (r: ReceivedRow) => r.tenant ?? "Sin inquilino";
   return (
     <>
       <ItemGroup className="rounded-lg border bg-card lg:hidden">
         {rows.map((r, i) => (
-          <div key={r.id}>
+          <div key={`${r.kind}-${r.id}`}>
             {i > 0 && <ItemSeparator />}
-            <Item asChild size="sm">
-              <button type="button" className="min-h-11 w-full text-left" onClick={() => setOpenId(r.id)}>
+            {r.kind === "cobro" ? (
+              <Item asChild size="sm">
+                <button type="button" className="min-h-11 w-full text-left" onClick={() => setOpenId(r.id)}>
+                  <ItemContent className="min-w-0">
+                    <ItemTitle className="w-full truncate">{who(r)}</ItemTitle>
+                    <ItemDescription className="truncate tabular-nums">{formatDay(r.date)} · {r.property} · {periodList(r.periods)}</ItemDescription>
+                  </ItemContent>
+                  <ItemActions className="flex-col items-end gap-1">
+                    <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
+                      {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
+                      {formatMoney(r.currency, r.amount)}
+                    </span>
+                    <StateBadge status={r.status} />
+                  </ItemActions>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </button>
+              </Item>
+            ) : (
+              <Item size="sm">
                 <ItemContent className="min-w-0">
-                  <ItemTitle className="w-full truncate tabular-nums">{formatDay(r.paidAt)} · {r.tenant ?? "Sin inquilino"}</ItemTitle>
-                  <ItemDescription className="truncate">{r.property} · {periodList(r)}</ItemDescription>
+                  <ItemTitle className="w-full truncate">{who(r)}</ItemTitle>
+                  <ItemDescription className="truncate tabular-nums">Vence {formatDay(r.date)} · {r.property} · {periodList(r.periods)}</ItemDescription>
                 </ItemContent>
                 <ItemActions className="flex-col items-end gap-1">
-                  <span className="flex items-center gap-1 text-sm font-medium tabular-nums">
-                    {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
-                    {formatMoney(r.currency, r.amount)}
-                  </span>
-                  {r.voidedAt && <Badge variant="destructive">Revertido</Badge>}
+                  <span className="text-sm font-medium whitespace-nowrap tabular-nums">{formatMoney(r.currency, r.amount)}</span>
+                  <StateBadge status={r.status} />
                 </ItemActions>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </button>
-            </Item>
+                <div className="basis-full"><CollectDialog contractId={r.contractId} chargeId={r.id} label="Cobrar" variant="outline" className="h-11 w-full" /></div>
+              </Item>
+            )}
           </div>
         ))}
       </ItemGroup>
@@ -239,45 +462,103 @@ export function ReceivedList({ rows, initialOpen }: { rows: Received[]; initialO
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Fecha</TableHead>
+              <TableHead className="h-11 w-28 pl-4">Fecha</TableHead>
               <TableHead>Inquilino</TableHead>
               <TableHead>Propiedad</TableHead>
-              <TableHead className="hidden xl:table-cell">Períodos</TableHead>
               <TableHead className="hidden xl:table-cell">Medio</TableHead>
-              <TableHead className="text-right">Importe</TableHead>
-              <TableHead>Comprobante</TableHead>
-              <TableHead>Estado</TableHead>
+              <TableHead className="w-36 pr-6 text-right">Importe</TableHead>
+              <TableHead className="w-28">Comprobante</TableHead>
+              <TableHead className="w-24">Estado</TableHead>
+              <TableHead className="w-20"><span className="sr-only">Acciones</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((r) => (
-              <TableRow key={r.id} className="relative cursor-pointer" onClick={() => setOpenId(r.id)}>
-                <TableCell className="tabular-nums">{formatDay(r.paidAt)}</TableCell>
+              <TableRow key={`${r.kind}-${r.id}`} className={r.kind === "cobro" ? "cursor-pointer" : undefined}
+                onClick={r.kind === "cobro" ? () => setOpenId(r.id) : undefined}>
+                <TableCell className="py-3 pl-4 tabular-nums">
+                  {formatDay(r.date)}
+                  {r.kind === "cargo" && <span className="block text-xs text-muted-foreground">Vencimiento</span>}
+                </TableCell>
                 <TableCell className="max-w-40">
-                  <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={() => setOpenId(r.id)}>
-                    {r.tenant ?? "Sin inquilino"}
-                  </button>
+                  {r.kind === "cobro" ? (
+                    <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={() => setOpenId(r.id)}>
+                      {who(r)}
+                    </button>
+                  ) : (
+                    <span className="block truncate font-medium">{who(r)}</span>
+                  )}
                   {r.payer && <span className="block truncate text-xs text-muted-foreground">Pagó: {r.payer}</span>}
                 </TableCell>
-                <TableCell className="max-w-44 truncate">{r.property}</TableCell>
-                <TableCell className="hidden max-w-36 truncate xl:table-cell">{periodList(r)}</TableCell>
-                <TableCell className="hidden xl:table-cell">{methodLabel(r.method)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(r.currency, r.amount)}</TableCell>
-                <TableCell>
-                  {r.attachment ? <Paperclip className="size-4" aria-label="Con comprobante" /> : <span className="text-sm text-muted-foreground">Adjuntar</span>}
+                <TableCell className="max-w-48">
+                  <Link href={`/alquileres/contratos/${r.contractId}?tab=pagos`} className="block truncate hover:underline" onClick={(e) => e.stopPropagation()}>
+                    {r.property}
+                  </Link>
+                  <span className="block truncate text-xs text-muted-foreground">{periodList(r.periods)}{r.owner ? ` · ${r.owner}` : ""}</span>
                 </TableCell>
-                <TableCell><StateBadge batch={r} /></TableCell>
+                <TableCell className="hidden xl:table-cell">{r.method ? methodLabel(r.method) : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="pr-6 text-right font-medium whitespace-nowrap tabular-nums">
+                  {formatMoney(r.currency, r.amount)}
+                  {r.kind === "cargo" && r.total && r.total !== r.amount && (
+                    <span className="block text-xs font-normal text-muted-foreground">de {formatMoney(r.currency, r.total)}</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {r.kind === "cobro" ? (
+                    r.attachment
+                      ? <span className="inline-flex items-center gap-1 text-sm"><Paperclip className="size-4" /> Adjunto</span>
+                      : <span className="text-sm text-muted-foreground">Sin adjunto</span>
+                  ) : <span className="text-muted-foreground">—</span>}
+                </TableCell>
+                <TableCell><StateBadge status={r.status} /></TableCell>
+                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                  {r.kind === "cargo" && <CollectDialog contractId={r.contractId} chargeId={r.id} label="Cobrar" variant="outline" size="sm" />}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </Card>
-      {open && <PaymentDetail key={open.id} batch={open} onClose={() => setOpenId(null)} />}
+      {openId && <PaymentDetailById key={openId} id={openId} onClose={close} />}
     </>
   );
 }
 
-/** Pagos → A propietarios: registrar el pago o cancelarlo, con el formulario existente. */
+/** Lista de cobros (ficha de la persona). */
+export function ReceivedList({ rows, initialOpen }: { rows: Received[]; initialOpen?: string }) {
+  const [openId, setOpenId] = useState<string | null>(initialOpen && rows.some((r) => r.id === initialOpen) ? initialOpen : null);
+  const open = rows.find((r) => r.id === openId) ?? null;
+  return (
+    <>
+      <ItemGroup className="rounded-lg border bg-card">
+        {rows.map((r, i) => (
+          <div key={r.id}>
+            {i > 0 && <ItemSeparator />}
+            <Item asChild size="sm">
+              <button type="button" className="min-h-11 w-full text-left" onClick={() => setOpenId(r.id)}>
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="w-full truncate tabular-nums">{formatDay(r.paidAt)} · {r.tenant ?? "Sin inquilino"}</ItemTitle>
+                  <ItemDescription className="truncate">{r.property} · {periodList(r.periods)} · {methodLabel(r.method)}</ItemDescription>
+                </ItemContent>
+                <ItemActions className="flex-col items-end gap-1">
+                  <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
+                    {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
+                    {formatMoney(r.currency, r.amount)}
+                  </span>
+                  <StateBadge status={r.voidedAt ? "revertido" : "cobrado"} />
+                </ItemActions>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </button>
+            </Item>
+          </div>
+        ))}
+      </ItemGroup>
+      {open && <PaymentDetailById key={open.id} id={open.id} onClose={() => setOpenId(null)} />}
+    </>
+  );
+}
+
+/** Pagos → Realizados: registrar el pago al propietario o cancelarlo, con el formulario existente. */
 export function SettlementPay({ contractId, id, label }: { contractId: string; id: string; label: string }) {
   const [open, setOpen] = useState(false);
   return (

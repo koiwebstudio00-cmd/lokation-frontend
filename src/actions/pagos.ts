@@ -108,3 +108,37 @@ export async function removeAttachment(id: string): Promise<{ error?: string }> 
   revalidatePath("/alquileres", "layout");
   return {};
 }
+
+/** Detalle de un cobro para el modal de Pagos (plan 2 §3.3). */
+export async function loadCollection(batchId: string): Promise<{ batch?: import("@/components/rentals/payment-detail").Received; error?: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) return { error: "El cobro no es válido." };
+  try {
+    const { batch } = await apiFetch<{ batch: import("@/components/rentals/payment-detail").Received }>(`/v1/rental-payment-batches/${batchId}`);
+    return { batch };
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos leer el cobro." };
+  }
+}
+
+export type EditCollectionInput = { paidAt: string; method: string; reference: string; note: string; payerPersonId: string | null };
+
+/**
+ * Editar un cobro (plan 2 §3.3): fecha, medio, referencia, nota y quién pagó.
+ * El importe y los períodos se corrigen revirtiendo. Queda en la actividad.
+ */
+export async function editCollection(batchId: string, input: EditCollectionInput): Promise<{ error?: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) return { error: "El cobro no es válido." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.paidAt)) return { error: "Elegí la fecha del cobro." };
+  try {
+    await apiFetch(`/v1/rental-payment-batches/${batchId}`, {
+      method: "PATCH",
+      body: { paid_at: input.paidAt, method: input.method, reference: input.reference.trim() || null, note: input.note.trim() || null,
+        payer_person_id: input.payerPersonId },
+    });
+  } catch (error) {
+    if (error instanceof ApiError) return { error: error.details?.[0]?.message ?? error.message };
+    return { error: "No pudimos guardar los cambios." };
+  }
+  revalidatePath("/alquileres", "layout");
+  return {};
+}
