@@ -53,7 +53,7 @@ export async function guardarSolicitud(
 }
 export async function ticketSolicitud(
   ctx: Contexto,
-  meta: { nombre: string; size: number },
+  meta: { nombre: string; size: number; tipo?: "audio" },
 ) {
   return enviar<{ token: string; url: string }>(
     ctx,
@@ -65,4 +65,10 @@ export async function ticketSolicitud(
 export async function descargarAdjunto(ctx: Contexto, id: string) {
   idValido.parse(id);
   return enviar<{ url: string }>(ctx, "/archivos/" + id + "/ticket", "GET");
+}
+
+/** El usuario del equipo leyó la solicitud (no leídos de la bandeja). */
+export async function marcarLeida(id: string) {
+  if (!idValido.safeParse(id).success) return;
+  await apiFetch("/v1/rental-requests/" + id + "/read", { method: "POST" }).catch(() => undefined);
 }

@@ -12,7 +12,7 @@ export const prioridades = {
   baja: "Baja",
 };
 export const tipos = {
-  reparacion: "Reparación",
+  reparacion: "Mantenimiento",
   consulta: "Consulta",
   reclamo: "Reclamo",
   otro: "Otro",
@@ -20,6 +20,8 @@ export const tipos = {
 export type Solicitud = {
   id: string;
   number: number;
+  /** Código único por inmobiliaria: TIPO-AAMM-NNNN (plan 2 §3.4). */
+  code: string;
   title: string;
   type: keyof typeof tipos;
   status: keyof typeof estados;
@@ -36,7 +38,13 @@ export type Solicitud = {
   cost_payer?: string;
   cost_currency?: string;
   assignee_user_id?: string;
+  assignee?: string | null;
+  created_at?: string;
+  requester_id?: string | null;
+  unread?: boolean;
+  last_message?: { body: string; internal: boolean; kind: string; fromClient: boolean; attachments: number } | null;
 };
+export type Contacto = { id: string; nombre: string; telefono: string | null; email: string | null };
 export type ArchivoSolicitud = {
   id: string;
   nombre: string;
@@ -45,6 +53,11 @@ export type ArchivoSolicitud = {
 };
 export type Hilo = {
   item: Solicitud;
+  /** Solo para el equipo (plan 2 §3.4). */
+  contacts?: { tenant: Contacto | null; owner: Contacto | null };
+  requesterId?: string | null;
+  others?: number;
+  files?: (ArchivoSolicitud & { created_at: string; from_client: boolean })[];
   messages: {
     id: string;
     kind: "evento" | "mensaje";

@@ -2,13 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogTitle,
-  DialogHeader,
-} from "@/components/ui/dialog";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,16 +29,11 @@ import {
   ResponsiveDialogTrigger,
 } from "./responsive-dialog";
 import { Plus } from "lucide-react";
-import {
-  guardarSolicitud,
-  ticketSolicitud,
-  descargarAdjunto,
-} from "@/actions/solicitudes";
+import { guardarSolicitud, ticketSolicitud } from "@/actions/solicitudes";
 import {
   estados,
   prioridades,
   tipos,
-  type ArchivoSolicitud,
   type Solicitud,
 } from "@/lib/rental-requests";
 
@@ -62,7 +50,7 @@ export function ActualizarHilo() {
     const tick = () => {
       if (document.visibilityState === "visible") router.refresh();
     };
-    const timer = setInterval(tick, 30000);
+    const timer = setInterval(tick, 10000); // plan 2 §3.4: cada 10 s
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(timer);
@@ -130,73 +118,6 @@ function ArchivoLocal({
         Quitar {file.name}
       </Button>
     </Field>
-  );
-}
-export function Adjunto({
-  file,
-  slug,
-}: {
-  file: ArchivoSolicitud;
-  slug?: string;
-}) {
-  const media = /^(image|video)\//.test(file.mime),
-    [url, setUrl] = useState("");
-  useEffect(() => {
-    let active = true;
-    if (media)
-      descargarAdjunto({ slug }, file.id)
-        .then((r) => {
-          if (active) setUrl(r.url);
-        })
-        .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [slug, file.id, media]);
-  const label = file.nombre + " · " + Math.ceil(file.size / 1024) + " KB";
-  if (media)
-    return (
-      <Dialog
-        onOpenChange={(open) => {
-          if (open)
-            descargarAdjunto({ slug }, file.id)
-              .then((r) => setUrl(r.url))
-              .catch(() => toast.error("No se pudo abrir el archivo."));
-        }}
-      >
-        <DialogTrigger asChild>
-          <Button variant="outline" className="h-auto">
-            {url && (
-              <Miniatura src={url} mime={file.mime} nombre={file.nombre} />
-            )}{" "}
-            {label}
-          </Button>
-        </DialogTrigger>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{file.nombre}</DialogTitle>
-          </DialogHeader>
-          {url && (
-            <Miniatura large src={url} mime={file.mime} nombre={file.nombre} />
-          )}
-        </DialogContent>
-      </Dialog>
-    );
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={async () => {
-        try {
-          const r = await descargarAdjunto({ slug }, file.id);
-          window.location.assign(r.url);
-        } catch {
-          toast.error("No se pudo descargar el archivo.");
-        }
-      }}
-    >
-      {label}
-    </Button>
   );
 }
 type Props = {
@@ -350,15 +271,17 @@ function Editor({
             type="file"
             id="archivos"
             multiple
-            accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4"
+            accept="image/jpeg,image/png,image/webp,image/heic,application/pdf,video/mp4,video/quicktime,video/webm,audio/*"
             onChange={(e) => {
               const incoming = Array.from(e.target.files ?? []);
               e.target.value = "";
+              // Plan 2 §3.4: imágenes y PDF 10 MB, audio 16 MB, video 50 MB.
+              const limit = (f: File) => (f.type.startsWith("video/") ? 50 : f.type.startsWith("audio/") ? 16 : 10) * 1024 * 1024;
               if (
-                incoming.some((f) => f.size > 10485760) ||
+                incoming.some((f) => f.size > limit(f)) ||
                 files.length + incoming.length > 10
               ) {
-                setError("Adjuntá hasta 10 archivos de hasta 10 MB cada uno.");
+                setError("Hasta 10 archivos: imágenes y PDF de 10 MB, audios de 16 MB y videos de 50 MB.");
                 return;
               }
               setError("");

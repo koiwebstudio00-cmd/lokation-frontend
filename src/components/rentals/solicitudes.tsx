@@ -1,22 +1,18 @@
 import Link from "next/link";
-import { ChevronRight, Info, MessageSquare } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { notFound } from "next/navigation";
-import { apiFetch, ApiError, getCurrentUser } from "@/lib/api";
+import { ChevronRight, MessageSquare } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { portalRequest } from "@/lib/rental-portal";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
-import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetHeader } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
-import { Adjunto, ActualizarHilo, DatosSolicitud, EditorSolicitud } from "./solicitud-editor";
+import { EditorSolicitud } from "./solicitud-editor";
 import { ListFilters } from "./list-filters";
 import { RentalPageHeader } from "./page-header";
 import { Pager } from "./pager";
 import { StatusFilter } from "./status-filter";
-import { type ListaSolicitudes, type Hilo, type Solicitud } from "@/lib/rental-requests";
+import { type ListaSolicitudes, type Solicitud } from "@/lib/rental-requests";
 import { estadoSolicitudBadge, formatDay, prioridadSolicitud, tipoSolicitud } from "@/lib/rental-labels";
 
 export type Filtros = Record<string, string | undefined>;
@@ -100,7 +96,7 @@ export async function Lista({
             <Item asChild size="sm">
               <Link href={base + "/" + r.id} className="min-h-11">
                 <ItemContent className="min-w-0">
-                  <ItemTitle className="w-full truncate">#{r.number} · {r.title}</ItemTitle>
+                  <ItemTitle className="w-full truncate">{r.code} · {r.title}</ItemTitle>
                   <ItemDescription className="truncate">
                     {r.awaiting_team ? "Espera respuesta · " : ""}{tipoSolicitud[r.type] ?? r.type} · {r.property}
                   </ItemDescription>
@@ -117,7 +113,7 @@ export async function Lista({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-16">N.º</TableHead>
+              <TableHead className="w-32">Código</TableHead>
               <TableHead>Asunto</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead className={propertyCol}>Propiedad</TableHead>
@@ -130,7 +126,7 @@ export async function Lista({
           <TableBody>
             {result.data.map((r) => (
               <TableRow key={r.id} className="relative">
-                <TableCell className="tabular-nums">{r.number}</TableCell>
+                <TableCell className="font-mono text-xs tabular-nums">{r.code}</TableCell>
                 <TableCell className="max-w-64">
                   <Link href={base + "/" + r.id} className="font-medium after:absolute after:inset-0 hover:underline">
                     <span className="block truncate">{r.title}</span>
@@ -186,150 +182,5 @@ export async function Lista({
         {slug && <Pager meta={result.meta} query={pagerQuery} path={base} />}
       </CardContent>
     </Card>
-  );
-}
-export async function Conversacion({
-  id,
-  slug,
-}: {
-  id: string;
-  slug?: string;
-}) {
-  let hilo: Hilo;
-  try {
-    hilo = slug
-      ? await portalRequest<Hilo>(slug, "/solicitudes/" + id, {
-          authenticated: true,
-        })
-      : await apiFetch<Hilo>("/v1/rental-requests/" + id);
-  } catch (e) {
-    if (e instanceof ApiError && [400, 404].includes(e.status)) notFound();
-    throw e;
-  }
-  const { item, messages } = hilo;
-  const admin = !slug && (await getCurrentUser())?.rol === "admin";
-  const team = admin
-    ? (
-        await apiFetch<{ data: { id: string; nombre: string; rol: string }[] }>(
-          "/v1/users",
-          { query: { estado: "activo" } },
-        )
-      ).data.filter((u) => ["admin", "agente"].includes(u.rol))
-    : [];
-  const files = messages.flatMap((m) => m.attachments);
-  const details = (
-    <Card>
-      <CardHeader>
-        <CardTitle>Datos de la solicitud</CardTitle>
-        <Button asChild variant="link">
-          <Link href={"/alquileres/propiedades/" + item.property_id}>
-            {item.property}
-          </Link>
-        </Button>
-        {item.contract_id && (
-          <Button asChild variant="link">
-            <Link href={"/alquileres/contratos/" + item.contract_id}>
-              Ver contrato
-            </Link>
-          </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <CardDescription>Pedido por {item.requester}</CardDescription>
-        <DatosSolicitud item={item} users={team} />
-        {files.map((f) => (
-          <Adjunto key={f.id} file={f} />
-        ))}
-      </CardContent>
-    </Card>
-  );
-  return (
-    <section className="space-y-4">
-      <ActualizarHilo />
-      <Button asChild variant="ghost">
-        <Link
-          href={
-            slug
-              ? "/portal/" +
-                slug +
-                "/contratos/" +
-                item.contract_id +
-                "?seccion=solicitudes"
-              : "/alquileres/solicitudes"
-          }
-        >
-          Volver
-        </Link>
-      </Button>
-      <h1 className="break-words text-2xl font-semibold">
-        #{item.number} · {item.title}
-      </h1>
-      <div className="flex flex-wrap items-center gap-2">
-        <Estado r={item} />
-        <Badge variant="secondary">{tipoSolicitud[item.type] ?? item.type}</Badge>
-        <Prioridad r={item} />
-      {!slug && (
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="outline" className="ml-auto h-11 lg:hidden">
-              <Info /> Datos
-            </Button>
-          </SheetTrigger>
-          <SheetContent className="overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>Datos de la solicitud</SheetTitle>
-            </SheetHeader>
-            {details}
-          </SheetContent>
-        </Sheet>
-      )}
-      </div>
-      <section
-        className={
-          slug ? "space-y-4" : "grid items-start gap-4 lg:grid-cols-[1fr_280px]"
-        }
-      >
-        <Card>
-          <CardContent className="space-y-4 pt-4">
-            {messages.map((m, i) => (
-              <section key={m.id} className="space-y-2">
-                {(!i ||
-                  messages[i - 1]!.created_at.slice(0, 10) !==
-                    m.created_at.slice(0, 10)) && (
-                  <CardDescription>
-                    {new Date(m.created_at).toLocaleDateString("es-AR")}
-                  </CardDescription>
-                )}
-                {m.kind==="evento"?<CardDescription className="text-center text-xs">{m.author} · {m.body}</CardDescription>:<Card
-                  className={
-                    m.internal ? "bg-[var(--status-warning-bg)] p-4" : "p-4"
-                  }
-                >
-                  <CardDescription className="flex flex-wrap items-center gap-2"><Avatar className="size-7"><AvatarFallback>{m.author.split(/\s+/).slice(0,2).map(n=>n[0]).join("")}</AvatarFallback></Avatar>
-                    {m.author}
-                    {m.role ? " · " + m.role : ""} ·{" "}
-                    {new Date(m.created_at).toLocaleTimeString("es-AR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                    {m.internal ? " · Nota interna · el cliente no la ve" : ""}
-                  </CardDescription>
-                  <p className="whitespace-pre-wrap break-words text-sm">
-                    {m.body}
-                  </p>
-                  {m.attachments.map((f) => (
-                    <Adjunto key={f.id} file={f} slug={slug} />
-                  ))}
-                </Card>}
-              </section>
-            ))}
-            {!["resuelta", "cancelada"].includes(item.status) && (
-              <EditorSolicitud id={id} slug={slug} />
-            )}
-          </CardContent>
-        </Card>
-        {!slug && <aside className="hidden lg:block">{details}</aside>}
-      </section>
-    </section>
   );
 }
