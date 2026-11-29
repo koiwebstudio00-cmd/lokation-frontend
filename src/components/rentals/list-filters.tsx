@@ -33,9 +33,15 @@ export type SelectFilter = {
 export function ListFilters({
   search,
   selects = [],
+  extra,
+  extraParams = [],
 }: {
   search?: { name?: string; placeholder: string; label: string };
   selects?: SelectFilter[];
+  /** Filtros que no son un select (por ejemplo, el rango de fechas). Van en la fila o en el drawer. */
+  extra?: React.ReactNode;
+  /** Parámetros de la URL que usan esos filtros, para contar los activos. */
+  extraParams?: string[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -44,7 +50,7 @@ export function ListFilters({
   const [, start] = useTransition();
   const searchName = search?.name ?? "q";
   const [text, setText] = useState(params.get(searchName) ?? "");
-  const active = selects.filter((s) => params.get(s.name)).length;
+  const active = selects.filter((s) => params.get(s.name)).length + (extraParams.some((name) => params.get(name)) ? 1 : 0);
 
   function apply(name: string, value: string) {
     const query = new URLSearchParams(params);
@@ -101,7 +107,7 @@ export function ListFilters({
           </InputGroup>
         </form>
       )}
-      {selects.length > 0 &&
+      {(selects.length > 0 || extra) &&
         (isMobile ? (
           <Drawer>
             <DrawerTrigger asChild>
@@ -115,7 +121,10 @@ export function ListFilters({
                 <DrawerTitle>Filtros</DrawerTitle>
                 <DrawerDescription>Se aplican al elegir una opción.</DrawerDescription>
               </DrawerHeader>
-              <FieldGroup className="px-4">{selectFields}</FieldGroup>
+              <FieldGroup className="px-4">
+                {extra}
+                {selectFields}
+              </FieldGroup>
               <DrawerFooter className="pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <DrawerClose asChild>
                   <Button className="h-11">Ver resultados</Button>
@@ -124,7 +133,10 @@ export function ListFilters({
             </DrawerContent>
           </Drawer>
         ) : (
-          selectFields
+          <>
+            {extra}
+            {selectFields}
+          </>
         ))}
     </div>
   );
