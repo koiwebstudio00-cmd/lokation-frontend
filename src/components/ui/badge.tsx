@@ -6,6 +6,8 @@
  * - `secondary` en modo oscuro usa el tono neutro: el token --secondary del tema
  *   oscuro es casi blanco y el badge quedaba encendido sobre fondo oscuro.
  * - `EstadoBadge` (estado de propiedad) es anterior al plan y se conserva.
+ * - Se renderiza como `span` (igual que el original de shadcn) para poder ir
+ *   dentro de un texto (`p`) sin romper el HTML.
  */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -35,8 +37,8 @@ function Badge({
   className,
   variant,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof badgeVariants>) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+  return <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
 // Badge de estado de propiedad (design-system.md §3):
@@ -64,7 +66,7 @@ const ESTADO_LABELS: Record<EstadoPropiedad, string> = {
 
 function EstadoBadge({ estado, className }: { estado: EstadoPropiedad; className?: string }) {
   return (
-    <div
+    <span
       className={cn(
         "inline-flex rounded-md items-center px-2.5 py-0.5 text-xs font-medium",
         ESTADO_STYLES[estado],
@@ -72,7 +74,7 @@ function EstadoBadge({ estado, className }: { estado: EstadoPropiedad; className
       )}
     >
       {ESTADO_LABELS[estado]}
-    </div>
+    </span>
   );
 }
 
