@@ -5,7 +5,8 @@
  *   los tokens `--status-*` de globals.css, que tienen valor en :root y .dark.
  * - `secondary` en modo oscuro usa el tono neutro: el token --secondary del tema
  *   oscuro es casi blanco y el badge quedaba encendido sobre fondo oscuro.
- * - `EstadoBadge` (estado de propiedad) es anterior al plan y se conserva.
+ * - `EstadoBadge` (estado de propiedad) es anterior al plan y se conserva; suma
+ *   `borrador` con los tonos de advertencia.
  * - Se renderiza como `span` (igual que el original de shadcn) para poder ir
  *   dentro de un texto (`p`) sin romper el HTML.
  */
@@ -52,6 +53,8 @@ const ESTADO_STYLES: Record<EstadoPropiedad, string> = {
   vendida: "bg-[var(--estado-vendida-bg)] text-[var(--estado-vendida-fg)]",
   alquilada: "bg-[var(--estado-vendida-bg)] text-[var(--estado-vendida-fg)]",
   privado: "bg-foreground text-background",
+  // Incompleta: borde punteado para que no se confunda con una publicada.
+  borrador: "border border-dashed border-status-warning-fg/50 bg-status-warning-bg text-status-warning-fg",
 };
 
 const ESTADO_LABELS: Record<EstadoPropiedad, string> = {
@@ -62,9 +65,19 @@ const ESTADO_LABELS: Record<EstadoPropiedad, string> = {
   vendida: "Vendida",
   alquilada: "Alquilada",
   privado: "Privado",
+  borrador: "Borrador",
 };
 
-function EstadoBadge({ estado, className }: { estado: EstadoPropiedad; className?: string }) {
+function EstadoBadge({
+  estado,
+  className,
+  children,
+}: {
+  estado: EstadoPropiedad;
+  className?: string;
+  /** Texto en lugar de la etiqueta del estado (ej. "Borrador · faltan 3 datos"). */
+  children?: React.ReactNode;
+}) {
   return (
     <span
       className={cn(
@@ -73,7 +86,7 @@ function EstadoBadge({ estado, className }: { estado: EstadoPropiedad; className
         className
       )}
     >
-      {ESTADO_LABELS[estado]}
+      {children ?? ESTADO_LABELS[estado]}
     </span>
   );
 }

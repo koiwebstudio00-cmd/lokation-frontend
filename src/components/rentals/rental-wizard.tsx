@@ -58,7 +58,7 @@ const emptyPerson = (): PersonDraft => ({ nombre: "", dni: "", cuit: "", email: 
 const key = () => Math.random().toString(36).slice(2);
 const STEPS = ["Propiedad", "Personas", "Condiciones", "Revisar"] as const;
 const TIPOS: [string, string][] = [
-  ["departamento", "Departamento"], ["casa", "Casa"], ["monoambiente", "Monoambiente"], ["duplex", "Dúplex"],
+  ["departamento", "Departamento"], ["casa", "Casa"], ["duplex", "Dúplex"], ["quinta", "Quinta / Country"],
   ["local_comercial", "Local comercial"], ["oficina", "Oficina"], ["galpon", "Galpón"], ["estacionamiento", "Cochera"],
   ["terreno", "Terreno"], ["otro", "Otro"],
 ];

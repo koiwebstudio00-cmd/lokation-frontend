@@ -100,7 +100,6 @@ const ITEMS: Item[] = [
     subs: [],
   },
   {href:"/sugerencias-y-reportes",label:"Sugerencias y reportes",icon:Megaphone,soloAdmin:false,subs:[]},
-  {href:"/captaciones",label:"Captaciones",icon:FileText,soloAdmin:false,subs:[]},
   {
     label: "WhatsApp",
     icon: WhatsappIcon,

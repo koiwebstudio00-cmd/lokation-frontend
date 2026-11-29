@@ -26,6 +26,7 @@ import type {
   EstadoLead,
   EstadoPropiedad,
   EstadoUsuario,
+  Llaves,
   FeedbackDetalle,
   FeedbackEstado,
   FeedbackItem,
@@ -117,6 +118,24 @@ interface ApiProperty {
   lat: string | null;
   lng: string | null;
   linkMaps: string | null;
+  // Formulario único
+  indiceOtro?: string | null;
+  cochera?: Property["cochera"];
+  cocheraCubierta?: boolean | null;
+  ambientesLista?: string[];
+  medidasLote?: string | null;
+  comodidades?: string[];
+  servicios?: string[];
+  aceptaNinos?: Property["acepta_ninos"];
+  garantia?: Property["garantia"];
+  deposito?: Property["deposito"];
+  depositoDetalle?: string | null;
+  disponibilidad?: Property["disponibilidad"];
+  /** ISO (columna date): se usa solo AAAA-MM-DD. */
+  disponibleDesde?: string | null;
+  /** Solo admin y vendedores (la API no se lo manda a community). */
+  datosInternos?: { llaves: Llaves | null; visitas: string | null; garantiaDetalle: string | null } | null;
+  faltantes?: string[];
   createdAt: string;
   updatedAt: string;
   images?: ApiImage[];
@@ -145,6 +164,8 @@ function toCard(p: ApiProperty): PropertyCardData {
     estado: p.estado,
     destacada: p.destacada,
     zona: p.zona,
+    dormitorios: p.dormitorios,
+    faltantes: p.faltantes ?? [],
     vendedor: p.user?.nombre ?? null,
     // En el listado la API manda solo la portada (o nada, si no hay fotos).
     portada: p.images?.[0]?.url ?? null,
@@ -193,6 +214,27 @@ function toProperty(p: ApiProperty): Property {
     lat: num(p.lat),
     lng: num(p.lng),
     link_maps: p.linkMaps,
+    indice_otro: p.indiceOtro ?? null,
+    cochera: p.cochera ?? null,
+    cochera_cubierta: p.cocheraCubierta ?? null,
+    ambientes_lista: p.ambientesLista ?? [],
+    medidas_lote: p.medidasLote ?? null,
+    comodidades: p.comodidades ?? [],
+    servicios: p.servicios ?? [],
+    acepta_ninos: p.aceptaNinos ?? null,
+    garantia: p.garantia ?? null,
+    deposito: p.deposito ?? null,
+    deposito_detalle: p.depositoDetalle ?? null,
+    disponibilidad: p.disponibilidad ?? null,
+    disponible_desde: p.disponibleDesde ? p.disponibleDesde.slice(0, 10) : null,
+    datos_internos: p.datosInternos
+      ? {
+          llaves: p.datosInternos.llaves,
+          visitas: p.datosInternos.visitas,
+          garantia_detalle: p.datosInternos.garantiaDetalle,
+        }
+      : null,
+    faltantes: p.faltantes ?? [],
     created_at: p.createdAt,
     updated_at: p.updatedAt,
   };
@@ -212,11 +254,14 @@ function toImage(i: ApiImage): PropertyImage {
 // --- Filtros ----------------------------------------------------------------
 
 const OPERACIONES = ["venta", "alquiler"] as const;
+// `monoambiente` se acepta por links viejos: la API lo traduce a departamento
+// con 0 dormitorios.
 const TIPOS = [
   "monoambiente",
   "departamento",
   "casa",
   "duplex",
+  "quinta",
   "local_comercial",
   "oficina",
   "galpon",
@@ -231,6 +276,8 @@ const ESTADOS = [
   "pausado",
   "vendida",
   "alquilada",
+  "privado",
+  "borrador",
 ] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -309,6 +356,20 @@ export async function getVendedores(): Promise<{ id: string; nombre: string }[]>
   });
 
   return data
+    .map((u) => ({ id: u.id, nombre: u.nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/**
+ * Responsables posibles de una propiedad (select del admin): admins y
+ * vendedores activos. La API y la base vuelven a validarlo.
+ */
+export async function getResponsables(): Promise<{ id: string; nombre: string }[]> {
+  const { data } = await apiFetch<{ data: { id: string; nombre: string; rol: string }[] }>("/v1/users", {
+    query: { estado: "activo" },
+  });
+  return data
+    .filter((u) => u.rol === "admin" || u.rol === "agente")
     .map((u) => ({ id: u.id, nombre: u.nombre }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }

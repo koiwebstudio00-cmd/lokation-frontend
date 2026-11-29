@@ -2,8 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { ImageOff, Star } from "lucide-react";
 import { EstadoBadge } from "@/components/ui/badge";
+import { EstadoCompletitud, FaltanDatosBadge } from "@/components/properties/estado-completitud";
 import { formatPrice, imageUrl } from "@/lib/utils";
-import type { EstadoPropiedad, Moneda, Operacion, TipoPropiedad } from "@/lib/types";
+import { tipoConDormitorios, type EstadoPropiedad, type Moneda, type Operacion, type TipoPropiedad } from "@/lib/types";
 
 export interface PropertyCardData {
   id: string;
@@ -18,6 +19,9 @@ export interface PropertyCardData {
   estado: EstadoPropiedad;
   destacada: boolean;
   zona: string | null;
+  dormitorios?: number | null;
+  /** Lo que le falta para publicarse (vacío si está completa). */
+  faltantes?: string[];
   vendedor: string | null;
   portada: string | null;
   created_at?: string;
@@ -85,7 +89,11 @@ export function PropertyCard({
             <ImageOff className="size-8" />
           </span>
         )}
-        <EstadoBadge estado={property.estado} className="absolute left-2 top-2" />
+        {property.estado === "borrador" ? (
+          <EstadoCompletitud estado="borrador" faltantes={property.faltantes ?? []} className="absolute left-2 top-2" />
+        ) : (
+          <EstadoBadge estado={property.estado} className="absolute left-2 top-2" />
+        )}
         {property.destacada && (
           <span className="absolute right-2 top-2 inline-flex items-center gap-1 bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
             <Star className="size-3 fill-current" /> Destacada
@@ -94,7 +102,7 @@ export function PropertyCard({
       </Link>
       <div className="flex flex-1 flex-col gap-1 p-4">
         <p className="text-xs uppercase text-muted-foreground">
-          {OPERACION_LABEL[property.operacion]} · {property.tipo}
+          {OPERACION_LABEL[property.operacion]} · {tipoConDormitorios(property.tipo, property.dormitorios)}
           {property.zona ? ` · ${property.zona}` : ""}
         </p>
         <Link
@@ -104,6 +112,9 @@ export function PropertyCard({
         >
           {property.titulo}
         </Link>
+        {property.estado !== "borrador" && (property.faltantes?.length ?? 0) > 0 && (
+          <FaltanDatosBadge className="self-start" />
+        )}
         <div>
           <p className="font-semibold tabular-nums text-primary">
             {precios.principal.label && (

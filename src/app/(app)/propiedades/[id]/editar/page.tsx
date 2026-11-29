@@ -3,7 +3,7 @@ import { updateProperty } from "@/actions/properties";
 import { PropertyForm } from "@/components/properties/property-form";
 import { PhotoManager } from "@/components/properties/photo-manager";
 import { getCurrentUser } from "@/lib/api";
-import { getProperty, getPropertyLocations } from "@/lib/queries";
+import { getProperty, getPropertyLocations, getResponsables } from "@/lib/queries";
 
 export const metadata = { title: "Editar propiedad — Cubiko AI" };
 
@@ -24,16 +24,21 @@ export default async function EditarPropiedadPage({
   if (me?.rol === "community" || (property.user_id !== me?.id && !esAdmin)) redirect(`/propiedades/${id}`);
 
   const action = updateProperty.bind(null, id);
+  const vendedores = esAdmin ? await getResponsables() : [];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto max-w-6xl space-y-4">
       <h1 className="text-2xl font-semibold">Editar propiedad</h1>
-      <div className="rounded-xl border bg-background p-4">
+      <div className="rounded-xl border bg-background p-4 lg:mr-[calc(17rem+1.5rem)]">
         <PhotoManager propertyId={property.id} images={images} />
       </div>
-      <div className="rounded-xl border bg-background p-4 sm:p-6">
-        <PropertyForm locations={locations} action={action} property={property} submitLabel="Guardar cambios" />
-      </div>
+      <PropertyForm
+        locations={locations}
+        action={action}
+        property={property}
+        esAdmin={esAdmin}
+        vendedores={vendedores}
+      />
     </div>
   );
 }

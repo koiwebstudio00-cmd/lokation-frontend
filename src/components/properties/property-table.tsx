@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ImageOff, Star } from "lucide-react";
-import { EstadoBadge } from "@/components/ui/badge";
+import { EstadoCompletitud } from "@/components/properties/estado-completitud";
 import { SharePropertyButton } from "@/components/properties/share-property-button";
 import {
   Table,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table";
 import { imageUrl } from "@/lib/utils";
 import { preciosDeCard, type PropertyCardData } from "@/components/properties/property-card";
-import type { Operacion } from "@/lib/types";
+import { tipoConDormitorios, type Operacion } from "@/lib/types";
 
 const OPERACION_LABEL: Record<Operacion, string> = {
   venta: "Venta",
@@ -99,7 +99,7 @@ export function PropertyTable({
               <TableCell className="whitespace-nowrap">
                 {OPERACION_LABEL[p.operacion]}
               </TableCell>
-              <TableCell className="capitalize">{p.tipo}</TableCell>
+              <TableCell>{tipoConDormitorios(p.tipo, p.dormitorios)}</TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">
                 {p.zona ?? "—"}
               </TableCell>
@@ -119,7 +119,7 @@ export function PropertyTable({
                 )}
               </TableCell>
               <TableCell>
-                <EstadoBadge estado={p.estado} />
+                <EstadoCompletitud estado={p.estado} faltantes={p.faltantes ?? []} />
               </TableCell>
               {destacar && (
                 <TableCell>
