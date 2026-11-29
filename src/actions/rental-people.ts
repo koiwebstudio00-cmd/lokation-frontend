@@ -105,3 +105,89 @@ export async function suppressPersona(id: string, reason: string): Promise<{ err
   revalidatePath("/clientes");
   return {};
 }
+
+/* ── Eliminar, restaurar y borrar definitivamente (plan 2 §2.2) ───── */
+
+const uuid = z.string().uuid();
+const reasonOf = (reason: string) => (reason.trim().length < 5 ? "Contá el motivo en al menos 5 caracteres." : null);
+function revalidatePeople(id: string) {
+  revalidatePath("/alquileres/personas");
+  revalidatePath(`/alquileres/personas/${id}`);
+  revalidatePath("/clientes");
+}
+
+export async function deletePersona(id: string, reason: string): Promise<{ error?: string }> {
+  if (!uuid.safeParse(id).success) return { error: "La persona no es válida." };
+  const invalid = reasonOf(reason);
+  if (invalid) return { error: invalid };
+  try {
+    await apiFetch(`/v1/rental-people/${id}`, { method: "DELETE", body: { reason: reason.trim() } });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos eliminar a la persona." };
+  }
+  revalidatePeople(id);
+  return {};
+}
+
+export async function restorePersona(id: string): Promise<{ error?: string }> {
+  if (!uuid.safeParse(id).success) return { error: "La persona no es válida." };
+  try {
+    await apiFetch(`/v1/rental-people/${id}/restore`, { method: "POST" });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos restaurar a la persona." };
+  }
+  revalidatePeople(id);
+  return {};
+}
+
+export async function purgePersona(id: string, reason: string): Promise<{ error?: string }> {
+  if (!uuid.safeParse(id).success) return { error: "La persona no es válida." };
+  const invalid = reasonOf(reason);
+  if (invalid) return { error: invalid };
+  try {
+    await apiFetch(`/v1/rental-people/${id}/permanent`, { method: "DELETE", body: { reason: reason.trim() } });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos borrar a la persona." };
+  }
+  revalidatePeople(id);
+  return {};
+}
+
+/* ── Notas internas (plan 2 §3.5) ───────────────────────────────── */
+
+export type PersonNote = { id: string; body: string; createdAt: string; updatedAt: string; authorId: string; author: string };
+
+export async function addPersonNote(personId: string, body: string): Promise<{ error?: string }> {
+  if (!uuid.safeParse(personId).success) return { error: "La persona no es válida." };
+  if (!body.trim()) return { error: "Escribí la nota." };
+  try {
+    await apiFetch(`/v1/rental-people/${personId}/notes`, { method: "POST", body: { body: body.trim() } });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos guardar la nota." };
+  }
+  revalidatePath(`/alquileres/personas/${personId}`);
+  return {};
+}
+
+export async function editPersonNote(personId: string, id: string, body: string): Promise<{ error?: string }> {
+  if (!uuid.safeParse(id).success) return { error: "La nota no es válida." };
+  if (!body.trim()) return { error: "Escribí la nota." };
+  try {
+    await apiFetch(`/v1/rental-person-notes/${id}`, { method: "PATCH", body: { body: body.trim() } });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos guardar la nota." };
+  }
+  revalidatePath(`/alquileres/personas/${personId}`);
+  return {};
+}
+
+export async function deletePersonNote(personId: string, id: string): Promise<{ error?: string }> {
+  if (!uuid.safeParse(id).success) return { error: "La nota no es válida." };
+  try {
+    await apiFetch(`/v1/rental-person-notes/${id}`, { method: "DELETE" });
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos eliminar la nota." };
+  }
+  revalidatePath(`/alquileres/personas/${personId}`);
+  return {};
+}

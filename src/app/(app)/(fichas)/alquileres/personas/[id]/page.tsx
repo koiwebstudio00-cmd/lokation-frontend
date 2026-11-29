@@ -15,7 +15,11 @@ import { FichaDatos } from "@/components/clients/ficha-administrativa";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { ReceivedList, type Received } from "@/components/rentals/payment-detail";
+import { PersonActions } from "@/components/rentals/person-actions";
 import { EditPersonDialog, SuppressPersonDialog } from "@/components/rentals/person-dialog";
+import { PersonNotes } from "@/components/rentals/person-notes";
+import type { PersonNote } from "@/actions/rental-people";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PortalAccess } from "@/components/rentals/portal-access";
 import { SettlementList, type Settlement } from "@/components/rentals/settlement-list";
 import { clientRoleLabels, type ClientDetail } from "@/lib/clients";
@@ -24,7 +28,7 @@ import { estadoContratoBadge, formatDay, formatDayTime, formatMoney, PORTAL_STAT
 
 export const metadata = { title: "Persona — Cubiko AI" };
 
-const TABS = { datos: "Datos", alquileres: "Alquileres", pagos: "Pagos", portal: "Portal", historial: "Historial" } as const;
+const TABS = { datos: "Datos", alquileres: "Contratos", pagos: "Pagos", notas: "Notas", portal: "Portal", historial: "Actividad" } as const;
 type Tab = keyof typeof TABS;
 
 type Rentals = {
@@ -61,9 +65,9 @@ export default async function PersonPage({ params, searchParams }: {
   if (!z.uuid().safeParse(id).success) notFound();
   const me = await getCurrentUser();
   const admin = me?.rol === "admin";
-  let person: ClientDetail & { createdById?: string };
+  let person: ClientDetail & { createdById?: string; deletedAt?: string | null; deleteReason?: string | null };
   try {
-    ({ person } = await apiFetch<{ person: ClientDetail & { createdById?: string } }>(`/v1/rental-people/${id}`));
+    ({ person } = await apiFetch<{ person: ClientDetail & { createdById?: string; deletedAt?: string | null; deleteReason?: string | null } }>(`/v1/rental-people/${id}`));
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
@@ -74,7 +78,7 @@ export default async function PersonPage({ params, searchParams }: {
   const tab: Tab = query.tab && tabs.includes(query.tab as Tab) ? (query.tab as Tab) : "datos";
   const base = `/alquileres/personas/${id}`;
 
-  const [ficha, rentals, payments, settlements, portal, activity, history] = await Promise.all([
+  const [ficha, rentals, payments, settlements, portal, activity, history, notes, portalSummary] = await Promise.all([
     tab === "datos" && own ? apiFetch<FichaAdministrativa>(`/v1/fichas/clientes/${id}`).catch(() => null) : null,
     tab === "alquileres" ? apiFetch<Rentals>(`/v1/rental-people/${id}/rentals`) : null,
     tab === "pagos" ? apiFetch<{ data: Received[]; meta: { total: number } }>("/v1/rental-payments", { query: { person_id: id, revertidos: "true", limit: 50 } }) : null,
@@ -84,7 +88,14 @@ export default async function PersonPage({ params, searchParams }: {
       : null,
     tab === "historial" ? apiFetch<{ data: ActivityEntry[]; meta: { total: number } }>("/v1/rental-activity", { query: { person_id: id, limit: 100 } }) : null,
     tab === "historial" && admin ? apiFetch<{ data: HistoryRow[] }>(`/v1/clients/${id}/history`) : null,
+    tab === "notas" ? apiFetch<{ data: PersonNote[] }>(`/v1/rental-people/${id}/notes`) : null,
+    admin && tab !== "portal"
+      ? apiFetch<{ pending: boolean; access: { active: boolean } | null }>(`/v1/rental-people/${id}/portal-access`).catch(() => null)
+      : null,
   ]);
+  const portalInfo = portal ?? portalSummary;
+  const portalForMenu = portalInfo ? (portalInfo.access?.active ? "activo" : portalInfo.pending ? "pendiente" : portalInfo.access ? "desactivado" : "sin_invitar") : null;
+  const deleted = Boolean(person.deletedAt);
   const portalState = portal ? (portal.access?.active ? "activo" : portal.pending ? "pendiente" : "sin_invitar") : null;
 
   return (
@@ -111,13 +122,27 @@ export default async function PersonPage({ params, searchParams }: {
             </div>
           </div>
         }
-        primary={own ? <EditPersonDialog person={person} /> : undefined}
-        actions={[
-          ...(admin ? [{ label: "Invitar al portal", href: `${base}?tab=portal` }] : []),
-          ...(own ? [{ label: "Ver en Clientes", href: `/clientes/${id}` }] : []),
-          ...(admin ? [{ label: "Suprimir datos", href: `${base}?tab=historial&suprimir=1`, separated: true }] : []),
-        ]}
+        primary={
+          <>
+            <PersonActions person={person} admin={admin} canEdit={own} deleted={deleted} portal={portalForMenu} trigger="button" inDetail
+              extra={[
+                ...(own ? [{ label: "Ver en Clientes", href: `/clientes/${id}` }] : []),
+                ...(admin ? [{ label: "Suprimir datos", href: `${base}?tab=historial&suprimir=1` }] : []),
+              ]} />
+            {own && !deleted && <EditPersonDialog person={person} />}
+          </>
+        }
       />
+
+      {deleted && (
+        <Alert variant="destructive">
+          <AlertTitle>Persona eliminada</AlertTitle>
+          <AlertDescription>
+            {person.deleteReason ? `Motivo: ${person.deleteReason}. ` : ""}
+            No aparece en las listas ni en los buscadores. {own ? "Podés restaurarla desde «Más acciones»." : ""}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Tabs value={tab}>
         <ScrollArea className="w-full whitespace-nowrap">
@@ -263,6 +288,10 @@ export default async function PersonPage({ params, searchParams }: {
             </Card>
           )}
         </div>
+      )}
+
+      {tab === "notas" && notes && (
+        <PersonNotes personId={id} notes={notes.data} meId={me?.id} admin={admin} readOnly={deleted} />
       )}
 
       {tab === "portal" && portal && (

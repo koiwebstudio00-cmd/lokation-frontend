@@ -139,9 +139,14 @@ export function NewPersonDialog() {
 }
 
 /** «Editar datos» de la ficha: nombre, contacto y roles. DNI, CUIT y banco van en la pestaña Datos. */
-export function EditPersonDialog({ person }: { person: Client }) {
+/** Editar datos. Con `open`/`onOpenChange` se controla desde afuera (menú de la fila) y no muestra botón. */
+export function EditPersonDialog({ person, open: controlledOpen, onOpenChange }: {
+  person: Client; open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [pending, start] = useTransition();
   const initial: Draft = { nombre: person.nombre, dni: "", cuit: "", email: person.email ?? "", telefono: person.telefono ?? "", roles: person.roles };
   const [draft, setDraft] = useState<Draft>(initial);
@@ -165,9 +170,11 @@ export function EditPersonDialog({ person }: { person: Client }) {
   }
   return (
     <ResponsiveDialog open={open} onOpenChange={(next) => { setOpen(next); if (next) { setDraft(initial); setErrors({}); } }}>
-      <ResponsiveDialogTrigger asChild>
-        <Button><Pencil /> Editar datos</Button>
-      </ResponsiveDialogTrigger>
+      {controlledOpen === undefined && (
+        <ResponsiveDialogTrigger asChild>
+          <Button><Pencil /> Editar datos</Button>
+        </ResponsiveDialogTrigger>
+      )}
       <ResponsiveDialogContent>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Editar datos</ResponsiveDialogTitle>

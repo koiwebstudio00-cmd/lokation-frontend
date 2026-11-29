@@ -159,10 +159,11 @@ export async function uploadReceipt(target: { batchId?: string; settlementId?: s
 }
 
 /** Estado del acceso al portal de una persona. */
-export const PORTAL_STATE: Record<"activo" | "pendiente" | "sin_invitar", [string, BadgeVariant]> = {
+export const PORTAL_STATE: Record<"activo" | "pendiente" | "desactivado" | "sin_invitar", [string, BadgeVariant]> = {
   activo: ["Activo", "success"],
-  pendiente: ["Invitación pendiente", "warning"],
-  sin_invitar: ["Sin invitar", "neutral"],
+  pendiente: ["Invitado", "warning"],
+  desactivado: ["Desactivado", "neutral"],
+  sin_invitar: ["Sin invitar", "outline"],
 };
 
 /** «DNI 30.123.456» o «CUIT 20-30123456-7» para mostrar debajo del nombre. */
