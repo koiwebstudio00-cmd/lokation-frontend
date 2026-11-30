@@ -39,6 +39,7 @@ export function PropertyMap({
 
   useEffect(() => {
     let cancelled = false;
+    let resizeObserver: ResizeObserver | undefined;
 
     void (async () => {
       const mod = await import("leaflet");
@@ -87,13 +88,18 @@ export function PropertyMap({
       }
 
       mapRef.current = map;
-      // El contenedor puede montarse con tamaño 0 (dentro de una Card): forzamos
-      // el recálculo una vez que el layout se asentó.
-      setTimeout(() => map.invalidateSize(), 0);
+      // Ubicación permanece montada al plegarse. Leaflet necesita el tamaño visible.
+      resizeObserver = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          map.invalidateSize();
+        }
+      });
+      resizeObserver.observe(containerRef.current);
     })();
 
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
