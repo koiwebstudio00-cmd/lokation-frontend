@@ -10,7 +10,7 @@ Consultar `/Users/dev0/koi/clients/ubikka/docs/PLAN_IMPLEMENTACION.md` para fase
 
 Usar shadcn/ui y reutilizar los componentes, patrones y código existentes antes de crear implementaciones nuevas. Esta preferencia del usuario aplica también a portales, formularios, tablas, navegación y modales. Evitar duplicar componentes del panel.
 
-En Alquileres, Clientes y el portal de alquileres, componer la interfaz exclusivamente con componentes de shadcn/ui. Usar las variantes del registro para campos, selectores, tarjetas y controles. Evitar recrearlos con HTML y clases de Tailwind.
+En Alquileres, Personas y el portal de alquileres, componer la interfaz exclusivamente con componentes de shadcn/ui. Usar las variantes del registro para campos, selectores, tarjetas y controles. Evitar recrearlos con HTML y clases de Tailwind.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
