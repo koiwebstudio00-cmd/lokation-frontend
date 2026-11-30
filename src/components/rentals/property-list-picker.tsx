@@ -18,8 +18,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { imageUrl } from "@/lib/utils";
 
-type Picked = { id: string; label: string };
-
 function Thumb({ src, alt }: { src: string | null; alt: string }) {
   return (
     <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-status-info-bg text-status-info-fg sm:size-16">
@@ -66,14 +64,13 @@ function PropertyRow({ p, typeLabel, onClick }: {
 type Lookup = { query: string; page: number };
 
 export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
-  value: Picked | null;
-  onPick: (p: Picked | null) => void;
+  value: WizardProperty | null;
+  onPick: (p: WizardProperty | null) => void;
   invalid?: boolean;
   typeLabel: (tipo: string) => string;
 }) {
   const [lookup, setLookup] = useState<Lookup>({ query: "", page: 1 });
   const [response, setResponse] = useState<{ lookup: Lookup; result: WizardPropertyPage | { error: string } } | null>(null);
-  const [picked, setPicked] = useState<WizardProperty | null>(null);
   const result = response?.lookup === lookup ? response.result : null;
   const loading = result === null;
   const error = result && "error" in result ? result.error : null;
@@ -104,11 +101,9 @@ export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
   }, [lookup, value]);
 
   if (value) {
-    const shown = picked?.id === value.id ? picked : items.find((p) => p.id === value.id);
     return (
       <div className="space-y-2">
-        {shown ? <PropertyRow p={shown} typeLabel={typeLabel} />
-          : <div className="rounded-lg border bg-card p-3 font-medium">{value.label}</div>}
+        <PropertyRow p={value} typeLabel={typeLabel} />
         <Button type="button" variant="outline" className="h-11 w-fit md:h-9" onClick={() => onPick(null)}>
           <RefreshCw /> Cambiar propiedad
         </Button>
@@ -134,7 +129,7 @@ export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
         className="grid max-h-[clamp(12rem,38dvh,25rem)] min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
         {loading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
         {items.map((p) => (
-          <PropertyRow key={p.id} p={p} typeLabel={typeLabel} onClick={() => { setPicked(p); onPick({ id: p.id, label: p.titulo }); }} />
+          <PropertyRow key={p.id} p={p} typeLabel={typeLabel} onClick={() => onPick(p)} />
         ))}
       </div>
       {!loading && !error && items.length === 0 && (

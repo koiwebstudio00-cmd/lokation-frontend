@@ -45,16 +45,17 @@ export async function wizardProperties(q: string, page = 1): Promise<WizardPrope
 export type PropertyInfo = {
   owners: { person_id: string; nombre: string | null; percentage: string; contact: boolean }[];
   fee: string | null;
-  busy: boolean;
+  activeContractId: string | null;
 };
 
 /** Titularidad vigente y comisión de la categoría de una propiedad existente. */
 export async function propertyInfo(id: string): Promise<PropertyInfo | { error: string }> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "La propiedad no es válida." };
   try {
-    const data = await apiFetch<{ owners: PropertyInfo["owners"]; fee: string | null; contracts: { status: string }[] }>(
+    const data = await apiFetch<{ owners: PropertyInfo["owners"]; fee: string | null; contracts: { id: string; status: string }[] }>(
       `/v1/rental-properties/${id}/rental`);
-    return { owners: data.owners, fee: data.fee, busy: data.contracts.some((c) => c.status === "vigente" || c.status === "por_vencer") };
+    const active = data.contracts.find((c) => ["vigente", "por_comenzar", "por_vencer"].includes(c.status));
+    return { owners: data.owners, fee: data.fee, activeContractId: active?.id ?? null };
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos leer la propiedad." };
   }

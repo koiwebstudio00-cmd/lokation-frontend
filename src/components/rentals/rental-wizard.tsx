@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
@@ -14,7 +15,7 @@ import {
   Plus, ShieldCheck, Trash2, TrendingUp, UserPlus, UserRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createRental, propertyInfo, wizardOptions, type OptionKind, type PropertyInfo } from "@/actions/nuevo-alquiler";
+import { createRental, propertyInfo, wizardOptions, type OptionKind, type PropertyInfo, type WizardProperty } from "@/actions/nuevo-alquiler";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -247,7 +248,7 @@ function ReviewRow({ icon: Icon, label, children }: { icon: LucideIcon; label: s
 
 /* ── Asistente ──────────────────────────────────────────────────────── */
 
-export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
+export function RentalWizard({ initialProperty }: { initialProperty?: WizardProperty }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -257,7 +258,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
 
   // Paso 1
   const [propertyMode, setPropertyMode] = useState<"existente" | "nueva">("existente");
-  const [property, setProperty] = useState<Pick | null>(initialProperty ?? null);
+  const [property, setProperty] = useState<WizardProperty | null>(initialProperty ?? null);
   const [info, setInfo] = useState<PropertyInfo | null>(null);
   const [infoLoading, setInfoLoading] = useState(Boolean(initialProperty));
   const [newProperty, setNewProperty] = useState({
@@ -314,7 +315,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
     if (result.fee && !commissionTouchedRef.current) setCommission(Number(result.fee).toLocaleString("es-AR"));
   }, []);
   const requestId = useRef(0);
-  function pickProperty(p: Pick | null) {
+  function pickProperty(p: WizardProperty | null) {
     setProperty(p);
     setErrors({});
     setInfo(null);
@@ -397,7 +398,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       if (propertyMode === "existente") {
         if (!property) e.property = "Elegí una propiedad o cargá una nueva.";
         else if (infoLoading) e.property = "Esperá a que carguen los datos de la propiedad.";
-        else if (info?.busy) e.property = "La propiedad ya tiene un alquiler vigente.";
+        else if (!info) e.property = "No se pudieron leer los datos de la propiedad.";
+        else if (info.activeContractId) e.property = "La propiedad ya tiene un alquiler vigente.";
       } else {
         if (newProperty.titulo.trim().length < 3) e.titulo = "El título necesita al menos 3 caracteres.";
         if (newProperty.direccion.trim().length < 3) e.direccion = "Ingresá la dirección.";
@@ -530,7 +532,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   }
 
   /* Datos para el resumen lateral y el paso Revisar. */
-  const propertyLabel = propertyMode === "existente" ? property?.label : newProperty.titulo || undefined;
+  const propertyLabel = propertyMode === "existente" ? property?.titulo : newProperty.titulo || undefined;
   const ownerLabels = hasOwners
     ? info!.owners.map((o) => `${o.nombre ?? "—"} (${Number(o.percentage).toLocaleString("es-AR")} %)`)
     : owners.filter((o) => o.existing || o.nueva?.nombre.trim())
@@ -561,7 +563,11 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
           <PropertyListPicker value={property} onPick={pickProperty} invalid={Boolean(errors.property)}
             typeLabel={(tipo) => TIPOS.find(([v]) => v === tipo)?.[1] ?? tipo} />
           {infoLoading && <FieldDescription className="flex items-center gap-2"><Spinner /> Leyendo la titularidad…</FieldDescription>}
-          {errors.property && <FieldError>{errors.property}</FieldError>}
+          {info?.activeContractId ? (
+            <FieldDescription>Esta propiedad ya tiene un alquiler activo.{" "}
+              <Link className="font-medium underline underline-offset-4" href={`/alquileres/contratos/${info.activeContractId}`}>Ver contrato</Link>
+            </FieldDescription>
+          ) : errors.property && <FieldError>{errors.property}</FieldError>}
         </Field>
       ) : (
         <FieldGroup className="gap-4 md:grid md:grid-cols-2">

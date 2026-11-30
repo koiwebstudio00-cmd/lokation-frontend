@@ -14,8 +14,11 @@ export default async function NewRentalPage({ searchParams }: { searchParams: Pr
   let initial;
   if (propiedad) {
     const [detail, me] = await Promise.all([getProperty(propiedad), getCurrentUser()]);
-    if (!detail || !me || (me.rol === "agente" && detail.property.user_id !== me.id)) notFound();
-    initial = { id: detail.property.id, label: detail.property.titulo };
+    if (!detail || !me || !(me.rol === "admin" || (me.rol === "agente" && detail.property.user_id === me.id))) notFound();
+    const p = detail.property;
+    if (!p.managed && p.operacion !== "alquiler" && p.operacion !== "ambos") notFound();
+    initial = { id: p.id, titulo: p.titulo, direccion: p.direccion, zona: p.zona, ciudad: p.ciudad, tipo: p.tipo,
+      portada: detail.images[0]?.url ?? null, administrationOnly: Boolean(p.administrationOnly) };
   }
   return (
     <div className="w-full min-w-0 space-y-6">

@@ -69,6 +69,8 @@ export default async function PropiedadPage({
   // Datos internos y mensaje para el grupo: solo admin y vendedores (la API
   // tampoco le manda los datos internos a community).
   const verInterno = esAdmin || me?.rol === "agente";
+  const puedeRegistrarAlquiler = (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
+    && (property.managed || property.operacion === "alquiler" || property.operacion === "ambos");
   const faltan = property.faltantes;
 
   const facts = [
@@ -191,7 +193,12 @@ export default async function PropiedadPage({
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {puedeRegistrarAlquiler && (
+            <Button asChild>
+              <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}><KeyRound /> Registrar alquiler</Link>
+            </Button>
+          )}
           {!property.administrationOnly && property.estado !== "borrador" && <SharePropertyButton propertyId={property.id} />}
           <EstadoCompletitud estado={property.estado} faltantes={faltan} />
         </div>
@@ -201,11 +208,6 @@ export default async function PropiedadPage({
         <div className="rounded-xl flex flex-wrap items-center gap-2 border bg-background p-3">
           {property.managed && (me?.rol==="admin"||me?.rol==="agente") && <Button asChild variant="outline"><Link href={`/alquileres/propiedades/${id}`}>Ver alquiler</Link></Button>}
           <EstadoSelect propertyId={property.id} estado={property.estado} />
-          {(me?.rol === "admin" || me?.rol === "agente") && (property.managed || property.operacion === "alquiler" || property.operacion === "ambos") && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}>Crear contrato de alquiler</Link>
-            </Button>
-          )}
           {esAdmin && (
             <DestacarButton propertyId={property.id} destacada={property.destacada} />
           )}
