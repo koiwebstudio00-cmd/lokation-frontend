@@ -12,7 +12,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Home, IdCard, Landmark, Mail, MessageCircle, Paperclip, Pencil, Phone, Plus } from "lucide-react";
+import { FileText, Home, IdCard, Landmark, Paperclip, Pencil, Phone, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { guardarFicha } from "@/actions/fic";
 import { saveRentalPerson } from "@/actions/rental-people";
@@ -25,6 +25,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/spinner";
 import type { Client } from "@/lib/clients";
 import type { FichaAdministrativa, PerfilFiscal } from "@/lib/fic";
+import { PersonContactActions } from "./person-contact-actions";
 import { SearchPicker } from "./search-picker";
 import {
   ResponsiveDialog,
@@ -53,8 +54,6 @@ const DOC_TYPES: Record<string, { label: string; hint: string }> = {
 };
 
 const MODALIDAD: Record<string, string> = { transferencia: "Transferencia", efectivo: "Efectivo" };
-
-const digits = (value: string) => value.replace(/\D/g, "");
 
 /**
  * Campos del perfil que el modal no edita, como ocultos: la API reemplaza el
@@ -152,19 +151,6 @@ function EditDialog({ title, description, label = "Editar", icon: Icon = Pencil,
   );
 }
 
-/** Botón de acción de contacto (escribir, llamar, WhatsApp). */
-function ContactAction({ href, icon: Icon, label, external }: {
-  href: string; icon: React.ComponentType<{ className?: string }>; label: string; external?: boolean;
-}) {
-  return (
-    <Button asChild variant="outline" size="sm" className="h-11 shrink-0 md:h-8">
-      <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-        <Icon /> {label}
-      </a>
-    </Button>
-  );
-}
-
 function ContactCard({ person, profile, canEdit }: { person: Client; profile: PerfilFiscal | null; canEdit: boolean }) {
   const whatsapp = profile?.same_phone ? person.telefono : profile?.whatsapp;
   const [same, setSame] = useState(profile?.same_phone ?? false);
@@ -207,15 +193,7 @@ function ContactCard({ person, profile, canEdit }: { person: Client; profile: Pe
         <Row label="Teléfono">{person.telefono ?? <Empty>Sin teléfono</Empty>}</Row>
         <Row label="WhatsApp">{whatsapp ?? <Empty>Sin WhatsApp</Empty>}</Row>
       </dl>
-      {(person.email || person.telefono || whatsapp) && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {person.email && <ContactAction href={`mailto:${person.email}`} icon={Mail} label="Enviar email" />}
-          {person.telefono && <ContactAction href={`tel:${person.telefono.replace(/[^\d+]/g, "")}`} icon={Phone} label="Llamar" />}
-          {whatsapp && digits(whatsapp) && (
-            <ContactAction href={`https://wa.me/${digits(whatsapp)}`} icon={MessageCircle} label="WhatsApp" external />
-          )}
-        </div>
-      )}
+      <PersonContactActions name={person.nombre} contact={{ email: person.email, telefono: person.telefono, whatsapp: whatsapp ?? null }} />
     </DataCard>
   );
 }

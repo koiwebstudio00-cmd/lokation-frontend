@@ -9,6 +9,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparat
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
+import { PersonContactActions, type PersonContact } from "@/components/rentals/person-contact-actions";
 import { CardEditor } from "@/components/rentals/card-editor";
 import type { RentalCharge } from "@/lib/rental-contracts";
 import { MonthlyAmountDialog, type BuildingExpense } from "@/components/rentals/monthly-amount-dialog";
@@ -43,6 +44,7 @@ type Detail = RentalContract & {
   deposit: string | null;
   depositCurrency: string | null;
   owners: { person_id: string; nombre: string | null; percentage: string; capacity: string; contact: boolean }[];
+  contacts: (PersonContact & { id: string })[];
   guarantors: { id: string; nombre: string; canOpenProfile: boolean }[];
   payer: { person_id: string | null; nombre: string; isTenant?: boolean } | null;
   responsible: { id: string; nombre: string } | null;
@@ -53,23 +55,23 @@ type PortalState = { pending: boolean; access: { active: boolean; account: { ema
 const TABS = { resumen: "Resumen", pagos: "Pagos", solicitudes: "Solicitudes", documentos: "Documentos", historial: "Historial" } as const;
 type Tab = keyof typeof TABS;
 
-function Row({ label, children, href, aside }: { label: string; children: React.ReactNode; href?: string | null; aside?: React.ReactNode }) {
+function Row({ label, children, action }: { label: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <Item size="sm" className="px-0 py-2 md:px-0">
       <ItemContent className="min-w-0">
         <ItemDescription>{label}</ItemDescription>
         <ItemTitle className="w-full font-normal break-words whitespace-normal">
-          {href ? <Link href={href} className="underline-offset-4 hover:underline">{children}</Link> : children}
+          {children}
         </ItemTitle>
+        {action && <ItemActions className="mt-1 flex-wrap">{action}</ItemActions>}
       </ItemContent>
-      {aside && <ItemActions>{aside}</ItemActions>}
     </Item>
   );
 }
 
-function ReadCard({ title, description, editor, children }: { title: string; description?: string; editor?: React.ReactNode; children: React.ReactNode }) {
+function ReadCard({ title, description, editor, children, wide = false }: { title: string; description?: string; editor?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
   return (
-    <Card className="min-w-0 gap-2">
+    <Card className={wide ? "min-w-0 gap-2 md:col-span-2" : "min-w-0 gap-2"}>
       <CardHeader className="flex flex-row items-start justify-between gap-2">
         <div className="min-w-0 space-y-1.5">
           <CardTitle>{title}</CardTitle>
@@ -78,7 +80,7 @@ function ReadCard({ title, description, editor, children }: { title: string; des
         {editor}
       </CardHeader>
       <CardContent>
-        <ItemGroup>{children}</ItemGroup>
+        <ItemGroup className={wide ? "grid items-start gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-4" : undefined}>{children}</ItemGroup>
       </CardContent>
     </Card>
   );
@@ -89,6 +91,23 @@ function PortalBadge({ state }: { state: PortalState | null }) {
   if (state.access?.active) return <Badge variant="success">Portal activo</Badge>;
   if (state.pending) return <Badge variant="info">Invitación pendiente</Badge>;
   return <Badge variant="outline">Sin invitar</Badge>;
+}
+
+function Participant({ id, name, role, contact, portal }: {
+  id: string | null; name: string; role: string; contact?: PersonContact; portal?: PortalState | null;
+}) {
+  return (
+    <Item size="sm" className="px-0 py-3 md:px-0">
+      <ItemContent className="min-w-0">
+        <ItemDescription>{role}</ItemDescription>
+        <ItemTitle className="w-full flex-wrap break-words font-medium">
+          {id ? <Link href={`/alquileres/personas/${id}`} className="min-w-0 underline-offset-4 hover:underline">{name}</Link> : name}
+          {portal && <PortalBadge state={portal} />}
+        </ItemTitle>
+        <PersonContactActions name={name} contact={contact} />
+      </ItemContent>
+    </Item>
+  );
 }
 
 export default async function ContractPage({
@@ -122,6 +141,7 @@ export default async function ContractPage({
   const rent = contract.currentRent ?? contract.monthlyRent;
   const summary = tab === "resumen";
 
+  const contacts = new Map(contract.contacts.map((person) => [person.id, person]));
   const [charges, terms, settlements, batches, services, team, fees, payers, dossier, documents, portal, expenses] = await Promise.all([
     summary || tab === "pagos"
       ? apiFetch<{ data: RentalCharge[]; meta: { page: number; total: number; limit: number } }>(`/v1/rental-contracts/${id}/charges`, { query: { page: tab === "pagos" ? page : 1 } })
@@ -143,11 +163,8 @@ export default async function ContractPage({
       : null,
     summary && admin
       ? Promise.all([contract.tenantPerson, contract.owner].map(async (person) => {
-          const [profile, state] = await Promise.all([
-            apiFetch<{ person: { email: string | null } }>(`/v1/clients/${person.id}`),
-            apiFetch<PortalState>(`/v1/rental-people/${person.id}/portal-access`),
-          ]);
-          return { id: person.id, nombre: person.nombre, email: profile.person.email, ...state };
+          const state = await apiFetch<PortalState>(`/v1/rental-people/${person.id}/portal-access`);
+          return { id: person.id, nombre: person.nombre, email: contacts.get(person.id)?.email ?? null, ...state };
         })).catch(() => null)
       : null,
     (summary || tab === "pagos") && contract.status === "vigente"
@@ -182,8 +199,6 @@ export default async function ContractPage({
   const dossierFiles = (documents?.data ?? []).filter((d) => d.personId).map((d) => ({
     ...d, contractId: id, contract: { property: contract.property, owner: contract.owner, tenantPerson: contract.tenantPerson },
   }) as VaultFile);
-  // Toda parte del contrato abre su ficha de Personas (el Vendedor la ve por participar en sus contratos).
-  const personLink = (person: { id: string }) => `/alquileres/personas/${person.id}`;
   const portalOf = (personId: string) => portal?.find((p) => p.id === personId) ?? null;
   const lastPeriods = (charges?.data ?? []).slice(0, 6);
 
@@ -255,9 +270,9 @@ export default async function ContractPage({
 
       {summary && (
         <div className="space-y-6">
-          <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+          <div className="grid min-w-0 gap-6 md:grid-cols-2">
             <ReadCard
-              title="Contrato"
+              title="Contrato" wide
               editor={contract.status === "borrador" && !contract.deletedAt ? (
                 <Button asChild variant="ghost" size="sm" className="-my-1 h-11 md:h-8"><Link href={`${base}/editar`}>Editar</Link></Button>
               ) : terms && contract.status === "vigente" ? (
@@ -266,39 +281,23 @@ export default async function ContractPage({
                 </CardEditor>
               ) : null}
             >
-              <Row label="Vigencia">
-                <span className="tabular-nums">{formatDay(contract.startDate)} al {formatDay(contract.terminationDate ?? contract.endDate)}</span>
-              </Row>
-              <ItemSeparator />
-              <Row label="Alquiler inicial"><span className="tabular-nums">{formatMoney(contract.currency, contract.monthlyRent)}</span></Row>
-              <ItemSeparator />
-              <Row label="Alquiler vigente">
-                <span className="tabular-nums">{formatMoney(contract.currency, rent)}</span>
-                {contract.currentRentSince && <span className="text-muted-foreground"> · desde {periodo(contract.currentRentSince)}</span>}
-              </Row>
-              <ItemSeparator />
-              {terms && contract.status === "vigente" && <>
-                {terms.nextScheduledAdjustment && terms.nextScheduledAdjustment.effectivePeriod.slice(0, 7) > month && (
-                  <Row label="Alquiler programado">{formatMoney(contract.currency, terms.nextScheduledAdjustment.amount)} desde {periodo(terms.nextScheduledAdjustment.effectivePeriod)}</Row>
-                )}
-                <div className="py-2"><MonthlyAmountDialog kind="rent" contractId={id} currency={contract.currency}
+              <Row label="Vigencia">{formatDay(contract.startDate)} al {formatDay(contract.terminationDate ?? contract.endDate)}</Row>
+              <Row label="Alquiler inicial">{formatMoney(contract.currency, contract.monthlyRent)}</Row>
+              <Row label="Alquiler vigente" action={terms && contract.status === "vigente" && <>
+                <MonthlyAmountDialog kind="rent" contractId={id} currency={contract.currency}
                   current={rent} minMonth={terms.firstOpenRentMonth} maxMonth={maxMonth}
                   suggestedMonth={terms.nextAdjustmentPeriod?.slice(0, 7)} suggestedAmount={terms.suggestedAmount}
                   defaultOpen={query.ajustar === "1"} />
-                  {terms.firstOpenRentMonth > maxMonth && <CardDescription>No quedan meses disponibles para ajustar.</CardDescription>}
-                </div>
-                <ItemSeparator />
-              </>}
-              {expenseAction && <>
-                <Row label={`Expensas de ${periodo(today)}`}>
-                  {monthlyExpenses.length ? formatMoney(contract.currency, monthlyExpenses.reduce((sum, e) => sum + Number(e.amount), 0).toFixed(2)) : "Pendientes de informar"}
-                </Row>
-                <div className="pb-2">{expenseAction}</div><ItemSeparator />
-              </>}
+                {terms.firstOpenRentMonth > maxMonth && <CardDescription>No quedan meses disponibles para ajustar.</CardDescription>}
+              </>}>
+                <span className="tabular-nums">{formatMoney(contract.currency, rent)}</span>
+                {contract.currentRentSince && <span className="text-muted-foreground"> · desde {periodo(contract.currentRentSince)}</span>}
+              </Row>
+              {expenseAction && <Row label={`Expensas de ${periodo(today)}`} action={expenseAction}>
+                {monthlyExpenses.length ? formatMoney(contract.currency, monthlyExpenses.reduce((sum, e) => sum + Number(e.amount), 0).toFixed(2)) : "Pendientes de informar"}
+              </Row>}
               <Row label="Día de vencimiento">{contract.dueDay}</Row>
-              <ItemSeparator />
-              <Row label="Depósito">{contract.deposit ? <span className="tabular-nums">{formatMoney(contract.depositCurrency ?? contract.currency, contract.deposit)}</span> : "Sin depósito"}</Row>
-              <ItemSeparator />
+              <Row label="Depósito">{contract.deposit ? formatMoney(contract.depositCurrency ?? contract.currency, contract.deposit) : "Sin depósito"}</Row>
               <Row label="Actualización">
                 {applicable ? (
                   <>
@@ -308,10 +307,12 @@ export default async function ContractPage({
                   </>
                 ) : "Sin condiciones cargadas"}
               </Row>
-              <ItemSeparator />
               <Row label="Comisión">
                 {applicable ? `${Number(applicable.commissionRate).toLocaleString("es-AR")} % sobre ${(commissionLabels[applicable.commissionBasis] ?? applicable.commissionBasis).toLowerCase()}` : "—"}
               </Row>
+              {contract.status === "vigente" && terms?.nextScheduledAdjustment && (
+                <Row label="Alquiler programado">{formatMoney(contract.currency, terms.nextScheduledAdjustment.amount)} desde {periodo(terms.nextScheduledAdjustment.effectivePeriod)}</Row>
+              )}
             </ReadCard>
 
             <ReadCard
@@ -333,34 +334,26 @@ export default async function ContractPage({
                 </CardEditor>
               }
             >
-              <Row label="Inquilino" href={personLink(contract.tenantPerson)} aside={<PortalBadge state={portalOf(contract.tenantPerson.id)} />}>
-                {contract.tenantPerson.nombre}
-              </Row>
+              <Participant role="Inquilino" id={contract.tenantPerson.id} name={contract.tenantPerson.nombre}
+                contact={contacts.get(contract.tenantPerson.id)} portal={portalOf(contract.tenantPerson.id)} />
               <ItemSeparator />
-              <Item size="sm" className="px-0 py-2 md:px-0">
-                <ItemContent className="min-w-0">
-                  <ItemDescription>{contract.owners.length > 1 ? "Propietarios" : "Propietario"}</ItemDescription>
-                  {contract.owners.length ? (
-                    <ul className="space-y-0.5 text-sm">
-                      {contract.owners.map((o) => (
-                        <li key={o.person_id} className="flex justify-between gap-2">
-                          <span className="truncate">{o.nombre ?? "—"}{o.contact && contract.owners.length > 1 ? " (interlocutor)" : ""}</span>
-                          <span className="tabular-nums text-muted-foreground">{Number(o.percentage).toLocaleString("es-AR")} %</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <ItemTitle className="font-normal">{contract.owner.nombre}</ItemTitle>
-                  )}
-                </ItemContent>
-                {portalOf(contract.owner.id) && <ItemActions><PortalBadge state={portalOf(contract.owner.id)} /></ItemActions>}
-              </Item>
+              {!contract.owners.some((owner) => owner.person_id === contract.owner.id) && (
+                <Participant role={contract.owners.length ? "Propietario del contrato" : "Propietario"}
+                  id={contract.owner.id} name={contract.owner.nombre} contact={contacts.get(contract.owner.id)} portal={portalOf(contract.owner.id)} />
+              )}
+              {contract.owners.map((owner) => (
+                <Participant key={owner.person_id} role={`Propietario · ${Number(owner.percentage).toLocaleString("es-AR")} %${owner.contact && contract.owners.length > 1 ? " · interlocutor" : ""}`}
+                  id={owner.person_id} name={owner.nombre ?? "Nombre no disponible"} contact={contacts.get(owner.person_id)} portal={portalOf(owner.person_id)} />
+              ))}
               <ItemSeparator />
-              <Row label={contract.guarantors.length > 1 ? "Garantes" : "Garante"}>
-                {contract.guarantors.length ? contract.guarantors.map((g) => g.nombre).join(", ") : "Sin garantes"}
-              </Row>
+              {contract.guarantors.length ? contract.guarantors.map((person) => (
+                <Participant key={person.id} role="Garante" id={person.id} name={person.nombre} contact={contacts.get(person.id)} />
+              )) : <Row label="Garante">Sin garantes</Row>}
               <ItemSeparator />
-              <Row label="Quién paga">{contract.payer?.isTenant || !contract.payer ? "El inquilino" : contract.payer.nombre}</Row>
+              {contract.payer && contract.payer.person_id !== contract.tenantPerson.id && !contract.payer.isTenant ? (
+                <Participant role="Quién paga" id={contract.payer.person_id} name={contract.payer.nombre}
+                  contact={contract.payer.person_id ? contacts.get(contract.payer.person_id) : undefined} />
+              ) : <Row label="Quién paga">El inquilino</Row>}
             </ReadCard>
 
             <ReadCard
