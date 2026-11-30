@@ -29,8 +29,6 @@ export async function saveRentalPerson(id: string | null, _previous: RentalPerso
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos guardar la persona." };
   }
-  revalidatePath("/clientes");
-  if (id) revalidatePath(`/clientes/${id}`);
   revalidatePath("/alquileres/personas");
   if (id) revalidatePath(`/alquileres/personas/${id}`);
   return { success: id ? "Datos actualizados." : "Cliente agregado." };
@@ -88,7 +86,6 @@ export async function createPersona(input: z.input<typeof newPersonSchema>): Pro
     }
   }
   revalidatePath("/alquileres/personas");
-  revalidatePath("/clientes");
   return { id };
 }
 
@@ -102,7 +99,6 @@ export async function suppressPersona(id: string, reason: string): Promise<{ err
     return { error: error instanceof ApiError ? error.message : "No pudimos suprimir los datos." };
   }
   revalidatePath("/alquileres/personas");
-  revalidatePath("/clientes");
   return {};
 }
 
@@ -113,7 +109,6 @@ const reasonOf = (reason: string) => (reason.trim().length < 5 ? "Contá el moti
 function revalidatePeople(id: string) {
   revalidatePath("/alquileres/personas");
   revalidatePath(`/alquileres/personas/${id}`);
-  revalidatePath("/clientes");
 }
 
 export async function deletePersona(id: string, reason: string): Promise<{ error?: string }> {

@@ -51,7 +51,7 @@ export function ContractForm({ contract }: { contract: RentalContract }) {
               </Field>
               <Field>
                 <FieldLabel htmlFor="borrador-dia">Día de vencimiento</FieldLabel>
-                <Input id="borrador-dia" name="due_day" type="number" min={1} max={28} required defaultValue={contract.dueDay} />
+                <Input id="borrador-dia" name="due_day" type="number" min={1} max={30} required defaultValue={contract.dueDay} />
                 <FieldDescription>Entre 1 y 28.</FieldDescription>
               </Field>
               <Field>

@@ -40,6 +40,7 @@ export const metadata = { title: "Alquiler — Cubiko AI" };
 type Detail = RentalContract & {
   property: RentalContract["property"] & { direccion: string | null; administrationOnly: boolean };
   deposit: string | null;
+  depositCurrency: string | null;
   owners: { person_id: string; nombre: string | null; percentage: string; capacity: string; contact: boolean }[];
   guarantors: { id: string; nombre: string; canOpenProfile: boolean }[];
   payer: { person_id: string | null; nombre: string; isTenant?: boolean } | null;
@@ -269,7 +270,7 @@ export default async function ContractPage({
               <ItemSeparator />
               <Row label="Día de vencimiento">{contract.dueDay}</Row>
               <ItemSeparator />
-              <Row label="Depósito">{contract.deposit ? <span className="tabular-nums">{formatMoney(contract.currency, contract.deposit)}</span> : "Sin depósito"}</Row>
+              <Row label="Depósito">{contract.deposit ? <span className="tabular-nums">{formatMoney(contract.depositCurrency ?? contract.currency, contract.deposit)}</span> : "Sin depósito"}</Row>
               <ItemSeparator />
               <Row label="Actualización">
                 {applicable ? (

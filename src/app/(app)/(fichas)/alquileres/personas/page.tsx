@@ -60,10 +60,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const me = await getCurrentUser();
   const admin = me?.rol === "admin";
   const roles = admin ? [...ROLES, { value: "eliminadas", label: "Eliminadas" }] : ROLES;
-  const rol = roles.some((r) => r.value === q.rol) ? q.rol! : "todas";
+  // También se pueden abrir los filtros comerciales guardados en el directorio anterior.
+  const legacyFilter = [
+    { value: "comprador", label: "Compradores" },
+    { value: "contacto", label: "Contactos" },
+    { value: "alquiler", label: "Roles de alquiler" },
+  ].find((option) => option.value === q.rol);
+  const filters = legacyFilter ? [...roles, legacyFilter] : roles;
+  const rol = filters.find((option) => option.value === q.rol)?.value ?? "todas";
   const deleted = rol === "eliminadas";
   const result = await apiFetch<{ data: RentalPersonRow[]; meta: { page: number; limit: number; total: number } }>("/v1/rental-people", {
-    query: { role: rol === "todas" || deleted ? "alquiler" : rol, estado: deleted ? "eliminadas" : undefined, q: q.q, page: q.page, limit: 20 },
+    query: { role: rol === "todas" || deleted ? undefined : rol, estado: deleted ? "eliminadas" : undefined, q: q.q, page: q.page, limit: 20 },
   });
   const canEdit = (person: RentalPersonRow) => admin || person.createdById === me?.id;
   const actions = (person: RentalPersonRow) => (
@@ -75,11 +82,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     <section className="min-w-0 space-y-6">
       <RentalPageHeader
         title="Personas"
-        description={deleted ? "Personas eliminadas: se pueden restaurar" : "Inquilinos, propietarios y garantes"}
+        description={deleted ? "Personas eliminadas: se pueden restaurar" : "Personas vinculadas a alquileres y operaciones comerciales"}
         primary={<NewPersonDialog />}
       />
       <div className="space-y-3">
-        <StatusFilter label="Rol" param="rol" value={rol} defaultValue="todas" options={roles} />
+        <StatusFilter label="Rol" param="rol" value={rol} defaultValue="todas" options={filters} />
         <ListFilters search={{ placeholder: "Nombre, DNI, CUIT o email", label: "Buscar personas" }} />
       </div>
       {data.length === 0 ? (

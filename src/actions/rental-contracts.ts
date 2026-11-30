@@ -16,7 +16,7 @@ const formSchema = z.object({
   end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ingresá la fecha de fin."),
   monthly_rent: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Ingresá un importe válido."),
   currency: z.enum(["ARS", "USD"]),
-  due_day: z.coerce.number().int().min(1).max(28)
+  due_day: z.coerce.number().int().min(1).max(30)
 }).refine((input) => input.end_date > input.start_date, {
   message: "La fecha de fin debe ser posterior al inicio."
 }).refine((input) => input.owner_person_id !== input.tenant_person_id, {

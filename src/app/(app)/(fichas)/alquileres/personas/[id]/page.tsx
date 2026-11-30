@@ -11,7 +11,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FichaDatos } from "@/components/clients/ficha-administrativa";
+import { PersonOperations } from "@/components/rentals/person-operations";
+import { PersonDataCards } from "@/components/rentals/person-data-cards";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { ReceivedList, type Received } from "@/components/rentals/payment-detail";
@@ -24,11 +25,11 @@ import { PortalAccess } from "@/components/rentals/portal-access";
 import { SettlementList, type Settlement } from "@/components/rentals/settlement-list";
 import { clientRoleLabels, type ClientDetail } from "@/lib/clients";
 import type { FichaAdministrativa } from "@/lib/fic";
-import { estadoContratoBadge, formatDay, formatDayTime, formatMoney, PORTAL_STATE, personId } from "@/lib/rental-labels";
+import { estadoContratoBadge, formatDay, formatDayTime, formatMoney, PORTAL_STATE } from "@/lib/rental-labels";
 
 export const metadata = { title: "Persona — Cubiko AI" };
 
-const TABS = { datos: "Datos", alquileres: "Contratos", pagos: "Pagos", notas: "Notas", portal: "Portal", historial: "Actividad" } as const;
+const TABS = { datos: "Datos", alquileres: "Contratos", pagos: "Pagos", operaciones: "Operaciones", notas: "Notas", portal: "Portal", historial: "Actividad" } as const;
 type Tab = keyof typeof TABS;
 
 type Rentals = {
@@ -57,7 +58,7 @@ function contractRoles(c: Rentals["contracts"][number]) {
   ].filter(Boolean).join(" · ");
 }
 
-/** Ficha de persona de Alquileres (plan §6.8). Misma persona que en Clientes. */
+/** Ficha de persona de Alquileres (plan §6.8). */
 export default async function PersonPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>>;
 }) {
@@ -74,7 +75,7 @@ export default async function PersonPage({ params, searchParams }: {
   }
   // El Vendedor edita y ve la ficha completa solo de las personas que cargó.
   const own = admin || person.createdById === me?.id;
-  const tabs = (Object.keys(TABS) as Tab[]).filter((t) => t !== "portal" || admin);
+  const tabs = (Object.keys(TABS) as Tab[]).filter((t) => admin || (t !== "portal" && t !== "operaciones"));
   const tab: Tab = query.tab && tabs.includes(query.tab as Tab) ? (query.tab as Tab) : "datos";
   const base = `/alquileres/personas/${id}`;
 
@@ -126,7 +127,6 @@ export default async function PersonPage({ params, searchParams }: {
           <>
             <PersonActions person={person} admin={admin} canEdit={own} deleted={deleted} portal={portalForMenu} trigger="button" inDetail
               extra={[
-                ...(own ? [{ label: "Ver en Clientes", href: `/clientes/${id}` }] : []),
                 ...(admin ? [{ label: "Suprimir datos", href: `${base}?tab=historial&suprimir=1` }] : []),
               ]} />
             {own && !deleted && <EditPersonDialog person={person} />}
@@ -157,23 +157,10 @@ export default async function PersonPage({ params, searchParams }: {
         </ScrollArea>
       </Tabs>
 
-      {tab === "datos" && (
-        own && ficha ? (
-          <div className="min-w-0 space-y-4">
-            {personId(ficha.profile ?? {}) && <p className="text-sm text-muted-foreground tabular-nums">{personId(ficha.profile ?? {})}</p>}
-            <FichaDatos id={id} detail={ficha} telefono={person.telefono} />
-          </div>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Datos de contacto</CardTitle>
-              <CardDescription>
-                Esta persona la cargó otro usuario. Ves su identidad y contacto por participar en un contrato de tus inmuebles;
-                los datos fiscales y bancarios los administra quien la cargó o el Admin.
-              </CardDescription>
-            </CardHeader>
-          </Card>
-        )
+      {tab === "datos" && <PersonDataCards person={person} ficha={own ? ficha : null} canEdit={own && !deleted} />}
+
+      {admin && tab === "operaciones" && (
+        <PersonOperations person={person} readOnly={deleted} search={query.q} page={query.page} />
       )}
 
       {tab === "alquileres" && rentals && (

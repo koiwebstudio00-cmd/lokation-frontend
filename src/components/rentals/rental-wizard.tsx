@@ -9,7 +9,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import {
+  Banknote, Building2, CalendarClock, CalendarRange, Eye, EyeOff, HandCoins, KeyRound, MapPin, Pencil, Percent, PiggyBank,
+  Plus, ShieldCheck, Trash2, TrendingUp, UserPlus, UserRound, type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { createRental, propertyInfo, wizardOptions, type OptionKind, type PropertyInfo } from "@/actions/nuevo-alquiler";
 import {
@@ -22,6 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -40,12 +44,16 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparat
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDay, formatMoney, parseAmount, todayAR } from "@/lib/rental-labels";
 import { Combobox, type ComboboxOption } from "./combobox";
 import { DatePicker } from "./date-picker";
+import { formatMonth, MonthPicker } from "./month-picker";
 import { PrimaryActionBar } from "./primary-action-bar";
+import { PropertyListPicker } from "./property-list-picker";
 
 /* ── Tipos y utilidades ─────────────────────────────────────────────── */
 
@@ -75,6 +83,12 @@ function addMonths(date: Date, months: number) {
   next.setMonth(next.getMonth() + months);
   next.setDate(next.getDate() - 1);
   return next;
+}
+const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
+/** Solo números y una coma decimal (hasta 2 decimales), para porcentajes. */
+function onlyPercent(value: string) {
+  const [int = "", ...rest] = value.replace(/\./g, ",").replace(/[^\d,]/g, "").split(",");
+  return rest.length ? `${int.slice(0, 3)},${rest.join("").slice(0, 2)}` : int.slice(0, 3);
 }
 const digits = (value: string) => value.replace(/\D/g, "");
 
@@ -117,12 +131,12 @@ function PersonFields({ prefix, value, onChange, errors, cuitRequired = false }:
     <FieldGroup className="gap-4 md:grid md:grid-cols-2">
       <Field data-invalid={Boolean(errors[`${prefix}.nombre`]) || undefined} className="md:col-span-2">
         <FieldLabel htmlFor={`${prefix}-nombre`}>Nombre y apellido o razón social</FieldLabel>
-        <Input id={`${prefix}-nombre`} className="h-11 md:h-9" value={value.nombre} onChange={set("nombre")} autoComplete="off" />
+        <Input id={`${prefix}-nombre`} className="h-11 md:h-9" placeholder="Ej.: Laura Gómez o Inmuebles SRL" value={value.nombre} onChange={set("nombre")} autoComplete="off" />
         {errors[`${prefix}.nombre`] && <FieldError>{errors[`${prefix}.nombre`]}</FieldError>}
       </Field>
       <Field>
         <FieldLabel htmlFor={`${prefix}-dni`}>DNI</FieldLabel>
-        <Input id={`${prefix}-dni`} className="h-11 md:h-9" inputMode="numeric" value={value.dni} onChange={set("dni")} />
+        <Input id={`${prefix}-dni`} className="h-11 md:h-9" inputMode="numeric" placeholder="30123456" value={value.dni} onChange={set("dni")} />
       </Field>
       <Field data-invalid={Boolean(errors[`${prefix}.cuit`]) || undefined}>
         <FieldLabel htmlFor={`${prefix}-cuit`}>CUIT/CUIL{cuitRequired ? "" : " (opcional)"}</FieldLabel>
@@ -131,14 +145,27 @@ function PersonFields({ prefix, value, onChange, errors, cuitRequired = false }:
       </Field>
       <Field>
         <FieldLabel htmlFor={`${prefix}-telefono`}>Teléfono</FieldLabel>
-        <Input id={`${prefix}-telefono`} className="h-11 md:h-9" type="tel" value={value.telefono} onChange={set("telefono")} />
+        <Input id={`${prefix}-telefono`} className="h-11 md:h-9" type="tel" placeholder="381 555 1234" value={value.telefono} onChange={set("telefono")} />
       </Field>
       <Field data-invalid={Boolean(errors[`${prefix}.email`]) || undefined}>
         <FieldLabel htmlFor={`${prefix}-email`}>Email</FieldLabel>
-        <Input id={`${prefix}-email`} className="h-11 md:h-9" type="email" value={value.email} onChange={set("email")} />
+        <Input id={`${prefix}-email`} className="h-11 md:h-9" type="email" placeholder="nombre@correo.com" value={value.email} onChange={set("email")} />
         {errors[`${prefix}.email`] && <FieldError>{errors[`${prefix}.email`]}</FieldError>}
       </Field>
     </FieldGroup>
+  );
+}
+
+/** Elegir una persona ya registrada o cargar una nueva: visible arriba de cada persona. */
+function PersonModeToggle({ value, onChange, label, newLabel }: {
+  value: "existente" | "nueva"; onChange: (v: "existente" | "nueva") => void; label: string; newLabel: string;
+}) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" aria-label={label} value={value}
+      onValueChange={(v) => v && onChange(v as "existente" | "nueva")} className="w-full sm:w-auto">
+      <ToggleGroupItem value="existente" className="h-11 flex-1 px-3 md:h-8">Ya registrado</ToggleGroupItem>
+      <ToggleGroupItem value="nueva" className="h-11 flex-1 px-3 md:h-8"><UserPlus /> {newLabel}</ToggleGroupItem>
+    </ToggleGroup>
   );
 }
 
@@ -165,17 +192,42 @@ function PersonPicker({ id, kind, title, value, onPick, invalid }: {
   );
 }
 
-function ReviewCard({ title, onChange, children }: { title: string; onChange: () => void; children: React.ReactNode }) {
+/** Bloque del paso Revisar: título con ícono y acceso al paso para corregir. Sin tarjetas anidadas. */
+function ReviewSection({ icon: Icon, title, onChange, children }: {
+  icon: LucideIcon; title: string; onChange: () => void; children: React.ReactNode;
+}) {
   return (
-    <Card className="min-w-0 gap-2">
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
-        <CardTitle>{title}</CardTitle>
-        <Button type="button" variant="ghost" size="sm" className="-my-1 h-11 md:h-8" onClick={onChange}>Cambiar</Button>
-      </CardHeader>
-      <CardContent><ItemGroup>{children}</ItemGroup></CardContent>
-    </Card>
+    <section className="min-w-0 space-y-4" aria-label={title}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
+          <span className="flex size-8 items-center justify-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" /></span>
+          {title}
+        </h3>
+        <Button type="button" variant="ghost" size="sm" className="h-11 md:h-8" onClick={onChange} aria-label={`Cambiar ${title.toLowerCase()}`}>
+          <Pencil /> Cambiar
+        </Button>
+      </div>
+      <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">{children}</dl>
+    </section>
   );
 }
+
+/** Un dato del paso Revisar: ícono, etiqueta y valor; `wide` ocupa las dos columnas. */
+function ReviewItem({ icon: Icon, label, wide, children }: {
+  icon: LucideIcon; label: string; wide?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex min-w-0 gap-3 ${wide ? "sm:col-span-2" : ""}`}>
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="min-w-0 space-y-0.5">
+        <dt className="text-sm text-muted-foreground">{label}</dt>
+        <dd className="text-sm font-medium break-words">{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+const NewBadge = () => <Badge variant="secondary" className="ml-1.5 align-middle font-normal">Nueva</Badge>;
 
 function ReviewRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -203,15 +255,21 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   const [property, setProperty] = useState<Pick | null>(initialProperty ?? null);
   const [info, setInfo] = useState<PropertyInfo | null>(null);
   const [infoLoading, setInfoLoading] = useState(Boolean(initialProperty));
-  const [newProperty, setNewProperty] = useState({ titulo: "", direccion: "", tipo: "departamento", noPublicar: true });
+  const [newProperty, setNewProperty] = useState({
+    titulo: "", direccion: "", unidad: "", ciudad: "", zona: "", tipo: "departamento", noPublicar: true,
+  });
+  // La propiedad elegida ya tiene propietarios, pero se cambian o se suman otros.
+  const [editOwners, setEditOwners] = useState(false);
   const [owners, setOwners] = useState<OwnerRow[]>([{ key: key(), existing: null, nueva: null, percentage: "100" }]);
   // Paso 2
-  const [tenantMode, setTenantMode] = useState<"existente" | "nueva">("existente");
+  const [tenantMode, setTenantMode] = useState<"existente" | "nueva">("nueva");
   const [tenant, setTenant] = useState<Pick | null>(null);
   const [newTenant, setNewTenant] = useState<PersonDraft>(emptyPerson());
-  const [guarantors, setGuarantors] = useState<GuarantorRow[]>([]);
+  // Arranca con un garante nuevo abierto; si queda vacío, no se carga.
+  const [guarantors, setGuarantors] = useState<GuarantorRow[]>(() => [{ key: key(), existing: null, nueva: emptyPerson() }]);
+  const usedGuarantors = guarantors.filter((g) => g.existing || (g.nueva && Object.values(g.nueva).some((v) => v.trim())));
   const [payerMode, setPayerMode] = useState<"inquilino" | "otra">("inquilino");
-  const [payerKind, setPayerKind] = useState<"existente" | "nueva">("existente");
+  const [payerKind, setPayerKind] = useState<"existente" | "nueva">("nueva");
   const [payer, setPayer] = useState<Pick | null>(null);
   const [newPayer, setNewPayer] = useState<PersonDraft>(emptyPerson());
   const [payerRelation, setPayerRelation] = useState("familiar");
@@ -220,7 +278,13 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   const [currency, setCurrency] = useState<"ARS" | "USD">("ARS");
   const [dueDay, setDueDay] = useState("10");
   const [deposit, setDeposit] = useState("");
-  const [start, setStart] = useState<Date | undefined>(() => new Date(`${today.slice(0, 7)}-01T12:00:00`));
+  const [depositCurrency, setDepositCurrency] = useState<"ARS" | "USD">("ARS");
+  // Propone el 1.º del mes que viene (o hoy, si hoy es 1.º). Se puede elegir una fecha
+  // pasada para cargar un alquiler que ya está en curso.
+  const [start, setStart] = useState<Date | undefined>(() => {
+    const d = new Date(`${today}T12:00:00`);
+    return d.getDate() === 1 ? d : new Date(d.getFullYear(), d.getMonth() + 1, 1, 12);
+  });
   const [months, setMonths] = useState("24");
   const [end, setEnd] = useState<Date | undefined>(undefined);
   const [endTouched, setEndTouched] = useState(false);
@@ -229,7 +293,6 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   const [firstAdjustment, setFirstAdjustment] = useState("");
   const [fixedPercent, setFixedPercent] = useState("");
   const [commission, setCommission] = useState("");
-  const [basis, setBasis] = useState("alquiler_cobrado");
 
   const dirty = Boolean(property || newProperty.titulo || tenant || newTenant.nombre || rent);
 
@@ -250,6 +313,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
     setProperty(p);
     setErrors({});
     setInfo(null);
+    setEditOwners(false);
+    setOwners([{ key: key(), existing: null, nueva: null, percentage: "100" }]);
     if (!p) return;
     setInfoLoading(true);
     const current = ++requestId.current;
@@ -270,18 +335,32 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   const proposedFirst = useMemo(() => {
     const f = Number(frequency);
     if (!start || !f) return "";
-    const d = new Date(start.getFullYear(), start.getMonth() + f, 1);
+    // El próximo ajuste desde el mes actual: en un alquiler en curso, los anteriores ya pasaron.
+    const current = today.slice(0, 7);
+    let d = new Date(start.getFullYear(), start.getMonth() + f, 1);
+    while (format(d, "yyyy-MM") < current) d = new Date(d.getFullYear(), d.getMonth() + f, 1);
     return format(d, "yyyy-MM");
-  }, [start, frequency]);
+  }, [start, frequency, today]);
   const firstAdj = firstAdjustment || proposedFirst;
 
-  const hasOwners = propertyMode === "existente" && Boolean(info?.owners.length);
+  const hasOwners = propertyMode === "existente" && Boolean(info?.owners.length) && !editOwners;
+  /** Pasa la titularidad vigente a filas editables para cambiar o sumar propietarios. */
+  function startEditOwners() {
+    const current = [...(info?.owners ?? [])].sort((x, y) => Number(y.contact) - Number(x.contact));
+    setOwners(current.map((o) => ({ key: key(), existing: { id: o.person_id, label: o.nombre ?? "—" }, nueva: null,
+      percentage: String(Number(o.percentage)) })));
+    setEditOwners(true);
+    setErrors({});
+  }
   const ownerTotal = owners.reduce((sum, o) => sum + (Number(o.percentage.replace(",", ".")) || 0), 0);
 
   // Confirmación al salir con datos cargados.
+  // Al confirmar «Salir» se navega dentro de la app (sin recargar), así el
+  // navegador no vuelve a preguntar. Su aviso queda solo para cerrar o recargar la pestaña.
+  const leavingRef = useRef(false);
   useEffect(() => {
     if (!dirty) return;
-    const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    const beforeUnload = (event: BeforeUnloadEvent) => { if (!leavingRef.current) event.preventDefault(); };
     const click = (event: MouseEvent) => {
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
       if (!anchor || anchor.closest("[data-wizard]") || anchor.target || event.metaKey || event.ctrlKey) return;
@@ -330,6 +409,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       if (tenantMode === "existente" && !tenant) e.tenant = "Elegí el inquilino o cargá uno nuevo.";
       if (tenantMode === "nueva") Object.assign(e, personErrors("tenant", newTenant));
       guarantors.forEach((g, i) => {
+        if (!usedGuarantors.includes(g)) return;
         if (g.nueva) Object.assign(e, personErrors(`guarantor${i}`, g.nueva));
         else if (!g.existing) e[`guarantor${i}`] = "Elegí el garante o quitalo.";
       });
@@ -343,7 +423,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       if (!amount || amount === "invalid" || Number(amount) <= 0) e.rent = "Ingresá el alquiler, por ejemplo 420.000,00.";
       if (deposit && toDecimal(deposit) === "invalid") e.deposit = "Revisá el importe del depósito.";
       const day = Number(dueDay);
-      if (!Number.isInteger(day) || day < 1 || day > 28) e.dueDay = "Elegí un día entre 1 y 28.";
+      if (!Number.isInteger(day) || day < 1 || day > 30) e.dueDay = "Elegí un día entre 1 y 30.";
       if (!start) e.start = "Elegí la fecha de inicio.";
       if (!endDate) e.end = "Indicá la duración o la fecha de fin.";
       else if (start && endDate <= start) e.end = "La fecha de fin tiene que ser posterior al inicio.";
@@ -352,6 +432,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
         const f = Number(frequency);
         if (!Number.isInteger(f) || f < 1 || f > 36) e.frequency = "La frecuencia va de 1 a 36 meses.";
         if (!/^\d{4}-\d{2}$/.test(firstAdj)) e.firstAdjustment = "Elegí el mes del primer ajuste.";
+        else if (firstAdj < today.slice(0, 7)) e.firstAdjustment = "El primer ajuste no puede ser anterior al mes actual.";
         if (method === "fijo" && !(Number(fixedPercent.replace(",", ".")) > 0)) e.fixedPercent = "Ingresá el porcentaje de ajuste.";
       }
       const rate = Number(commission.replace(",", "."));
@@ -400,7 +481,15 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
     const payload: Record<string, unknown> = {
       ...(propertyMode === "existente"
         ? { property_id: property!.id }
-        : { nueva_propiedad: { titulo: newProperty.titulo.trim(), direccion: newProperty.direccion.trim(), tipo: newProperty.tipo, publicar: !newProperty.noPublicar } }),
+        : { nueva_propiedad: {
+            titulo: newProperty.titulo.trim(),
+            // Piso y depto van con la dirección (la propiedad no tiene un campo aparte).
+            direccion: [newProperty.direccion.trim(), newProperty.unidad.trim()].filter(Boolean).join(", "),
+            tipo: newProperty.tipo,
+            ...(newProperty.ciudad.trim() ? { ciudad: newProperty.ciudad.trim() } : {}),
+            ...(newProperty.zona.trim() ? { zona: newProperty.zona.trim() } : {}),
+            publicar: !newProperty.noPublicar,
+          } }),
       ...(hasOwners && contact
         ? { owner_person_id: contact.person_id }
         : { titularidad: { effective_date: today, shares: owners.map((o, i) => ({
@@ -408,18 +497,19 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
             percentage: Number(o.percentage.replace(",", ".")), capacity: "titular", contact: i === 0,
           })) } }),
       ...(tenantMode === "existente" ? { tenant_person_id: tenant!.id } : { nuevo_inquilino: personPayload(newTenant) }),
-      guarantor_ids: guarantors.filter((g) => g.existing).map((g) => g.existing!.id),
-      nuevos_garantes: guarantors.filter((g) => g.nueva).map((g) => personPayload(g.nueva!)),
+      guarantor_ids: usedGuarantors.filter((g) => g.existing).map((g) => g.existing!.id),
+      nuevos_garantes: usedGuarantors.filter((g) => g.nueva).map((g) => personPayload(g.nueva!)),
       payer: payerMode === "inquilino" ? "inquilino"
         : payerKind === "existente" ? { person_id: payer!.id }
         : { nueva: personPayload(newPayer), relacion: payerRelation },
       start_date: ymd(start!), end_date: ymd(endDate!),
       monthly_rent: toDecimal(rent), currency, due_day: Number(dueDay),
-      ...(deposit.trim() ? { deposito: toDecimal(deposit) } : {}),
+      ...(deposit.trim() ? { deposito: toDecimal(deposit), deposito_moneda: depositCurrency } : {}),
       condiciones: {
         effective_period: format(start!, "yyyy-MM"),
         commission_rate: String(Number(commission.replace(",", "."))),
-        commission_basis: basis,
+        // La comisión se calcula siempre sobre el alquiler del mes.
+        commission_basis: "alquiler_periodo",
         adjustment_method: method,
         frequency_months: method === "sin_actualizacion" ? null : Number(frequency),
         first_adjustment_period: method === "sin_actualizacion" ? null : firstAdj,
@@ -463,7 +553,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       {propertyMode === "existente" ? (
         <Field data-invalid={Boolean(errors.property) || undefined}>
           <FieldLabel htmlFor="wizard-propiedad">Propiedad</FieldLabel>
-          <PropertyPicker value={property} onPick={pickProperty} invalid={Boolean(errors.property)} />
+          <PropertyListPicker value={property} onPick={pickProperty} invalid={Boolean(errors.property)}
+            typeLabel={(tipo) => TIPOS.find(([v]) => v === tipo)?.[1] ?? tipo} />
           {infoLoading && <FieldDescription className="flex items-center gap-2"><Spinner /> Leyendo la titularidad…</FieldDescription>}
           {errors.property && <FieldError>{errors.property}</FieldError>}
         </Field>
@@ -476,10 +567,25 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
             {errors.titulo && <FieldError>{errors.titulo}</FieldError>}
           </Field>
           <Field data-invalid={Boolean(errors.direccion) || undefined}>
-            <FieldLabel htmlFor="nueva-direccion">Dirección</FieldLabel>
-            <Input id="nueva-direccion" className="h-11 md:h-9" value={newProperty.direccion}
+            <FieldLabel htmlFor="nueva-direccion">Calle y altura</FieldLabel>
+            <Input id="nueva-direccion" className="h-11 md:h-9" placeholder="San Martín 1250" value={newProperty.direccion}
               onChange={(e) => setNewProperty({ ...newProperty, direccion: e.target.value })} />
             {errors.direccion && <FieldError>{errors.direccion}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="nueva-unidad">Piso y depto (opcional)</FieldLabel>
+            <Input id="nueva-unidad" className="h-11 md:h-9" placeholder="3.º B" value={newProperty.unidad}
+              onChange={(e) => setNewProperty({ ...newProperty, unidad: e.target.value })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="nueva-ciudad">Localidad</FieldLabel>
+            <Input id="nueva-ciudad" className="h-11 md:h-9" placeholder="San Miguel de Tucumán" value={newProperty.ciudad}
+              onChange={(e) => setNewProperty({ ...newProperty, ciudad: e.target.value })} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="nueva-zona">Barrio</FieldLabel>
+            <Input id="nueva-zona" className="h-11 md:h-9" placeholder="Barrio Norte" value={newProperty.zona}
+              onChange={(e) => setNewProperty({ ...newProperty, zona: e.target.value })} />
           </Field>
           <Field>
             <FieldLabel htmlFor="nueva-tipo">Tipo</FieldLabel>
@@ -511,13 +617,27 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
                 </div>
               ))}
             </ItemGroup>
+            <Button type="button" variant="outline" className="h-11 w-fit md:h-9" onClick={startEditOwners}>
+              <Pencil /> Cambiar o agregar propietarios
+            </Button>
           </>
         ) : (
           <div className="space-y-4">
+            {editOwners && (
+              <FieldDescription>
+                Se guarda una titularidad nueva desde hoy; la anterior queda en el historial.{" "}
+                <Button type="button" variant="link" className="h-auto p-0" onClick={() => { setEditOwners(false); setErrors({}); }}>
+                  Mantener la vigente
+                </Button>
+              </FieldDescription>
+            )}
             {owners.length > 1 && <FieldDescription>El primero es el interlocutor del contrato.</FieldDescription>}
             {owners.map((o, i) => (
               <Card key={o.key} className="gap-3 py-4">
                 <CardContent className="space-y-4 px-4">
+                  <PersonModeToggle label={`Propietario ${i + 1}`} newLabel="Nuevo propietario" value={o.nueva ? "nueva" : "existente"}
+                    onChange={(mode) => setOwners(owners.map((x) => (x.key === o.key
+                      ? { ...x, nueva: mode === "nueva" ? (x.nueva ?? emptyPerson()) : null, existing: mode === "nueva" ? null : x.existing } : x)))} />
                   {o.nueva ? (
                     <PersonFields prefix={`owner${i}`} value={o.nueva} errors={errors}
                       onChange={(v) => setOwners(owners.map((x) => (x.key === o.key ? { ...x, nueva: v } : x)))} />
@@ -533,15 +653,11 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
                     <Field className="w-32">
                       <FieldLabel htmlFor={`owner-pct-${o.key}`}>Porcentaje</FieldLabel>
                       <InputGroup className="h-11 md:h-9">
-                        <InputGroupInput id={`owner-pct-${o.key}`} inputMode="decimal" className="text-right tabular-nums" value={o.percentage}
+                        <InputGroupInput id={`owner-pct-${o.key}`} inputMode="decimal" placeholder="100" className="text-right tabular-nums" value={o.percentage}
                           onChange={(e) => setOwners(owners.map((x) => (x.key === o.key ? { ...x, percentage: e.target.value } : x)))} />
                         <InputGroupAddon align="inline-end"><InputGroupText>%</InputGroupText></InputGroupAddon>
                       </InputGroup>
                     </Field>
-                    <Button type="button" variant="ghost" className="h-11 md:h-9"
-                      onClick={() => setOwners(owners.map((x) => (x.key === o.key ? { ...x, nueva: x.nueva ? null : emptyPerson(), existing: null } : x)))}>
-                      {o.nueva ? "Elegir una existente" : <><UserPlus /> Cargar persona nueva</>}
-                    </Button>
                     {owners.length > 1 && (
                       <Button type="button" variant="ghost" size="icon" className="size-11 md:size-9" aria-label="Quitar propietario"
                         onClick={() => {
@@ -571,6 +687,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
     <FieldGroup>
       <FieldSet>
         <FieldLegend variant="label">Inquilino</FieldLegend>
+        <PersonModeToggle label="Inquilino" newLabel="Nuevo inquilino" value={tenantMode}
+          onChange={(mode) => { setTenantMode(mode); setErrors({}); }} />
         {tenantMode === "existente" ? (
           <Field data-invalid={Boolean(errors.tenant) || undefined}>
             <FieldLabel htmlFor="wizard-inquilino" className="sr-only">Inquilino</FieldLabel>
@@ -580,18 +698,18 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
         ) : (
           <PersonFields prefix="tenant" value={newTenant} onChange={setNewTenant} errors={errors} />
         )}
-        <Button type="button" variant="ghost" className="h-11 w-fit md:h-9" onClick={() => { setTenantMode(tenantMode === "existente" ? "nueva" : "existente"); setErrors({}); }}>
-          {tenantMode === "existente" ? <><UserPlus /> Cargar persona nueva</> : "Elegir una existente"}
-        </Button>
       </FieldSet>
 
       <FieldSeparator />
       <FieldSet>
         <FieldLegend variant="label">Garantes</FieldLegend>
-        {guarantors.length === 0 && <FieldDescription>Sin garantes. Podés agregar uno o más.</FieldDescription>}
+        <FieldDescription>{guarantors.length ? "Si no hay garante, dejalo vacío o quitalo." : "Sin garantes. Podés agregar uno o más."}</FieldDescription>
         {guarantors.map((g, i) => (
           <Card key={g.key} className="gap-3 py-4">
             <CardContent className="space-y-3 px-4">
+              <PersonModeToggle label={`Garante ${i + 1}`} newLabel="Nuevo garante" value={g.nueva ? "nueva" : "existente"}
+                onChange={(mode) => setGuarantors(guarantors.map((x) => (x.key === g.key
+                  ? { ...x, nueva: mode === "nueva" ? (x.nueva ?? emptyPerson()) : null, existing: mode === "nueva" ? null : x.existing } : x)))} />
               {g.nueva ? (
                 <PersonFields prefix={`guarantor${i}`} value={g.nueva} errors={errors}
                   onChange={(v) => setGuarantors(guarantors.map((x) => (x.key === g.key ? { ...x, nueva: v } : x)))} />
@@ -604,10 +722,6 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
                 </Field>
               )}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" className="h-11 md:h-9"
-                  onClick={() => setGuarantors(guarantors.map((x) => (x.key === g.key ? { ...x, nueva: x.nueva ? null : emptyPerson(), existing: null } : x)))}>
-                  {g.nueva ? "Elegir una existente" : <><UserPlus /> Cargar persona nueva</>}
-                </Button>
                 <Button type="button" variant="ghost" className="h-11 md:h-9" onClick={() => setGuarantors(guarantors.filter((x) => x.key !== g.key))}>
                   <Trash2 /> Quitar
                 </Button>
@@ -615,7 +729,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
             </CardContent>
           </Card>
         ))}
-        <Button type="button" variant="outline" className="h-11 w-fit md:h-9" onClick={() => setGuarantors([...guarantors, { key: key(), existing: null, nueva: null }])}>
+        <Button type="button" variant="outline" className="h-11 w-fit md:h-9" onClick={() => setGuarantors([...guarantors, { key: key(), existing: null, nueva: emptyPerson() }])}>
           <Plus /> Agregar garante
         </Button>
       </FieldSet>
@@ -669,10 +783,11 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
             <FieldLabel htmlFor="wizard-alquiler">Alquiler mensual</FieldLabel>
             <InputGroup className="h-11 md:h-9">
               <InputGroupAddon className="pl-1">
-                <NativeSelect aria-label="Moneda" value={currency} onChange={(e) => setCurrency(e.target.value as "ARS" | "USD")} className="h-8 border-0 shadow-none">
-                  <NativeSelectOption value="ARS">ARS</NativeSelectOption>
-                  <NativeSelectOption value="USD">USD</NativeSelectOption>
-                </NativeSelect>
+                <ToggleGroup type="single" size="sm" aria-label="Moneda" value={currency}
+                  onValueChange={(v) => v && setCurrency(v as "ARS" | "USD")} className="gap-0.5">
+                  <ToggleGroupItem value="ARS" className="h-9 px-2.5 text-xs md:h-7">ARS</ToggleGroupItem>
+                  <ToggleGroupItem value="USD" className="h-9 px-2.5 text-xs md:h-7">USD</ToggleGroupItem>
+                </ToggleGroup>
               </InputGroupAddon>
               <InputGroupInput id="wizard-alquiler" inputMode="decimal" placeholder="420.000,00" className="text-right tabular-nums" value={rent} onChange={(e) => setRent(e.target.value)} />
             </InputGroup>
@@ -680,13 +795,20 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
           </Field>
           <Field data-invalid={Boolean(errors.dueDay) || undefined}>
             <FieldLabel htmlFor="wizard-vencimiento">Día de vencimiento</FieldLabel>
-            <Input id="wizard-vencimiento" className="h-11 md:h-9" type="number" min={1} max={28} inputMode="numeric" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+            <Input id="wizard-vencimiento" className="h-11 md:h-9" type="number" min={1} max={30} inputMode="numeric" placeholder="10" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+            <FieldDescription>Del 1 al 30. En febrero vence el último día del mes.</FieldDescription>
             {errors.dueDay && <FieldError>{errors.dueDay}</FieldError>}
           </Field>
           <Field data-invalid={Boolean(errors.deposit) || undefined}>
             <FieldLabel htmlFor="wizard-deposito">Depósito (opcional)</FieldLabel>
             <InputGroup className="h-11 md:h-9">
-              <InputGroupAddon><InputGroupText>{currency}</InputGroupText></InputGroupAddon>
+              <InputGroupAddon className="pl-1">
+                <ToggleGroup type="single" size="sm" aria-label="Moneda del depósito" value={depositCurrency}
+                  onValueChange={(v) => v && setDepositCurrency(v as "ARS" | "USD")} className="gap-0.5">
+                  <ToggleGroupItem value="ARS" className="h-9 px-2.5 text-xs md:h-7">ARS</ToggleGroupItem>
+                  <ToggleGroupItem value="USD" className="h-9 px-2.5 text-xs md:h-7">USD</ToggleGroupItem>
+                </ToggleGroup>
+              </InputGroupAddon>
               <InputGroupInput id="wizard-deposito" inputMode="decimal" placeholder="0,00" className="text-right tabular-nums" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
             </InputGroup>
             {errors.deposit && <FieldError>{errors.deposit}</FieldError>}
@@ -696,26 +818,28 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       <FieldSeparator />
       <FieldSet>
         <FieldLegend>Vigencia</FieldLegend>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           <Field data-invalid={Boolean(errors.start) || undefined}>
             <FieldLabel htmlFor="wizard-inicio">Inicio</FieldLabel>
-            <DatePicker id="wizard-inicio" value={start} onValueChange={setStart} />
+            <DatePicker id="wizard-inicio" value={start} aria-invalid={Boolean(errors.start)}
+              onValueChange={(d) => { setStart(d); setEndTouched(false); }} />
             {errors.start && <FieldError>{errors.start}</FieldError>}
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="wizard-meses">Duración</FieldLabel>
-            <InputGroup className="h-11 md:h-9">
-              <InputGroupInput id="wizard-meses" type="number" min={1} max={120} inputMode="numeric" value={months}
-                onChange={(e) => { setMonths(e.target.value); setEndTouched(false); }} />
-              <InputGroupAddon align="inline-end"><InputGroupText>meses</InputGroupText></InputGroupAddon>
-            </InputGroup>
           </Field>
           <Field data-invalid={Boolean(errors.end) || undefined}>
             <FieldLabel htmlFor="wizard-fin">Fin</FieldLabel>
             <DatePicker id="wizard-fin" key={endTouched ? "manual" : `auto-${computedEnd?.toISOString()}`} value={endDate}
+              minDate={start ? addDays(start, 1) : undefined} aria-invalid={Boolean(errors.end)}
               onValueChange={(d) => { setEnd(d); setEndTouched(true); }} />
-            <FieldDescription>Se calcula con la duración; la podés ajustar.</FieldDescription>
             {errors.end && <FieldError>{errors.end}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="wizard-meses">Duración del contrato</FieldLabel>
+            <InputGroup className="h-11 md:h-9">
+              <InputGroupInput id="wizard-meses" type="number" min={1} max={120} inputMode="numeric" placeholder="24" value={months}
+                onChange={(e) => { setMonths(e.target.value); setEndTouched(false); }} />
+              <InputGroupAddon align="inline-end"><InputGroupText>meses</InputGroupText></InputGroupAddon>
+            </InputGroup>
+            <FieldDescription>La fecha de fin se calcula con la duración; también podés elegirla a mano.</FieldDescription>
           </Field>
         </div>
       </FieldSet>
@@ -733,7 +857,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
             <Field data-invalid={Boolean(errors.frequency) || undefined}>
               <FieldLabel htmlFor="wizard-frecuencia">Frecuencia</FieldLabel>
               <InputGroup className="h-11 md:h-9">
-                <InputGroupInput id="wizard-frecuencia" type="number" min={1} max={36} inputMode="numeric" value={frequency} onChange={(e) => setFrequency(e.target.value)} />
+                <InputGroupInput id="wizard-frecuencia" type="number" min={1} max={36} inputMode="numeric" placeholder="3" value={frequency} onChange={(e) => setFrequency(e.target.value)} />
                 <InputGroupAddon align="inline-end"><InputGroupText>meses</InputGroupText></InputGroupAddon>
               </InputGroup>
               {errors.frequency && <FieldError>{errors.frequency}</FieldError>}
@@ -742,7 +866,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
           {method !== "sin_actualizacion" && (
             <Field data-invalid={Boolean(errors.firstAdjustment) || undefined}>
               <FieldLabel htmlFor="wizard-primer-ajuste">Primer ajuste</FieldLabel>
-              <Input id="wizard-primer-ajuste" className="h-11 md:h-9" type="month" value={firstAdj} onChange={(e) => setFirstAdjustment(e.target.value)} />
+              <MonthPicker id="wizard-primer-ajuste" value={firstAdj} onValueChange={setFirstAdjustment}
+                minMonth={today.slice(0, 7)} aria-invalid={Boolean(errors.firstAdjustment)} />
               <FieldDescription>Propuesto según el inicio y la frecuencia.</FieldDescription>
               {errors.firstAdjustment && <FieldError>{errors.firstAdjustment}</FieldError>}
             </Field>
@@ -751,7 +876,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
             <Field data-invalid={Boolean(errors.fixedPercent) || undefined}>
               <FieldLabel htmlFor="wizard-fijo">Ajuste fijo</FieldLabel>
               <InputGroup className="h-11 md:h-9">
-                <InputGroupInput id="wizard-fijo" inputMode="decimal" className="text-right tabular-nums" value={fixedPercent} onChange={(e) => setFixedPercent(e.target.value)} />
+                <InputGroupInput id="wizard-fijo" inputMode="decimal" placeholder="10" className="text-right tabular-nums" value={fixedPercent} onChange={(e) => setFixedPercent(onlyPercent(e.target.value))} />
                 <InputGroupAddon align="inline-end"><InputGroupText>%</InputGroupText></InputGroupAddon>
               </InputGroup>
               {errors.fixedPercent && <FieldError>{errors.fixedPercent}</FieldError>}
@@ -760,57 +885,97 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
           <Field data-invalid={Boolean(errors.commission) || undefined}>
             <FieldLabel htmlFor="wizard-comision">Comisión de administración</FieldLabel>
             <InputGroup className="h-11 md:h-9">
-              <InputGroupInput id="wizard-comision" inputMode="decimal" className="text-right tabular-nums" value={commission}
-                onChange={(e) => { setCommission(e.target.value); commissionTouchedRef.current = true; }} />
+              <InputGroupInput id="wizard-comision" inputMode="decimal" placeholder="8" className="text-right tabular-nums" value={commission}
+                onChange={(e) => { setCommission(onlyPercent(e.target.value)); commissionTouchedRef.current = true; }} />
               <InputGroupAddon align="inline-end"><InputGroupText>%</InputGroupText></InputGroupAddon>
             </InputGroup>
             <FieldDescription>{info?.fee ? "Propuesta por la categoría de honorarios de la propiedad." : "La propiedad no tiene categoría de honorarios."}</FieldDescription>
             {errors.commission && <FieldError>{errors.commission}</FieldError>}
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="wizard-base">Base de la comisión</FieldLabel>
-            <NativeSelect id="wizard-base" className="h-11 md:h-9" value={basis} onChange={(e) => setBasis(e.target.value)}>
-              <NativeSelectOption value="alquiler_cobrado">Alquiler cobrado</NativeSelectOption>
-              <NativeSelectOption value="alquiler_periodo">Alquiler del período</NativeSelectOption>
-            </NativeSelect>
           </Field>
         </div>
       </FieldSet>
     </FieldGroup>
   );
 
+  const ownersList = hasOwners
+    ? info!.owners.map((o) => ({ nombre: o.nombre ?? "—", pct: Number(o.percentage).toLocaleString("es-AR"), nueva: false }))
+    : owners.filter((o) => o.existing || o.nueva?.nombre.trim())
+        .map((o) => ({ nombre: o.existing?.label ?? o.nueva!.nombre, pct: o.percentage || "0", nueva: Boolean(o.nueva) }));
+  const address = propertyMode === "nueva"
+    ? [[newProperty.direccion.trim(), newProperty.unidad.trim()].filter(Boolean).join(", "), newProperty.zona.trim(), newProperty.ciudad.trim()]
+        .filter(Boolean).join(" · ")
+    : "";
+  // Duración: la cargada; si la fecha de fin se eligió a mano, aproximada en meses.
+  const termMonths = !endTouched ? Number(months) || 0
+    : start && endDate ? Math.round((endDate.getTime() - start.getTime() + 86_400_000) / (30.4375 * 86_400_000)) : 0;
   const review = (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <ReviewCard title="Propiedad" onChange={() => setStep(0)}>
-        <ReviewRow label="Propiedad">
-          {propertyLabel ?? "—"}
-          {propertyMode === "nueva" && <span className="text-muted-foreground"> · nueva{newProperty.noPublicar ? ", sin publicar" : ", para publicar"}</span>}
-        </ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label={ownerLabels.length > 1 ? "Propietarios" : "Propietario"}>{ownerLabels.join(", ")}</ReviewRow>
-      </ReviewCard>
-      <ReviewCard title="Personas" onChange={() => setStep(1)}>
-        <ReviewRow label="Inquilino">{tenantLabel ?? "—"}{tenantMode === "nueva" && <span className="text-muted-foreground"> · nueva</span>}</ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label="Garantes">{guarantors.length ? guarantors.map((g) => g.existing?.label ?? g.nueva?.nombre).join(", ") : "Sin garantes"}</ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label="Quién paga">{payerLabel ?? "—"}</ReviewRow>
-      </ReviewCard>
-      <ReviewCard title="Condiciones" onChange={() => setStep(2)}>
-        <ReviewRow label="Alquiler">{amount && amount !== "invalid" ? formatMoney(currency, amount) : "—"} · vence el día {dueDay}</ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label="Vigencia">
-          {start ? formatDay(ymd(start)) : "—"} al {endDate ? formatDay(ymd(endDate)) : "—"}
-        </ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label="Depósito">{deposit.trim() && toDecimal(deposit) !== "invalid" ? formatMoney(currency, toDecimal(deposit)) : "Sin depósito"}</ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label="Actualización">
-          {methodLabel}{method !== "sin_actualizacion" ? ` cada ${frequency} meses, primer ajuste ${firstAdj.split("-").reverse().join("/")}` : ""}
-        </ReviewRow>
-        <ItemSeparator />
-        <ReviewRow label="Comisión">{commission || "—"} %</ReviewRow>
-      </ReviewCard>
+    <div className="space-y-6">
+      <ReviewSection icon={Building2} title="Propiedad" onChange={() => setStep(0)}>
+        <ReviewItem icon={Building2} label="Propiedad">
+          {propertyLabel ?? "—"}{propertyMode === "nueva" && <NewBadge />}
+        </ReviewItem>
+        {propertyMode === "nueva" && (
+          <ReviewItem icon={newProperty.noPublicar ? EyeOff : Eye} label="Sitio web">
+            {newProperty.noPublicar ? "No se publica" : "Se publica cuando esté completa"}
+          </ReviewItem>
+        )}
+        {address && <ReviewItem icon={MapPin} label="Dirección" wide>{address}</ReviewItem>}
+        <ReviewItem icon={KeyRound} label={ownersList.length > 1 ? "Propietarios" : "Propietario"} wide>
+          {ownersList.length ? (
+            <ul className="space-y-1">
+              {ownersList.map((o, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-x-2">
+                  <span>{o.nombre}</span>
+                  <span className="text-muted-foreground tabular-nums">{o.pct} %</span>
+                  {ownersList.length > 1 && i === 0 && <span className="text-muted-foreground">· interlocutor</span>}
+                  {o.nueva && <NewBadge />}
+                </li>
+              ))}
+            </ul>
+          ) : "—"}
+        </ReviewItem>
+      </ReviewSection>
+      <Separator />
+      <ReviewSection icon={UserRound} title="Personas" onChange={() => setStep(1)}>
+        <ReviewItem icon={UserRound} label="Inquilino">{tenantLabel ?? "—"}{tenantMode === "nueva" && <NewBadge />}</ReviewItem>
+        <ReviewItem icon={HandCoins} label="Paga el alquiler">{payerLabel || "—"}{payerMode === "otra" && payerKind === "nueva" && <NewBadge />}</ReviewItem>
+        <ReviewItem icon={ShieldCheck} label={usedGuarantors.length > 1 ? "Garantes" : "Garante"} wide>
+          {usedGuarantors.length ? (
+            <ul className="space-y-1">
+              {usedGuarantors.map((g) => <li key={g.key}>{g.existing?.label ?? (g.nueva?.nombre || "—")}{g.nueva && <NewBadge />}</li>)}
+            </ul>
+          ) : <span className="font-normal text-muted-foreground">Sin garantes</span>}
+        </ReviewItem>
+      </ReviewSection>
+      <Separator />
+      <ReviewSection icon={Banknote} title="Condiciones" onChange={() => setStep(2)}>
+        <ReviewItem icon={Banknote} label="Alquiler mensual">
+          <span className="tabular-nums">{amount && amount !== "invalid" ? formatMoney(currency, amount) : "—"}</span>
+        </ReviewItem>
+        <ReviewItem icon={CalendarClock} label="Vencimiento">Día {dueDay} de cada mes</ReviewItem>
+        <ReviewItem icon={CalendarRange} label="Vigencia">
+          <span className="tabular-nums">{start ? formatDay(ymd(start)) : "—"} al {endDate ? formatDay(ymd(endDate)) : "—"}</span>
+          {termMonths > 0 && <span className="block font-normal text-muted-foreground">{termMonths} {termMonths === 1 ? "mes" : "meses"}</span>}
+        </ReviewItem>
+        <ReviewItem icon={PiggyBank} label="Depósito">
+          {deposit.trim() && toDecimal(deposit) !== "invalid"
+            ? <span className="tabular-nums">{formatMoney(depositCurrency, toDecimal(deposit))}</span>
+            : <span className="font-normal text-muted-foreground">Sin depósito</span>}
+        </ReviewItem>
+        <ReviewItem icon={TrendingUp} label="Actualización">
+          {methodLabel}
+          {method !== "sin_actualizacion" && (
+            <span className="block font-normal text-muted-foreground">
+              Cada {frequency} {Number(frequency) === 1 ? "mes" : "meses"} · primer ajuste en <span className="lowercase">{formatMonth(firstAdj)}</span>
+              {method === "fijo" && fixedPercent ? ` · ${fixedPercent} %` : ""}
+            </span>
+          )}
+        </ReviewItem>
+        <ReviewItem icon={Percent} label="Comisión de administración">
+          <span className="tabular-nums">{commission || "—"} %</span>
+          <span className="block font-normal text-muted-foreground">Sobre el alquiler del mes</span>
+        </ReviewItem>
+      </ReviewSection>
     </div>
   );
 
@@ -903,33 +1068,12 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Seguir cargando</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const to = leaveTo; setLeaveTo(null); if (to) window.location.assign(to); }}>
+            <AlertDialogAction onClick={() => { const to = leaveTo; setLeaveTo(null); if (to) { leavingRef.current = true; router.push(to); } }}>
               Salir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-function PropertyPicker({ value, onPick, invalid }: { value: Pick | null; onPick: (p: Pick | null) => void; invalid?: boolean }) {
-  const remote = useRemoteOptions("property");
-  const options = value && !remote.options.some((o) => o.value === value.id)
-    ? [{ value: value.id, label: value.label }, ...remote.options] : remote.options;
-  return (
-    <Combobox
-      id="wizard-propiedad"
-      title="Elegí la propiedad"
-      placeholder="Buscá por título o dirección"
-      searchPlaceholder="Escribí para buscar…"
-      emptyMessage="No hay coincidencias. Podés cargar una propiedad nueva."
-      options={options}
-      value={value?.id ?? ""}
-      loading={remote.loading}
-      onSearchChange={remote.search}
-      onValueChange={(v, o) => onPick(v && o ? { id: v, label: o.label } : null)}
-      aria-invalid={invalid}
-    />
   );
 }

@@ -57,13 +57,8 @@ function TermsForm({ contractId, overview }: { contractId: string; overview: Ter
                 defaultValue={initial ? Number(initial.commissionRate).toLocaleString("es-AR") : ""} placeholder="8" />
             </Field>
           </div>
-          <Field>
-            <FieldLabel htmlFor="terms-basis">Base de la comisión</FieldLabel>
-            <NativeSelect id="terms-basis" name="commission_basis" defaultValue={initial?.commissionBasis ?? "alquiler_cobrado"} className="w-full">
-              {Object.entries(commissionLabels).map(([key, label]) => <NativeSelectOption value={key} key={key}>{label}</NativeSelectOption>)}
-            </NativeSelect>
-            <FieldDescription>Solo el alquiler: no incluye servicios, expensas ni otros conceptos.</FieldDescription>
-          </Field>
+          {/* La comisión se calcula siempre sobre el alquiler del mes. */}
+          <input type="hidden" name="commission_basis" value="alquiler_periodo" />
           <Field>
             <FieldLabel htmlFor="terms-method">Actualización</FieldLabel>
             <NativeSelect id="terms-method" name="adjustment_method" value={method} onChange={(e) => setMethod(e.target.value)} className="w-full">

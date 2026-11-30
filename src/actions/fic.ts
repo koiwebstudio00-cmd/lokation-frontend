@@ -52,7 +52,7 @@ export async function guardarFicha(
         contentType: "application/octet-stream",
       });
     }
-    revalidatePath("/clientes/" + id);
+    revalidatePath("/alquileres/personas/" + id);
     return "";
   } catch (e) {
     return e instanceof ApiError
@@ -79,7 +79,7 @@ export async function actualizarPagadores(id: string, form: FormData) {
     );
     revalidatePath("/alquileres/contratos/" + id);
     revalidatePath("/alquileres/contratos/" + id + "/pagadores");
-    revalidatePath("/clientes/[id]", "page");
+    revalidatePath("/alquileres/personas/[id]", "page");
     return "";
   } catch (e) {
     return e instanceof ApiError

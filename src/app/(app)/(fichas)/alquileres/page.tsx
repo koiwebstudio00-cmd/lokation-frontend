@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { CollectionsChart } from "@/components/rentals/collections-chart";
 import { RentalPageHeader } from "@/components/rentals/page-header";
@@ -180,8 +181,12 @@ export default async function SummaryPage() {
   const dueSoon = ind.receivable.reduce((n, r) => n + r.dueSoon, 0);
   const counts = (Object.keys(TODO_META) as TodoKind[]).filter((k) => summary.todo.counts[k]);
 
+  // Listas de abajo (Para hacer y Solicitudes): misma altura máxima y scroll
+  // propio, para que las dos tarjetas queden parejas.
+  const listaConScroll = "[&>[data-slot=scroll-area-viewport]]:max-h-[22rem]";
+
   const todoBlock = (
-    <Card className="min-w-0">
+    <Card className="flex h-full min-w-0 flex-col">
       <BlockHeader
         title="Para hacer"
         description={summary.todo.total ? `${summary.todo.total} ${summary.todo.total === 1 ? "pendiente" : "pendientes"}, lo más antiguo primero` : undefined}
@@ -211,6 +216,7 @@ export default async function SummaryPage() {
             </EmptyHeader>
           </Empty>
         ) : (
+          <ScrollArea className={cn(listaConScroll, "-mr-3 pr-3")}>
           <ItemGroup>
             {summary.todo.items.map((item, i) => {
               const meta = TODO_META[item.kind];
@@ -235,22 +241,25 @@ export default async function SummaryPage() {
               );
             })}
           </ItemGroup>
+          </ScrollArea>
         )}
       </CardContent>
     </Card>
   );
 
   const portfolioBlock = (
-    <Card className="min-w-0">
+    <Card className="flex h-full min-w-0 flex-col">
       <BlockHeader title="Estado de la cartera" href="/alquileres/contratos" label="Contratos" />
-      <CardContent>
-        <PortfolioChart portfolio={summary.portfolio} />
+      <CardContent className="flex flex-1 items-center">
+        <div className="w-full">
+          <PortfolioChart portfolio={summary.portfolio} />
+        </div>
       </CardContent>
     </Card>
   );
 
   const chartBlock = (
-    <Card className="min-w-0">
+    <Card className="flex h-full min-w-0 flex-col">
       <BlockHeader title="Cobranza de los últimos 6 meses" description="Cobrado y pendiente de cada mes" href="/alquileres/pagos" label="Pagos" />
       <CardContent className="space-y-4">
         {currencies.length === 0 ? (
@@ -268,12 +277,13 @@ export default async function SummaryPage() {
   );
 
   const requestsBlock = (
-    <Card className="min-w-0">
+    <Card className="flex h-full min-w-0 flex-col">
       <BlockHeader title="Solicitudes recientes" href="/alquileres/solicitudes" label="Ver todas" />
       <CardContent>
         {summary.requests.length === 0 ? (
           <p className="text-sm text-muted-foreground">No hay solicitudes abiertas.</p>
         ) : (
+          <ScrollArea className={cn(listaConScroll, "-mr-3 pr-3")}>
           <ItemGroup>
             {summary.requests.map((r, i) => {
               const [status, statusVariant] = estadoSolicitudBadge[r.status] ?? [r.status, "neutral" as const];
@@ -296,6 +306,7 @@ export default async function SummaryPage() {
               );
             })}
           </ItemGroup>
+          </ScrollArea>
         )}
       </CardContent>
     </Card>
@@ -359,17 +370,14 @@ export default async function SummaryPage() {
         </StatCard>
       </div>
 
-      {/* Celular: Para hacer, solicitudes, cartera y cobranza. Escritorio: 2fr / 1fr. */}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-6">
-          {todoBlock}
-          <div className="max-lg:hidden">{chartBlock}</div>
-        </div>
-        <div className="min-w-0 space-y-6">
-          {requestsBlock}
-          {portfolioBlock}
-          <div className="lg:hidden">{chartBlock}</div>
-        </div>
+      {/* Escritorio: dos columnas iguales. Arriba cobranza y cartera, abajo Para
+          hacer y solicitudes; cada fila con sus dos tarjetas a la misma altura.
+          Celular: primero lo accionable (Para hacer, solicitudes, cartera, cobranza). */}
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <div className="order-4 min-w-0 lg:order-1">{chartBlock}</div>
+        <div className="order-3 min-w-0 lg:order-2">{portfolioBlock}</div>
+        <div className="order-1 min-w-0 lg:order-3">{todoBlock}</div>
+        <div className="order-2 min-w-0 lg:order-4">{requestsBlock}</div>
       </div>
 
       {admin && (

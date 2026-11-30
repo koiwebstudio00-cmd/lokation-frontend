@@ -4,7 +4,9 @@
  * Selector de fecha de Alquileres (plan §3.3, patrón Date Picker de shadcn):
  * `calendar` dentro de `popover`. Reemplaza a `Input type="date"`.
  *
- * Muestra la fecha como dd/mm/aaaa. Con `name`, agrega un
+ * Muestra la fecha como dd/mm/aaaa. El selector de año llega hasta 20 años
+ * adelante (sin `endMonth`, el calendario corta en el año actual). `minDate`
+ * deshabilita los días anteriores. Con `name`, agrega un
  * `<input type="hidden">` con el valor en formato aaaa-mm-dd para formularios.
  */
 
@@ -28,6 +30,8 @@ type DatePickerProps = {
   name?: string;
   id?: string;
   disabled?: boolean;
+  /** Primer día elegible: los anteriores quedan deshabilitados. */
+  minDate?: Date;
   className?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
@@ -40,12 +44,14 @@ function DatePicker({
   name,
   id,
   disabled,
+  minDate,
   className,
   ...aria
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [internal, setInternal] = React.useState<Date | undefined>(value);
   const current = value ?? internal;
+  const thisYear = new Date().getFullYear();
 
   return (
     <>
@@ -80,8 +86,11 @@ function DatePicker({
             mode="single"
             locale={es}
             selected={current}
-            defaultMonth={current}
+            defaultMonth={current ?? minDate}
             captionLayout="dropdown"
+            startMonth={minDate ?? new Date(thisYear - 100, 0)}
+            endMonth={new Date(thisYear + 20, 11)}
+            disabled={minDate ? { before: minDate } : undefined}
             formatters={{
               formatMonthDropdown: (date) =>
                 date.toLocaleString("es-AR", { month: "short" }),

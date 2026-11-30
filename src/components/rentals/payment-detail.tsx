@@ -7,13 +7,17 @@
  *   celular) con importe, fecha, medio, moneda, quién pagó y quién lo
  *   registró, desglose, comprobante visible, datos del alquiler y las acciones
  *   Ver contrato, Editar cobro y Revertir cobro.
+ * - `CollectionDialog`: el mismo detalle a partir del id. Es UN solo diálogo
+ *   desde el clic hasta el cierre: se abre al instante con lo que trae la fila
+ *   y carga el resto adentro (antes se montaba un diálogo de carga y otro con
+ *   el detalle, y la animación de entrada arrancaba dos veces).
  * - `ReceivedList`: lista de cobros (ficha de la persona).
  */
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Download, FileText, Paperclip, Pencil } from "lucide-react";
+import { ChevronRight, Download, Eye, FileText, Paperclip, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { editCollection, loadCollection, removeAttachment, voidCollection } from "@/actions/pagos";
 import {
@@ -30,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -293,11 +297,10 @@ function Receipt({ batch, onChanged }: { batch: Received; onChanged: () => void 
   );
 }
 
-export function PaymentDetail({ batch, onClose, onChanged }: { batch: Received; onClose: () => void; onChanged?: () => void }) {
-  const refresh = onChanged ?? (() => undefined);
+/** Encabezado, cuerpo y pie del detalle de un cobro (van dentro de un ResponsiveDialogContent). */
+function PaymentDetailSections({ batch, onClose, refresh }: { batch: Received; onClose: () => void; refresh: () => void }) {
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-      <ResponsiveDialogContent className="sm:max-w-3xl">
+    <>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle className="flex flex-wrap items-center gap-2">
             <span className="text-xl tabular-nums">{formatMoney(batch.currency, batch.amount)}</span>
@@ -367,46 +370,111 @@ export function PaymentDetail({ batch, onClose, onChanged }: { batch: Received; 
             </div>
           )}
         </ResponsiveDialogFooter>
+    </>
+  );
+}
+
+export function PaymentDetail({ batch, onClose, onChanged }: { batch: Received; onClose: () => void; onChanged?: () => void }) {
+  return (
+    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
+      <ResponsiveDialogContent className="sm:max-w-3xl">
+        <PaymentDetailSections batch={batch} onClose={onClose} refresh={onChanged ?? (() => undefined)} />
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
 }
 
-/** Abre el detalle de un cobro a partir de su id (lo trae del servidor). */
-export function PaymentDetailById({ id, onClose }: { id: string; onClose: () => void }) {
-  const [batch, setBatch] = useState<Received | null>(null);
+/** Lo que se sabe del cobro antes de cargarlo: los datos de la fila de la lista. */
+export type CollectionPreview = {
+  amount: string; currency: string; date: string; tenant: string | null; property: string; voided: boolean;
+};
+
+/**
+ * Detalle de un cobro a partir de su id. Un solo diálogo: el padre lo deja
+ * montado y maneja `open`, así también anima al cerrarse. Mientras carga
+ * muestra el encabezado con los datos de la fila; vuelve a pedir el detalle
+ * cada vez que se abre y después de editar.
+ */
+export function CollectionDialog({ id, preview, open, onOpenChange }: {
+  id: string; preview?: CollectionPreview; open: boolean; onOpenChange: (open: boolean) => void;
+}) {
+  const [loaded, setLoaded] = useState<{ id: string; batch: Received } | null>(null);
   const [version, setVersion] = useState(0);
-  const closeRef = useRef(onClose);
+  const closeRef = useRef(onOpenChange);
   useEffect(() => {
-    closeRef.current = onClose;
+    closeRef.current = onOpenChange;
   });
   useEffect(() => {
+    if (!open) return;
     let active = true;
     loadCollection(id).then((result) => {
       if (!active) return;
-      if (result.batch) setBatch(result.batch);
-      else { toast.error(result.error ?? "No pudimos leer el cobro."); closeRef.current(); }
+      if (result.batch) setLoaded({ id, batch: result.batch });
+      else { toast.error(result.error ?? "No pudimos leer el cobro."); closeRef.current(false); }
     });
     return () => { active = false; };
-  }, [id, version]);
-  if (!batch) {
-    return (
-      <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-        <ResponsiveDialogContent className="sm:max-w-3xl">
-          <ResponsiveDialogHeader>
-            <ResponsiveDialogTitle>Cobro</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription>Cargando el detalle…</ResponsiveDialogDescription>
-          </ResponsiveDialogHeader>
-          <ResponsiveDialogBody className="space-y-3">
-            <Skeleton className="h-6 w-1/2" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </ResponsiveDialogBody>
-        </ResponsiveDialogContent>
-      </ResponsiveDialog>
-    );
-  }
-  return <PaymentDetail batch={batch} onClose={onClose} onChanged={() => setVersion((v) => v + 1)} />;
+  }, [id, version, open]);
+  const batch = loaded?.id === id ? loaded.batch : null;
+  return (
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="sm:max-w-3xl">
+        {batch ? (
+          <PaymentDetailSections batch={batch} onClose={() => onOpenChange(false)} refresh={() => setVersion((v) => v + 1)} />
+        ) : (
+          <>
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle className="flex flex-wrap items-center gap-2">
+                {preview ? (
+                  <>
+                    <span className="text-xl tabular-nums">{formatMoney(preview.currency, preview.amount)}</span>
+                    {preview.voided ? <Badge variant="neutral">Revertido</Badge> : <Badge variant="success">Cobrado</Badge>}
+                  </>
+                ) : "Cobro"}
+              </ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
+                {preview
+                  ? `Cobro del ${formatDay(preview.date)} · ${preview.tenant ?? "Sin inquilino"} · ${preview.property}`
+                  : "Cargando el detalle…"}
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody className="space-y-5" aria-busy="true">
+              <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <div className="space-y-3">
+                  <Skeleton className="h-5 w-1/3" />
+                  <Skeleton className="h-28 w-full" />
+                  <Skeleton className="h-20 w-full" />
+                </div>
+                <div className="space-y-3">
+                  <Skeleton className="h-5 w-1/3" />
+                  <Skeleton className="h-40 w-full" />
+                </div>
+              </div>
+            </ResponsiveDialogBody>
+          </>
+        )}
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+}
+
+/**
+ * Qué detalle está abierto. Al cerrar se conserva la selección (el diálogo
+ * sigue montado con `open=false`) para que anime la salida.
+ */
+export function useDetailDialog<T>(initial?: T | null) {
+  const [selected, setSelected] = useState<T | null>(initial ?? null);
+  const [open, setOpen] = useState(Boolean(initial));
+  return { selected, open, setOpen, show: (value: T) => { setSelected(value); setOpen(true); } };
+}
+
+/** Botón con ojo para abrir el detalle (celular). */
+export function ViewDetailButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" size="icon" className="-ml-2 size-11 shrink-0" aria-label={label} title={label}
+      onClick={(event) => { event.stopPropagation(); onClick(); }}>
+      <Eye />
+    </Button>
+  );
 }
 
 function StateBadge({ status }: { status: ReceivedRow["status"] }) {
@@ -416,8 +484,14 @@ function StateBadge({ status }: { status: ReceivedRow["status"] }) {
 
 /** Pagos → Recibidos: cobros (abren el detalle) y cargos con saldo (botón Cobrar). */
 export function ReceivedFeed({ rows, initialOpen }: { rows: ReceivedRow[]; initialOpen?: string }) {
-  const [openId, setOpenId] = useState<string | null>(initialOpen ?? null);
-  const close = () => setOpenId(null);
+  const previewOf = (r: ReceivedRow): CollectionPreview => ({
+    amount: r.amount, currency: r.currency, date: r.date, tenant: r.tenant, property: r.property, voided: r.status === "revertido",
+  });
+  const initialRow = initialOpen ? rows.find((r) => r.kind === "cobro" && r.id === initialOpen) : undefined;
+  const detail = useDetailDialog<{ id: string; preview?: CollectionPreview }>(
+    initialOpen ? { id: initialOpen, preview: initialRow ? previewOf(initialRow) : undefined } : null,
+  );
+  const show = (r: ReceivedRow) => detail.show({ id: r.id, preview: previewOf(r) });
   const who = (r: ReceivedRow) => r.tenant ?? "Sin inquilino";
   return (
     <>
@@ -426,24 +500,26 @@ export function ReceivedFeed({ rows, initialOpen }: { rows: ReceivedRow[]; initi
           <div key={`${r.kind}-${r.id}`}>
             {i > 0 && <ItemSeparator />}
             {r.kind === "cobro" ? (
-              <Item asChild size="sm">
-                <button type="button" className="min-h-11 w-full text-left" onClick={() => setOpenId(r.id)}>
-                  <ItemContent className="min-w-0">
-                    <ItemTitle className="w-full truncate">{who(r)}</ItemTitle>
-                    <ItemDescription className="truncate tabular-nums">{formatDay(r.date)} · {r.property} · {periodList(r.periods)}</ItemDescription>
-                  </ItemContent>
-                  <ItemActions className="flex-col items-end gap-1">
-                    <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
-                      {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
-                      {formatMoney(r.currency, r.amount)}
-                    </span>
-                    <StateBadge status={r.status} />
-                  </ItemActions>
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </button>
+              <Item size="sm" className="cursor-pointer gap-2" onClick={() => show(r)}>
+                <ItemMedia>
+                  <ViewDetailButton label={`Ver el cobro de ${who(r)}`} onClick={() => show(r)} />
+                </ItemMedia>
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="w-full truncate">{who(r)}</ItemTitle>
+                  <ItemDescription className="truncate tabular-nums">{formatDay(r.date)} · {r.property} · {periodList(r.periods)}</ItemDescription>
+                </ItemContent>
+                <ItemActions className="flex-col items-end gap-1">
+                  <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
+                    {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
+                    {formatMoney(r.currency, r.amount)}
+                  </span>
+                  <StateBadge status={r.status} />
+                </ItemActions>
               </Item>
             ) : (
-              <Item size="sm">
+              <Item size="sm" className="gap-2">
+                {/* Sin detalle: mismo margen que el ojo de los cobros. */}
+                <ItemMedia aria-hidden="true"><span className="-ml-2 size-11" /></ItemMedia>
                 <ItemContent className="min-w-0">
                   <ItemTitle className="w-full truncate">{who(r)}</ItemTitle>
                   <ItemDescription className="truncate tabular-nums">Vence {formatDay(r.date)} · {r.property} · {periodList(r.periods)}</ItemDescription>
@@ -475,14 +551,15 @@ export function ReceivedFeed({ rows, initialOpen }: { rows: ReceivedRow[]; initi
           <TableBody>
             {rows.map((r) => (
               <TableRow key={`${r.kind}-${r.id}`} className={r.kind === "cobro" ? "cursor-pointer" : undefined}
-                onClick={r.kind === "cobro" ? () => setOpenId(r.id) : undefined}>
+                onClick={r.kind === "cobro" ? () => show(r) : undefined}>
                 <TableCell className="py-3 pl-4 tabular-nums">
                   {formatDay(r.date)}
                   {r.kind === "cargo" && <span className="block text-xs text-muted-foreground">Vencimiento</span>}
                 </TableCell>
                 <TableCell className="max-w-40">
                   {r.kind === "cobro" ? (
-                    <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={() => setOpenId(r.id)}>
+                    <button type="button" className="block max-w-full truncate text-left font-medium hover:underline"
+                      onClick={(e) => { e.stopPropagation(); show(r); }}>
                       {who(r)}
                     </button>
                   ) : (
@@ -519,41 +596,51 @@ export function ReceivedFeed({ rows, initialOpen }: { rows: ReceivedRow[]; initi
           </TableBody>
         </Table>
       </Card>
-      {openId && <PaymentDetailById key={openId} id={openId} onClose={close} />}
+      {detail.selected && (
+        <CollectionDialog id={detail.selected.id} preview={detail.selected.preview} open={detail.open} onOpenChange={detail.setOpen} />
+      )}
     </>
   );
 }
 
 /** Lista de cobros (ficha de la persona). */
 export function ReceivedList({ rows, initialOpen }: { rows: Received[]; initialOpen?: string }) {
-  const [openId, setOpenId] = useState<string | null>(initialOpen && rows.some((r) => r.id === initialOpen) ? initialOpen : null);
-  const open = rows.find((r) => r.id === openId) ?? null;
+  const previewOf = (r: Received): CollectionPreview => ({
+    amount: r.amount, currency: r.currency, date: r.paidAt, tenant: r.tenant, property: r.property, voided: Boolean(r.voidedAt),
+  });
+  const initialRow = initialOpen ? rows.find((r) => r.id === initialOpen) : undefined;
+  const detail = useDetailDialog<{ id: string; preview: CollectionPreview }>(
+    initialRow ? { id: initialRow.id, preview: previewOf(initialRow) } : null,
+  );
+  const show = (r: Received) => detail.show({ id: r.id, preview: previewOf(r) });
   return (
     <>
       <ItemGroup className="rounded-lg border bg-card">
         {rows.map((r, i) => (
           <div key={r.id}>
             {i > 0 && <ItemSeparator />}
-            <Item asChild size="sm">
-              <button type="button" className="min-h-11 w-full text-left" onClick={() => setOpenId(r.id)}>
-                <ItemContent className="min-w-0">
-                  <ItemTitle className="w-full truncate tabular-nums">{formatDay(r.paidAt)} · {r.tenant ?? "Sin inquilino"}</ItemTitle>
-                  <ItemDescription className="truncate">{r.property} · {periodList(r.periods)} · {methodLabel(r.method)}</ItemDescription>
-                </ItemContent>
-                <ItemActions className="flex-col items-end gap-1">
-                  <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
-                    {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
-                    {formatMoney(r.currency, r.amount)}
-                  </span>
-                  <StateBadge status={r.voidedAt ? "revertido" : "cobrado"} />
-                </ItemActions>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </button>
+            <Item size="sm" className="cursor-pointer gap-2" onClick={() => show(r)}>
+              <ItemMedia>
+                <ViewDetailButton label={`Ver el cobro del ${formatDay(r.paidAt)}`} onClick={() => show(r)} />
+              </ItemMedia>
+              <ItemContent className="min-w-0">
+                <ItemTitle className="w-full truncate tabular-nums">{formatDay(r.paidAt)} · {r.tenant ?? "Sin inquilino"}</ItemTitle>
+                <ItemDescription className="truncate">{r.property} · {periodList(r.periods)} · {methodLabel(r.method)}</ItemDescription>
+              </ItemContent>
+              <ItemActions className="flex-col items-end gap-1">
+                <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap tabular-nums">
+                  {r.attachment && <Paperclip className="size-3.5 text-muted-foreground" aria-label="Con comprobante" />}
+                  {formatMoney(r.currency, r.amount)}
+                </span>
+                <StateBadge status={r.voidedAt ? "revertido" : "cobrado"} />
+              </ItemActions>
             </Item>
           </div>
         ))}
       </ItemGroup>
-      {open && <PaymentDetailById key={open.id} id={open.id} onClose={() => setOpenId(null)} />}
+      {detail.selected && (
+        <CollectionDialog id={detail.selected.id} preview={detail.selected.preview} open={detail.open} onOpenChange={detail.setOpen} />
+      )}
     </>
   );
 }

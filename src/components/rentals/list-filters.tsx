@@ -18,6 +18,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 export type SelectFilter = {
   name: string;
@@ -35,6 +36,8 @@ export function ListFilters({
   selects = [],
   extra,
   extraParams = [],
+  searchClassName,
+  rounded,
 }: {
   search?: { name?: string; placeholder: string; label: string };
   selects?: SelectFilter[];
@@ -42,6 +45,10 @@ export function ListFilters({
   extra?: React.ReactNode;
   /** Parámetros de la URL que usan esos filtros, para contar los activos. */
   extraParams?: string[];
+  /** Clases del buscador (por defecto ocupa 20rem en escritorio). */
+  searchClassName?: string;
+  /** Buscador en forma de píldora (bandejas tipo chat). */
+  rounded?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -86,13 +93,13 @@ export function ListFilters({
       {search && (
         <form
           role="search"
-          className="min-w-0 md:w-80"
+          className={searchClassName ?? "min-w-0 md:w-80"}
           onSubmit={(event) => {
             event.preventDefault();
             apply(searchName, text.trim());
           }}
         >
-          <InputGroup className="h-11 md:h-9">
+          <InputGroup className={cn("h-11 md:h-9", rounded && "rounded-full bg-muted/60 shadow-none")}>
             <InputGroupAddon>
               <Search />
             </InputGroupAddon>

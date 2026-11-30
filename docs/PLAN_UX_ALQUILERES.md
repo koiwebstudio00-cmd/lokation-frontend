@@ -477,6 +477,8 @@ Cada etapa se publica sola (migraciones → backend → panel).
 - [ ] Eliminar `ui/page-tabs.tsx`, `ui/status-badge.tsx` y `ui/select-radix.tsx` si ya no tienen usos en el resto del panel; si los tienen, dejar anotado dónde.
 - [ ] Pasar los formularios que queden a `field` y `toast`, sin mensajes fijos.
 
+**Listo cuando:** el código del panel ya no menciona ningún componente ni endpoint retirado; `npm run lint`, `npm run build` y las pruebas del backend pasan; las rutas viejas redirigen a las nuevas.
+
 ---
 
 ## 10. Pruebas

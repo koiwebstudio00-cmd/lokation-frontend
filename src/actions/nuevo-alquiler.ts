@@ -20,6 +20,24 @@ export async function wizardOptions(kind: OptionKind, q: string): Promise<{ opti
   };
 }
 
+export type WizardProperty = {
+  id: string; titulo: string; direccion: string | null; zona: string | null; ciudad: string | null;
+  tipo: string; portada: string | null; administrationOnly: boolean;
+};
+
+/** Propiedades elegibles para un alquiler, con portada y ubicación (lista del asistente). */
+export async function wizardProperties(q: string, page = 1): Promise<{ items: WizardProperty[]; more: boolean; error?: string }> {
+  try {
+    const result = await apiFetch<{ data: WizardProperty[]; meta: { total: number; page: number; limit: number } }>("/v1/rental-properties",
+      { query: { q: q.trim().slice(0, 160), page, scope: "eligible" } });
+    return { items: result.data.map(({ id, titulo, direccion, zona, ciudad, tipo, portada, administrationOnly }) =>
+      ({ id, titulo, direccion, zona, ciudad, tipo, portada, administrationOnly })),
+      more: result.meta.page * result.meta.limit < result.meta.total };
+  } catch (error) {
+    return { items: [], more: false, error: error instanceof ApiError ? error.message : "No pudimos cargar las propiedades." };
+  }
+}
+
 export type PropertyInfo = {
   owners: { person_id: string; nombre: string | null; percentage: string; contact: boolean }[];
   fee: string | null;

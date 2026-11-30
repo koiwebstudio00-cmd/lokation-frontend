@@ -20,6 +20,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { estadoSolicitudBadge, prioridadSolicitud, tipoSolicitud, tipoSolicitudTone, toneSoft, type Tone } from "@/lib/rental-labels";
 import type { Contacto, Hilo, ListaSolicitudes, Solicitud } from "@/lib/rental-requests";
+import { FiltersDialog } from "./filters-dialog";
 import { ListFilters } from "./list-filters";
 import { Pager } from "./pager";
 import { RequestAttachment } from "./request-attachment";
@@ -112,17 +113,24 @@ export async function RequestInbox({ params, selectedId, users = [] }: {
   return (
     <div className="flex min-h-0 flex-col">
       <div className="space-y-2 border-b p-3">
-        <StatusFilter label="Estado" param="estado" value={estado.value} defaultValue="abiertas"
+        {/* Como una bandeja de chat: buscador y «Filtros» arriba, estados como chips. */}
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <ListFilters rounded searchClassName="min-w-0 w-full"
+              search={{ placeholder: "Nombre, DNI o propiedad", label: "Buscar solicitudes por nombre, DNI o propiedad" }} />
+          </div>
+          <FiltersDialog groups={[
+            { name: "tipo", label: "Tipo", icon: "tag", options: [{ value: "", label: "Todos los tipos" },
+              ...Object.entries(tipoSolicitud).map(([value, label]) => ({ value, label }))] },
+            { name: "prioridad", label: "Prioridad", icon: "flag", options: [{ value: "", label: "Todas" },
+              ...Object.entries(prioridadSolicitud).map(([value, [label]]) => ({ value, label }))] },
+            // Responsable: solo el Admin elige a otra persona del equipo.
+            { name: "responsable", label: "Responsable", icon: "user", options: [{ value: "", label: "Todo el equipo" },
+              { value: "mias", label: "Asignadas a mí" }, ...users.map((u) => ({ value: u.id, label: u.nombre }))] },
+          ]} />
+        </div>
+        <StatusFilter appearance="chips" label="Estado" param="estado" value={estado.value} defaultValue="abiertas"
           options={ESTADOS.map(({ value, label }) => ({ value, label }))} />
-        <ListFilters
-          search={{ placeholder: "Código o inquilino", label: "Buscar solicitudes" }}
-          selects={[
-            { name: "tipo", label: "Tipo", options: [{ value: "", label: "Tipo: todos" }, ...Object.entries(tipoSolicitud).map(([value, label]) => ({ value, label }))] },
-            { name: "prioridad", label: "Prioridad", options: [{ value: "", label: "Prioridad: todas" }, ...Object.entries(prioridadSolicitud).map(([value, [label]]) => ({ value, label }))] },
-            { name: "responsable", label: "Responsable", options: [{ value: "", label: "Responsable: todos" }, { value: "mias", label: "Asignadas a mí" },
-              ...users.map((u) => ({ value: u.id, label: u.nombre }))] },
-          ]}
-        />
         {params.persona && (
           <div className="flex items-center gap-2 text-sm">
             <span className="min-w-0 truncate">Solicitudes de <strong>{person ?? "esta persona"}</strong></span>
@@ -290,7 +298,7 @@ export async function RequestChat({ id, slug, params = {}, backHref }: { id: str
       {staff && <MarkRead id={id} count={messages.length} />}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={`Conversación ${item.code}`}>
         <header className="flex items-center gap-3 border-b p-3">
-          <Button asChild variant="ghost" size="icon" className={cn("size-11 shrink-0", staff && "xl:hidden")} aria-label="Volver a la bandeja">
+          <Button asChild variant="ghost" size="icon" className={cn("size-11 shrink-0", staff && "lg:hidden")} aria-label="Volver a la bandeja">
             <Link href={back}><ArrowLeft /></Link>
           </Button>
           <PersonAvatar name={item.requester} type={item.type} className="max-sm:hidden" />
@@ -306,7 +314,7 @@ export async function RequestChat({ id, slug, params = {}, backHref }: { id: str
           {panel && (
             <ResponsiveDialog desktop="sheet">
               <ResponsiveDialogTrigger asChild>
-                <Button variant="outline" size="icon" className="size-11 shrink-0 lg:hidden" aria-label="Datos de la solicitud"><Info /></Button>
+                <Button variant="outline" size="icon" className="size-11 shrink-0 xl:hidden md:size-9" aria-label="Datos de la solicitud"><Info /></Button>
               </ResponsiveDialogTrigger>
               <ResponsiveDialogContent>
                 <ResponsiveDialogHeader>
@@ -366,7 +374,7 @@ export async function RequestChat({ id, slug, params = {}, backHref }: { id: str
           <RequestComposer id={id} slug={slug} staff={staff} />
         )}
       </section>
-      {panel && <aside className="hidden w-80 shrink-0 overflow-y-auto border-l p-4 lg:block" aria-label="Datos de la solicitud">{panel}</aside>}
+      {panel && <aside className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l p-4 xl:flex" aria-label="Datos de la solicitud">{panel}</aside>}
     </div>
   );
 }
