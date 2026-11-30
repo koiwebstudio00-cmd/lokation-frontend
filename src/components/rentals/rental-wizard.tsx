@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
-  Banknote, Building2, CalendarClock, CalendarRange, Eye, EyeOff, HandCoins, KeyRound, MapPin, Pencil, Percent, PiggyBank,
+  ArrowRight, Banknote, Building2, Check, ClipboardCheck, ListChecks, UsersRound, CalendarClock, CalendarRange, Eye, EyeOff, HandCoins, KeyRound, MapPin, Pencil, Percent, PiggyBank,
   Plus, ShieldCheck, Trash2, TrendingUp, UserPlus, UserRound, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -42,7 +42,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
@@ -64,7 +64,12 @@ type GuarantorRow = { key: string; existing: Pick | null; nueva: PersonDraft | n
 
 const emptyPerson = (): PersonDraft => ({ nombre: "", dni: "", cuit: "", email: "", telefono: "" });
 const key = () => Math.random().toString(36).slice(2);
-const STEPS = ["Propiedad", "Personas", "Condiciones", "Revisar"] as const;
+const STEPS = [
+  { label: "Propiedad", icon: Building2, tone: "bg-status-info-bg text-status-info-fg" },
+  { label: "Personas", icon: UsersRound, tone: "bg-status-warning-bg text-status-warning-fg" },
+  { label: "Condiciones", icon: Banknote, tone: "bg-status-success-bg text-status-success-fg" },
+  { label: "Revisar", icon: ClipboardCheck, tone: "bg-primary/10 text-primary" },
+] as const;
 const TIPOS: [string, string][] = [
   ["departamento", "Departamento"], ["casa", "Casa"], ["duplex", "Dúplex"], ["quinta", "Quinta / Country"],
   ["local_comercial", "Local comercial"], ["oficina", "Oficina"], ["galpon", "Galpón"], ["estacionamiento", "Cochera"],
@@ -229,11 +234,11 @@ function ReviewItem({ icon: Icon, label, wide, children }: {
 
 const NewBadge = () => <Badge variant="secondary" className="ml-1.5 align-middle font-normal">Nueva</Badge>;
 
-function ReviewRow({ label, children }: { label: string; children: React.ReactNode }) {
+function ReviewRow({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
   return (
     <Item size="sm" className="px-0 py-2 md:px-0">
       <ItemContent className="min-w-0">
-        <ItemDescription>{label}</ItemDescription>
+        <ItemDescription className="flex items-center gap-2"><Icon className="size-4 shrink-0" aria-hidden />{label}</ItemDescription>
         <ItemTitle className="w-full font-normal break-words whitespace-normal">{children}</ItemTitle>
       </ItemContent>
     </Item>
@@ -315,9 +320,9 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
     setInfo(null);
     setEditOwners(false);
     setOwners([{ key: key(), existing: null, nueva: null, percentage: "100" }]);
-    if (!p) return;
-    setInfoLoading(true);
     const current = ++requestId.current;
+    setInfoLoading(Boolean(p));
+    if (!p) return;
     propertyInfo(p.id).then((result) => current === requestId.current && applyInfo(result));
   }
   useEffect(() => {
@@ -602,7 +607,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
 
       {(propertyMode === "nueva" || (property && !infoLoading && info)) && <FieldSeparator />}
       {(propertyMode === "nueva" || (property && !infoLoading && info)) && <FieldSet>
-        <FieldLegend variant="label">Propietarios</FieldLegend>
+        <FieldLegend variant="label" className="inline-flex items-center gap-2"><KeyRound aria-hidden className="size-4 text-status-info-fg" />Propietarios</FieldLegend>
         {hasOwners ? (
           <>
             <FieldDescription>Titularidad vigente de la propiedad.</FieldDescription>
@@ -686,7 +691,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   const stepPeople = (
     <FieldGroup>
       <FieldSet>
-        <FieldLegend variant="label">Inquilino</FieldLegend>
+        <FieldLegend variant="label" className="inline-flex items-center gap-2"><UserRound aria-hidden className="size-4 text-status-warning-fg" />Inquilino</FieldLegend>
         <PersonModeToggle label="Inquilino" newLabel="Nuevo inquilino" value={tenantMode}
           onChange={(mode) => { setTenantMode(mode); setErrors({}); }} />
         {tenantMode === "existente" ? (
@@ -702,7 +707,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
 
       <FieldSeparator />
       <FieldSet>
-        <FieldLegend variant="label">Garantes</FieldLegend>
+        <FieldLegend variant="label" className="inline-flex items-center gap-2"><ShieldCheck aria-hidden className="size-4 text-status-warning-fg" />Garantes</FieldLegend>
         <FieldDescription>{guarantors.length ? "Si no hay garante, dejalo vacío o quitalo." : "Sin garantes. Podés agregar uno o más."}</FieldDescription>
         {guarantors.map((g, i) => (
           <Card key={g.key} className="gap-3 py-4">
@@ -736,7 +741,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
 
       <FieldSeparator />
       <FieldSet>
-        <FieldLegend variant="label">¿Quién paga el alquiler?</FieldLegend>
+        <FieldLegend variant="label" className="inline-flex items-center gap-2"><HandCoins aria-hidden className="size-4 text-status-warning-fg" />¿Quién paga el alquiler?</FieldLegend>
         <RadioGroup value={payerMode} onValueChange={(v) => setPayerMode(v as typeof payerMode)} className="grid gap-3 md:grid-cols-2">
           {[["inquilino", "El inquilino"], ["otra", "Otra persona"]].map(([value, label]) => (
             <Field key={value} orientation="horizontal">
@@ -777,7 +782,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
   const stepTerms = (
     <FieldGroup>
       <FieldSet>
-        <FieldLegend>Importe</FieldLegend>
+        <FieldLegend className="inline-flex items-center gap-2"><Banknote aria-hidden className="size-4 text-status-success-fg" />Importe</FieldLegend>
         <div className="grid gap-4 md:grid-cols-2">
           <Field data-invalid={Boolean(errors.rent) || undefined}>
             <FieldLabel htmlFor="wizard-alquiler">Alquiler mensual</FieldLabel>
@@ -817,7 +822,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       </FieldSet>
       <FieldSeparator />
       <FieldSet>
-        <FieldLegend>Vigencia</FieldLegend>
+        <FieldLegend className="inline-flex items-center gap-2"><CalendarRange aria-hidden className="size-4 text-status-info-fg" />Vigencia</FieldLegend>
         <div className="grid gap-4 md:grid-cols-2">
           <Field data-invalid={Boolean(errors.start) || undefined}>
             <FieldLabel htmlFor="wizard-inicio">Inicio</FieldLabel>
@@ -845,7 +850,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
       </FieldSet>
       <FieldSeparator />
       <FieldSet>
-        <FieldLegend>Actualización y comisión</FieldLegend>
+        <FieldLegend className="inline-flex items-center gap-2"><TrendingUp aria-hidden className="size-4 text-status-success-fg" />Actualización y comisión</FieldLegend>
         <div className="grid gap-4 md:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="wizard-metodo">Método de actualización</FieldLabel>
@@ -979,34 +984,55 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
     </div>
   );
 
-  const progress = ((step + 1) / STEPS.length) * 100;
+  const current = STEPS[step];
+  const StepIcon = current.icon;
 
   return (
-    <div data-wizard className="min-w-0 space-y-6">
-      <div className="space-y-2">
-        <p className="text-sm font-medium" aria-live="polite">Paso {step + 1} de {STEPS.length} · {STEPS[step]}</p>
-        <Progress value={progress} aria-label={`Paso ${step + 1} de ${STEPS.length}`} />
-      </div>
+    <div data-wizard className="@container/wizard min-w-0 space-y-5">
+      <p className="sr-only" aria-live="polite">Paso {step + 1} de {STEPS.length}: {current.label}</p>
+      <ol aria-label="Progreso del nuevo alquiler" className="grid grid-cols-4 gap-1.5 sm:gap-3">
+        {STEPS.map(({ label, icon: Icon, tone }, index) => (
+          <li key={label} aria-current={index === step ? "step" : undefined}
+            className={cn("flex min-w-0 flex-col items-center gap-1.5 rounded-t-lg border-b-[3px] border-border p-2 text-muted-foreground @2xl/wizard:flex-row @2xl/wizard:gap-3 @2xl/wizard:px-4",
+              index === step && "border-primary bg-primary/5 text-foreground",
+              index < step && "border-status-success-solid text-foreground")}>
+            <span className={cn("grid size-8 shrink-0 place-items-center rounded-full",
+              index < step ? "bg-status-success-bg text-status-success-fg" : index === step ? tone : "bg-muted")}>
+              {index < step ? <Check className="size-4" aria-hidden /> : <Icon className="size-4" aria-hidden />}
+            </span>
+            <span className="min-w-0 text-center @2xl/wizard:text-left">
+              <span className="hidden text-xs text-muted-foreground @2xl/wizard:block">Paso {index + 1}</span>
+              <span className="text-xs font-semibold sm:text-sm">{label}</span>
+              {index < step && <span className="sr-only"> completado</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid min-w-0 gap-5 @min-[54rem]/wizard:grid-cols-[minmax(0,1fr)_minmax(15rem,22%)]">
         <form
           className="min-w-0"
           noValidate
           onSubmit={(event) => { event.preventDefault(); if (step < 3) next(); }}
         >
           <Card className="min-w-0">
-            <CardHeader>
-              <CardTitle>{STEPS[step]}</CardTitle>
-              <CardDescription>
-                {[
-                  "Elegí la propiedad o cargala en el momento, con sus propietarios.",
-                  "Inquilino, garantes y quién paga el alquiler.",
-                  "Importe, vigencia, actualización y comisión.",
-                  "Revisá los datos antes de crear el alquiler.",
-                ][step]}
-              </CardDescription>
+            <CardHeader className="flex-row items-center gap-3 space-y-0 border-b bg-muted/30 sm:px-6">
+              <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", current.tone)}>
+                <StepIcon className="size-5" aria-hidden />
+              </span>
+              <div className="space-y-1">
+                <CardTitle className="text-lg">{current.label}</CardTitle>
+                <CardDescription>
+                  {[
+                    "Elegí la propiedad o cargala en el momento, con sus propietarios.",
+                    "Inquilino, garantes y quién paga el alquiler.",
+                    "Importe, vigencia, actualización y comisión.",
+                    "Revisá los datos antes de crear el alquiler.",
+                  ][step]}
+                </CardDescription>
+              </div>
             </CardHeader>
-            <CardContent>{[stepProperty, stepPeople, stepTerms, review][step]}</CardContent>
+            <CardContent className="p-4 sm:p-6">{[stepProperty, stepPeople, stepTerms, review][step]}</CardContent>
           </Card>
 
           {/* Navegación: fija abajo en celular, al pie en escritorio. */}
@@ -1021,7 +1047,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
                 </Button>
               )}
               {step < 3 ? (
-                <Button type="submit" aria-disabled={!canContinue} className="aria-disabled:opacity-60">Continuar</Button>
+                <Button type="submit" aria-disabled={!canContinue} className="aria-disabled:opacity-60">Continuar <ArrowRight aria-hidden /></Button>
               ) : (
                 <>
                   <Button type="button" variant="outline" disabled={submitting} onClick={() => submit(false)}>
@@ -1040,20 +1066,20 @@ export function RentalWizard({ initialProperty }: { initialProperty?: Pick }) {
         </form>
 
         {/* Escritorio: resumen de lo cargado. En celular se ve en el paso 4. */}
-        <aside className="hidden lg:block">
+        <aside className="hidden min-w-0 @min-[54rem]/wizard:block">
           <Card className="sticky top-20 gap-2">
-            <CardHeader><CardTitle>Resumen</CardTitle></CardHeader>
+            <CardHeader className="border-b bg-muted/30"><CardTitle className="flex items-center gap-2"><ListChecks className="size-5 text-primary" aria-hidden />Resumen</CardTitle></CardHeader>
             <CardContent>
               <ItemGroup>
-                <ReviewRow label="Propiedad">{propertyLabel ?? "Sin elegir"}</ReviewRow>
+                <ReviewRow icon={Building2} label="Propiedad">{propertyLabel ?? "Sin elegir"}</ReviewRow>
                 <ItemSeparator />
-                <ReviewRow label="Propietarios">{ownerLabels.join(", ") || "Sin elegir"}</ReviewRow>
+                <ReviewRow icon={KeyRound} label="Propietarios">{ownerLabels.join(", ") || "Sin elegir"}</ReviewRow>
                 <ItemSeparator />
-                <ReviewRow label="Inquilino">{tenantLabel ?? "Sin elegir"}</ReviewRow>
+                <ReviewRow icon={UserRound} label="Inquilino">{tenantLabel ?? "Sin elegir"}</ReviewRow>
                 <ItemSeparator />
-                <ReviewRow label="Alquiler">{amount && amount !== "invalid" ? formatMoney(currency, amount) : "—"}</ReviewRow>
+                <ReviewRow icon={Banknote} label="Alquiler">{amount && amount !== "invalid" ? formatMoney(currency, amount) : "—"}</ReviewRow>
                 <ItemSeparator />
-                <ReviewRow label="Vigencia">{start && endDate ? `${formatDay(ymd(start))} al ${formatDay(ymd(endDate))}` : "—"}</ReviewRow>
+                <ReviewRow icon={CalendarRange} label="Vigencia">{start && endDate ? `${formatDay(ymd(start))} al ${formatDay(ymd(endDate))}` : "—"}</ReviewRow>
               </ItemGroup>
             </CardContent>
           </Card>

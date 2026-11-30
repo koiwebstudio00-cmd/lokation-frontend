@@ -7,59 +7,63 @@
  */
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ImageOff, MapPin, RefreshCw, Search } from "lucide-react";
-import { wizardProperties, type WizardProperty } from "@/actions/nuevo-alquiler";
+import { useEffect, useState } from "react";
+import { Building2, Check, ChevronLeft, ChevronRight, MapPin, RefreshCw, Search } from "lucide-react";
+import { wizardProperties, type WizardProperty, type WizardPropertyPage } from "@/actions/nuevo-alquiler";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { cn, imageUrl } from "@/lib/utils";
+import { imageUrl } from "@/lib/utils";
 
 type Picked = { id: string; label: string };
 
 function Thumb({ src, alt }: { src: string | null; alt: string }) {
   return (
-    <span className="relative flex aspect-[4/3] w-24 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground sm:w-28">
-      {src ? <Image src={imageUrl(src)} alt={alt} fill sizes="112px" className="object-cover" /> : <ImageOff className="size-5" aria-hidden />}
+    <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-status-info-bg text-status-info-fg sm:size-16">
+      {src ? <Image src={imageUrl(src)} alt={alt} fill sizes="64px" className="object-cover" /> : <Building2 className="size-5" aria-hidden />}
     </span>
   );
 }
 
-function PropertyRow({ p, typeLabel, selected, onClick }: {
-  p: WizardProperty; typeLabel: (tipo: string) => string; selected?: boolean; onClick?: () => void;
+function PropertyRow({ p, typeLabel, onClick }: {
+  p: WizardProperty; typeLabel: (tipo: string) => string; onClick?: () => void;
 }) {
   const place = [p.direccion, p.zona, p.ciudad].filter(Boolean).join(" · ");
   const body = (
     <>
       <Thumb src={p.portada} alt={p.titulo} />
       <span className="min-w-0 flex-1 space-y-1">
-        <span className="line-clamp-2 pr-5 font-medium">{p.titulo}</span>
+        <span className="line-clamp-2 break-words font-medium">{p.titulo}</span>
         {place && (
           <span className="flex items-start gap-1 text-sm text-muted-foreground">
             <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            <span className="line-clamp-2">{place}</span>
+            <span className="line-clamp-1 break-words">{place}</span>
           </span>
         )}
-        <span className="flex flex-wrap gap-1.5">
+        <span className="flex flex-wrap gap-1">
           <Badge variant="secondary" className="font-normal">{typeLabel(p.tipo)}</Badge>
           {p.administrationOnly && <Badge variant="outline" className="font-normal">Solo administración</Badge>}
         </span>
       </span>
     </>
   );
-  if (!onClick) return <div className="flex items-center gap-3 rounded-lg border bg-card p-2.5">{body}</div>;
+  if (!onClick) return (
+    <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-status-success-bg/40 p-3">
+      {body}<Check className="size-4 shrink-0 text-status-success-fg" aria-label="Elegida" />
+    </div>
+  );
   return (
-    <button type="button" role="radio" aria-checked={Boolean(selected)} onClick={onClick}
-      className={cn("relative flex w-full items-center gap-3 rounded-lg border bg-card p-2.5 text-left transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-        selected && "border-primary ring-1 ring-primary")}>
+    <Button type="button" variant="outline" aria-label={`Elegir ${p.titulo}`} onClick={onClick}
+      className="h-full min-h-20 w-full min-w-0 justify-start gap-3 p-2.5 text-left whitespace-normal shadow-none hover:border-primary/50 focus-visible:ring-inset">
       {body}
-      {selected && <Check className="absolute top-2.5 right-2.5 size-4 text-primary" aria-hidden />}
-    </button>
+    </Button>
   );
 }
+
+type Lookup = { query: string; page: number };
 
 export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
   value: Picked | null;
@@ -67,36 +71,38 @@ export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
   invalid?: boolean;
   typeLabel: (tipo: string) => string;
 }) {
-  const [q, setQ] = useState("");
-  const [items, setItems] = useState<WizardProperty[]>([]);
-  const [page, setPage] = useState(1);
-  const [more, setMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [lookup, setLookup] = useState<Lookup>({ query: "", page: 1 });
+  const [response, setResponse] = useState<{ lookup: Lookup; result: WizardPropertyPage | { error: string } } | null>(null);
   const [picked, setPicked] = useState<WizardProperty | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const request = useRef(0);
-
-  const load = useCallback((query: string, nextPage: number) => {
-    const current = ++request.current;
-    setLoading(true);
-    wizardProperties(query, nextPage).then((result) => {
-      if (current !== request.current) return;
-      setError(result.error ?? null);
-      setItems((prev) => (nextPage === 1 ? result.items : [...prev, ...result.items]));
-      setMore(result.more);
-      setPage(nextPage);
-      setLoading(false);
-    });
-  }, []);
+  const result = response?.lookup === lookup ? response.result : null;
+  const loading = result === null;
+  const error = result && "error" in result ? result.error : null;
+  const items = result && "items" in result ? result.items : [];
+  const meta = response?.lookup.query === lookup.query && "meta" in response.result ? response.result.meta : null;
 
   useEffect(() => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => load(q, 1), q ? 300 : 0);
-    return () => clearTimeout(timer.current);
-  }, [q, load]);
+    if (value) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await wizardProperties(lookup.query, lookup.page);
+        if (!active) return;
+        // Una baja concurrente puede vaciar la última página mientras se consulta.
+        if ("meta" in result && lookup.page > 1 && !result.items.length) {
+          const lastPage = Math.max(1, Math.ceil(result.meta.total / result.meta.limit));
+          if (lastPage < lookup.page) {
+            setLookup({ ...lookup, page: lastPage });
+            return;
+          }
+        }
+        setResponse({ lookup, result });
+      } catch {
+        if (active) setResponse({ lookup, result: { error: "No pudimos cargar las propiedades." } });
+      }
+    }, lookup.query && lookup.page === 1 ? 250 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [lookup, value]);
 
-  // Elegida: solo esa, con acceso a cambiarla.
   if (value) {
     const shown = picked?.id === value.id ? picked : items.find((p) => p.id === value.id);
     return (
@@ -114,13 +120,19 @@ export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
     <div className="space-y-3">
       <InputGroup className="h-11 md:h-9" data-invalid={invalid || undefined}>
         <InputGroupAddon><Search /></InputGroupAddon>
-        <InputGroupInput id="wizard-propiedad" type="search" placeholder="Buscá por título, dirección o barrio" value={q}
-          onChange={(e) => setQ(e.target.value)} aria-invalid={invalid} autoComplete="off" />
+        <InputGroupInput id="wizard-propiedad" type="search" placeholder="Buscá por título o dirección" maxLength={160} value={lookup.query}
+          onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+          onChange={(e) => setLookup({ query: e.target.value, page: 1 })} aria-invalid={invalid} autoComplete="off" />
         {loading && <InputGroupAddon align="inline-end"><Spinner /></InputGroupAddon>}
       </InputGroup>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <div role="radiogroup" aria-label="Propiedades" className="grid max-h-[28rem] gap-2 overflow-y-auto pr-1 md:grid-cols-2">
-        {loading && items.length === 0 && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+          {error}<Button type="button" variant="outline" size="sm" onClick={() => setLookup({ ...lookup })}>Reintentar</Button>
+        </div>
+      )}
+      <div key={lookup.page + ":" + lookup.query} role="group" aria-label="Propiedades disponibles" aria-busy={loading}
+        className="grid max-h-[clamp(12rem,38dvh,25rem)] min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        {loading && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
         {items.map((p) => (
           <PropertyRow key={p.id} p={p} typeLabel={typeLabel} onClick={() => { setPicked(p); onPick({ id: p.id, label: p.titulo }); }} />
         ))}
@@ -129,15 +141,25 @@ export function PropertyListPicker({ value, onPick, invalid, typeLabel }: {
         <Empty className="border py-8">
           <EmptyHeader>
             <EmptyMedia variant="icon"><Search /></EmptyMedia>
-            <EmptyTitle>{q ? "No hay coincidencias" : "No hay propiedades para alquilar"}</EmptyTitle>
+            <EmptyTitle>{lookup.query ? "No hay coincidencias" : "No hay propiedades para alquilar"}</EmptyTitle>
             <EmptyDescription>Podés cargar una propiedad nueva desde la opción de arriba.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
-      {more && (
-        <Button type="button" variant="ghost" className="h-11 w-full md:h-9" disabled={loading} onClick={() => load(q, page + 1)}>
-          Ver más propiedades
-        </Button>
+      {meta && meta.total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+          <span role="status" className="text-xs text-muted-foreground tabular-nums">
+            {(meta.page - 1) * meta.limit + 1}–{Math.min(meta.page * meta.limit, meta.total)} de {meta.total} {meta.total === 1 ? "propiedad" : "propiedades"}
+          </span>
+          {meta.total > meta.limit && (
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="icon" aria-label="Página anterior de propiedades"
+                disabled={loading || lookup.page === 1} onClick={() => setLookup({ ...lookup, page: lookup.page - 1 })}><ChevronLeft /></Button>
+              <Button type="button" variant="outline" size="icon" aria-label="Página siguiente de propiedades"
+                disabled={loading || lookup.page * meta.limit >= meta.total} onClick={() => setLookup({ ...lookup, page: lookup.page + 1 })}><ChevronRight /></Button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

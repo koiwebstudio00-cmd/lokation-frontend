@@ -18,12 +18,12 @@ export default async function NewRentalPage({ searchParams }: { searchParams: Pr
     initial = { id: detail.property.id, label: detail.property.titulo };
   }
   return (
-    <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="space-y-1">
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link href="/alquileres/contratos"><ChevronLeft /> Contratos</Link>
         </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">Nuevo alquiler</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Nuevo alquiler</h1>
         <p className="text-sm text-muted-foreground">Cargá la propiedad, las personas y las condiciones sin salir del asistente.</p>
       </div>
       <RentalWizard initialProperty={initial} />
