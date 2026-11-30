@@ -77,15 +77,15 @@ export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
 };
 export const estadoSolicitudBadge: Record<string, [string, BadgeVariant]> = {
   nueva: ["Nueva", "info"],
-  en_curso: ["En curso", "info"],
-  esperando_cliente: ["Espera al cliente", "warning"],
+  en_curso: ["En gestión", "info"],
+  esperando_cliente: ["En espera", "warning"],
   resuelta: ["Resuelta", "success"],
   cancelada: ["Cancelada", "neutral"],
 };
 export const estadoSolicitud: Record<string, string> = {
   nueva: "Nueva",
-  en_curso: "En curso",
-  esperando_cliente: "Espera al cliente",
+  en_curso: "En gestión",
+  esperando_cliente: "En espera",
   resuelta: "Resuelta",
   cancelada: "Cancelada",
 };

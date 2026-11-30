@@ -1,7 +1,7 @@
 export const estados = {
   nueva: "Nueva",
-  en_curso: "En curso",
-  esperando_cliente: "Esperando al cliente",
+  en_curso: "En gestión",
+  esperando_cliente: "En espera",
   resuelta: "Resuelta",
   cancelada: "Cancelada",
 };
@@ -27,6 +27,10 @@ export type Solicitud = {
   status: keyof typeof estados;
   priority: keyof typeof prioridades;
   requester: string;
+  registered_by?: string | null;
+  next_step?: string | null;
+  follow_up?: string | null;
+  description?: string | null;
   property: string;
   property_id: string;
   contract_id: string | null;
@@ -44,7 +48,7 @@ export type Solicitud = {
   unread?: boolean;
   last_message?: { body: string; internal: boolean; kind: string; fromClient: boolean; attachments: number } | null;
 };
-export type Contacto = { id: string; nombre: string; telefono: string | null; email: string | null };
+export type Contacto = { whatsapp: string | null; id: string; nombre: string; telefono: string | null; email: string | null };
 export type ArchivoSolicitud = {
   id: string;
   nombre: string;
@@ -60,6 +64,7 @@ export type Hilo = {
   files?: (ArchivoSolicitud & { created_at: string; from_client: boolean })[];
   messages: {
     id: string;
+    entry?: { section?: string; date?: string; status?: keyof typeof estados; next_step?: string; follow_up?: string; work_id?: string; quote_id?: string; amount?: string; currency?: string; provider?: string; payer?: string; reason?: string } | null;
     kind: "evento" | "mensaje";
     body: string;
     author: string;

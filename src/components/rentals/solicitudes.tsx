@@ -20,7 +20,8 @@ export type Filtros = Record<string, string | undefined>;
 /** Filtro de estado de la pantalla Solicitudes (plan §6.7) → parámetros de la API. */
 const ESTADOS = [
   { value: "abiertas", label: "Abiertas", api: { status: "abiertas" } },
-  { value: "esperan", label: "Esperan respuesta", api: { status: "abiertas", awaiting_team: "true" } },
+  { value: "hoy", label: "Para hoy", api: { status: "abiertas", view: "hoy" } },
+  { value: "sin_asignar", label: "Sin asignar", api: { status: "abiertas", view: "sin_asignar" } },
   { value: "resueltas", label: "Resueltas", api: { status: "resuelta" } },
   { value: "canceladas", label: "Canceladas", api: { status: "cancelada" } },
 ] as const;
@@ -57,7 +58,7 @@ export async function Lista({
   for (const [name, val] of Object.entries({
     q: params.q,
     status: estado ? estado.api.status : params.estado ?? "abiertas",
-    awaiting_team: estado && "awaiting_team" in estado.api ? estado.api.awaiting_team : params.pendientes,
+    view: estado && "view" in estado.api ? estado.api.view : undefined,
     priority: params.prioridad,
     type: tipo,
     assignee: params.responsable,
@@ -77,7 +78,7 @@ export async function Lista({
   const filtered = Boolean(params.q || params.prioridad || params.responsable || tipo || params.propiedad);
 
   // En la ficha de un contrato o propiedad, la propiedad es siempre la misma.
-  const propertyCol = contractId || propertyId ? "hidden" : main ? "hidden xl:table-cell" : "hidden lg:table-cell";
+  const propertyCol = contractId || propertyId ? "hidden" : main ? "table-cell" : "hidden lg:table-cell";
   const list = result.data.length === 0 ? (
     <Empty className="border">
       <EmptyHeader>
@@ -98,9 +99,10 @@ export async function Lista({
                 <ItemContent className="min-w-0">
                   <ItemTitle className="w-full truncate">{r.code} · {r.title}</ItemTitle>
                   <ItemDescription className="truncate">
-                    {r.awaiting_team ? "Espera respuesta · " : ""}{tipoSolicitud[r.type] ?? r.type} · {r.property}
+                    {tipoSolicitud[r.type] ?? r.type} · {r.property}
                   </ItemDescription>
                 </ItemContent>
+                {main && <ItemContent><ItemDescription>{r.assignee ?? "Sin asignar"} · {r.follow_up ? formatDay(r.follow_up) : "Sin fecha"}</ItemDescription></ItemContent>}
                 <ItemActions><Estado r={r} /></ItemActions>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </Link>
@@ -117,10 +119,10 @@ export async function Lista({
               <TableHead>Asunto</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead className={propertyCol}>Propiedad</TableHead>
-              <TableHead className="hidden xl:table-cell">Pedido por</TableHead>
+              <TableHead className={main ? "" : "hidden xl:table-cell"}>{main ? "Responsable" : "Pedido por"}</TableHead>
               <TableHead>Prioridad</TableHead>
               <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Última actividad</TableHead>
+              <TableHead className="text-right">{main ? "Seguimiento" : "Última actividad"}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -131,14 +133,14 @@ export async function Lista({
                   <Link href={base + "/" + r.id} className="font-medium after:absolute after:inset-0 hover:underline">
                     <span className="block truncate">{r.title}</span>
                   </Link>
-                  {r.awaiting_team && <span className="text-xs text-muted-foreground">Espera respuesta</span>}
+                  {main && <span className="text-xs text-muted-foreground">{r.next_step}</span>}
                 </TableCell>
                 <TableCell>{tipoSolicitud[r.type] ?? r.type}</TableCell>
                 <TableCell className={`max-w-44 truncate ${propertyCol}`}>{r.property}</TableCell>
-                <TableCell className="hidden max-w-36 truncate xl:table-cell">{r.requester}</TableCell>
+                <TableCell className={main ? "max-w-36 truncate" : "hidden max-w-36 truncate xl:table-cell"}>{main ? r.assignee ?? "Sin asignar" : r.requester}</TableCell>
                 <TableCell><Prioridad r={r} /></TableCell>
                 <TableCell><Estado r={r} /></TableCell>
-                <TableCell className="text-right tabular-nums">{formatDay(r.last_message_at)}</TableCell>
+                <TableCell className="text-right tabular-nums">{main ? (r.follow_up ? formatDay(r.follow_up) : "Sin fecha") : formatDay(r.last_message_at)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -155,7 +157,7 @@ export async function Lista({
           <StatusFilter label="Estado" param="estado" value={estado!.value} defaultValue="abiertas" options={ESTADOS.map(({ value, label }) => ({ value, label }))} />
           <StatusFilter label="Tipo" param="tipo" value={tipo ?? "todos"} defaultValue="todos" options={TIPOS} />
           <ListFilters
-            search={{ placeholder: "Asunto o propiedad", label: "Buscar solicitudes" }}
+            search={{ placeholder: "Asunto, código, persona, DNI o propiedad", label: "Buscar solicitudes" }}
             selects={[
               { name: "prioridad", label: "Prioridad", options: [{ value: "", label: "Prioridad: todas" },
                 ...Object.entries(prioridadSolicitud).map(([value, [label]]) => ({ value, label }))] },
@@ -175,7 +177,7 @@ export async function Lista({
           <CardTitle>Solicitudes</CardTitle>
           <CardDescription>{total}</CardDescription>
         </div>
-        {active && <EditorSolicitud slug={slug} contractId={contractId} propertyId={propertyId} className="h-11 md:h-9" />}
+        {active && !slug && <EditorSolicitud slug={slug} contractId={contractId} propertyId={propertyId} className="h-11 md:h-9" />}
       </CardHeader>
       <CardContent className="space-y-4">
         {list}

@@ -26,7 +26,7 @@ async function enviar<T>(
 export async function guardarSolicitud(
   ctx: Contexto,
   id: string | null,
-  operacion: "mensaje" | "datos",
+  operacion: "mensaje" | "datos" | "entrada",
   body: Record<string, unknown>,
 ): Promise<Resultado> {
   try {
@@ -42,7 +42,7 @@ export async function guardarSolicitud(
     }
     await enviar(
       ctx,
-      "/" + id + (operacion === "datos" ? "" : "/messages"),
+      "/" + id + (operacion === "datos" ? "" : operacion === "entrada" ? "/entries" : "/messages"),
       operacion === "datos" ? "PATCH" : "POST",
       body,
     );
@@ -71,4 +71,11 @@ export async function descargarAdjunto(ctx: Contexto, id: string) {
 export async function marcarLeida(id: string) {
   if (!idValido.safeParse(id).success) return;
   await apiFetch("/v1/rental-requests/" + id + "/read", { method: "POST" }).catch(() => undefined);
+}
+
+export async function participantesSolicitud(id: string) {
+  idValido.parse(id);
+  type Person = {id:string; nombre:string};
+  const {contract} = await apiFetch<{contract:{owner:Person; tenantPerson:Person}}>("/v1/rental-contracts/"+id);
+  return [contract.tenantPerson, contract.owner];
 }

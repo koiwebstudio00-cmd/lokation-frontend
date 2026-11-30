@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // access vencido entre medio y le da a la navegación el rol para filtrarse.
   const me = await getCurrentUser();
   if (!me) redirect("/ingresar");
-  const [consultasSinTomar, solicitudes]=await Promise.all([me.rol==="community"?0:getConsultasSinTomarCount(),["admin","agente"].includes(me.rol)?apiFetch<{meta:{total:number}}>("/v1/rental-requests?awaiting_team=true&status=abiertas"):null]);
+  const [consultasSinTomar, solicitudes]=await Promise.all([me.rol==="community"?0:getConsultasSinTomarCount(),["admin","agente"].includes(me.rol)?apiFetch<{meta:{total:number}}>("/v1/rental-requests?view=hoy&status=abiertas"):null]);
 
   // `sidebar_state` la escribe el propio SidebarProvider al abrir o cerrar la
   // barra. Leerla acá, en el server, evita que la primera pintura muestre la

@@ -80,7 +80,7 @@ const TODO_META: Record<TodoKind, { icon: LucideIcon; tone: Tone; label: string 
   ajuste: { icon: TrendingUp, tone: "info", label: "Ajustes" },
   vencimiento: { icon: CalendarClock, tone: "warning", label: "Vencimientos" },
   pago_propietario: { icon: HandCoins, tone: "success", label: "Pagos a propietarios" },
-  solicitud: { icon: MessageCircle, tone: "warning", label: "Sin respuesta" },
+  solicitud: { icon: MessageCircle, tone: "warning", label: "Seguimiento pendiente" },
 };
 
 function TodoAction({ item }: { item: Todo }) {
@@ -100,7 +100,7 @@ function TodoAction({ item }: { item: Todo }) {
     case "pago_propietario":
       return link(`${contract}?tab=pagos`, "Pagar");
     case "solicitud":
-      return link(`/alquileres/solicitudes/${item.id}`, "Responder");
+      return link(`/alquileres/solicitudes/${item.id}`, "Ver solicitud");
   }
 }
 
@@ -116,7 +116,7 @@ function todoText(item: Todo, today: string) {
     case "pago_propietario":
       return { title: item.title, detail: `${item.subtitle} · pago${item.period ? ` de ${periodo(item.period)}` : ""} listo para transferir`, money };
     case "solicitud":
-      return { title: item.title, detail: `${tipoSolicitud[item.subtitle ?? ""] ?? "Solicitud"} · espera respuesta desde ${formatDay(item.date)}`, money };
+      return { title: item.title, detail: `${tipoSolicitud[item.subtitle ?? ""] ?? "Solicitud"} · seguimiento del ${formatDay(item.date)}`, money };
   }
 }
 
@@ -212,7 +212,7 @@ export default async function SummaryPage() {
                 <CheckCircle2 />
               </EmptyMedia>
               <EmptyTitle>Nada pendiente</EmptyTitle>
-              <EmptyDescription>No hay cobros vencidos, ajustes, vencimientos, pagos ni solicitudes sin respuesta.</EmptyDescription>
+              <EmptyDescription>No hay cobros vencidos, ajustes, vencimientos, pagos ni solicitudes con seguimiento pendiente.</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -296,7 +296,7 @@ export default async function SummaryPage() {
                         <ItemTitle className="w-full truncate">{r.title}</ItemTitle>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                           <Badge variant={tipoSolicitudTone[r.type] ?? "neutral"}>{tipoSolicitud[r.type] ?? r.type}</Badge>
-                          {r.awaitingTeam ? <Badge variant="warning">Espera respuesta</Badge> : <Badge variant={statusVariant}>{status}</Badge>}
+                          {r.awaitingTeam ? <Badge variant="warning">Seguimiento pendiente</Badge> : <Badge variant={statusVariant}>{status}</Badge>}
                           <span>{since(r.createdAt, summary.date)}</span>
                         </div>
                       </ItemContent>
@@ -364,7 +364,7 @@ export default async function SummaryPage() {
         <StatCard href="/alquileres/solicitudes" icon={MessagesSquare} tone={ind.requests.awaiting ? "warning" : "info"}
           title="Solicitudes" value={ind.requests.open}>
           <p>
-            {ind.requests.awaiting} {ind.requests.awaiting === 1 ? "espera" : "esperan"} respuesta
+            {ind.requests.awaiting} con seguimiento pendiente
             {ind.requests.urgent > 0 && ` · ${ind.requests.urgent} ${ind.requests.urgent === 1 ? "urgente" : "urgentes"}`}
           </p>
         </StatCard>

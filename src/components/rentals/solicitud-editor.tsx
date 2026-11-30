@@ -28,8 +28,10 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogTrigger,
 } from "./responsive-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { todayAR } from "@/lib/rental-labels";
 import { Plus } from "lucide-react";
-import { guardarSolicitud, ticketSolicitud } from "@/actions/solicitudes";
+import { guardarSolicitud, participantesSolicitud, ticketSolicitud } from "@/actions/solicitudes";
 import {
   estados,
   prioridades,
@@ -120,7 +122,16 @@ function ArchivoLocal({
     </Field>
   );
 }
+type Section = "avance" | "nota" | "elemento" | "presupuesto" | "gasto" | "seleccion";
+const labels: Record<Section,string> = {
+  avance: "Registrar avance", nota: "Agregar nota", elemento: "Agregar ítem",
+  presupuesto: "Cargar presupuesto", gasto: "Registrar gasto", seleccion: "Seleccionar presupuesto",
+};
 type Props = {
+  section?: Section;
+  workId?: string;
+  quoteId?: string;
+  defaults?: { amount?: string; provider?: string; payer?: string; currency?: string };
   slug?: string;
   contractId?: string;
   propertyId?: string;
@@ -131,17 +142,31 @@ function Editor({
   contractId,
   propertyId,
   id,
-  done,
+  done, section, workId, quoteId, defaults,
 }: { done?: () => void } & Props) {
   const router = useRouter(),
     form = useRef<HTMLFormElement>(null);
   const [files, setFiles] = useState<File[]>([]),
     [text, setText] = useState(""),
     [subject, setSubject] = useState(""),
-    [internal, setInternal] = useState(false);
+    [shared, setShared] = useState(false);
   const [property, setProperty] = useState(propertyId ?? ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [contract, setContract] = useState(contractId ?? "");
+  const operation = useRef("");
+  const [participants, setParticipants] = useState<{id:string; nombre:string}[]>([]);
+  const [requester, setRequester] = useState("");
+  useEffect(() => {
+    if (!contract || id || slug) return;
+    let active = true;
+    participantesSolicitud(contract).then(people => { if (active) setParticipants(people); })
+      .catch(() => { if (active) setParticipants([]); });
+    return () => { active = false; };
+  }, [contract, id, slug]);
+  const [kind, setKind] = useState<"presupuesto" | "gasto">("presupuesto");
+  const entrySection = section === "elemento" ? kind : section;
+  const financial = entrySection === "presupuesto" || entrySection === "gasto";
   async function submit(data: FormData) {
     if (busy) return;
     setBusy(true);
@@ -164,32 +189,39 @@ function Editor({
         if (!response.ok) throw Error("No se pudo subir " + file.name);
         attachments.push((await response.json()).id);
       }
+      operation.current ||= crypto.randomUUID();
       const body = {
+        operation_id: operation.current,
         body: text.trim(),
-        internal,
+        section: entrySection, work_id: workId, quote_id: quoteId, shared,
+        ...(section === "avance" ? { status: data.get("status") || undefined,
+          next_step:data.get("next_step") || undefined, follow_up:data.get("follow_up") || undefined } : {}),
+        ...(financial ? { amount: String(data.get("amount")).replace(",", "."), currency: data.get("currency"),
+          date: data.get("date"), provider: data.get("provider"), payer: data.get("payer") } : {}),
         attachments,
         ...(!id
           ? {
               title: subject,
               type: data.get("type"),
               priority: data.get("priority"),
-              requested_by_person_id: data.get("solicitante") || undefined,
+              requested_by_person_id: (requester === "otra" || !participants.length ? data.get("solicitante") : requester) || undefined,
               property_id: property || undefined,
-              contract_id: contractId || data.get("contract_id") || undefined,
+              contract_id: contract || undefined,
             }
           : {}),
       };
       const result = await guardarSolicitud(
         { slug },
         id ?? null,
-        "mensaje",
+        id ? "entrada" : "mensaje",
         body,
       );
       if (result.error) throw Error(result.error);
+      operation.current = "";
       setFiles([]);
       setText("");
-      setInternal(false);
-      toast.success(id ? "Mensaje enviado" : "Solicitud creada");
+      setShared(false);
+      toast.success(id ? "Registro guardado" : "Solicitud creada");
       done?.();
       if (!id)
         router.push(
@@ -207,7 +239,7 @@ function Editor({
   return (
     <form
       ref={form}
-      action={submit}
+      onSubmit={e => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
           e.preventDefault();
@@ -216,16 +248,28 @@ function Editor({
       }}
     >
       <FieldGroup>
+        {section === "elemento" && <Field>
+          <FieldLabel htmlFor="item-kind">Tipo de ítem</FieldLabel>
+          <NativeSelect id="item-kind" value={kind} onChange={e => setKind(e.target.value === "gasto" ? "gasto" : "presupuesto")}>
+            <NativeSelectOption value="presupuesto">Presupuesto</NativeSelectOption>
+            <NativeSelectOption value="gasto">Gasto directo</NativeSelectOption>
+          </NativeSelect>
+        </Field>}
         {!id && (
           <>
             {!contractId && !propertyId && (
-              <SearchPicker id="solicitud-propiedad" name="property_id" title="Propiedad" kind="managed" onSelect={setProperty} />
+              <SearchPicker id="solicitud-propiedad" name="property_id" title="Propiedad" kind="managed" optional onSelect={setProperty} />
             )}
             {!slug && !contractId && (
-              <SearchPicker id="solicitud-contrato" name="contract_id" title="Contrato (opcional)" kind="contrato" />
+              <SearchPicker id="solicitud-contrato" name="contract_id" title="Contrato (opcional)" kind="contrato" optional onSelect={value => { setContract(value); setParticipants([]); setRequester(""); }} />
             )}
-            {!slug && (
-              <SearchPicker id="solicitud-solicitante" name="solicitante" title="Pedido por (opcional)" kind="client" />
+            {!!participants.length && <Field><FieldLabel htmlFor="participante">Quién solicita</FieldLabel><NativeSelect id="participante" value={requester} onChange={e => setRequester(e.target.value)}>
+              <NativeSelectOption value="">Sin identificar</NativeSelectOption>
+              {participants.map((p,i) => <NativeSelectOption key={i} value={p.id}>{p.nombre} · {i ? "Propietario" : "Inquilino"}</NativeSelectOption>)}
+              <NativeSelectOption value="otra">Otra persona</NativeSelectOption>
+            </NativeSelect></Field>}
+            {!slug && (!participants.length || requester === "otra") && (
+              <SearchPicker id="solicitud-solicitante" name="solicitante" title="Pedido por (opcional)" kind="client" optional />
             )}
             <Field>
               <FieldLabel htmlFor="asunto">Asunto</FieldLabel>
@@ -257,16 +301,26 @@ function Editor({
           </>
         )}
         <Field>
-          <FieldLabel htmlFor="mensaje">Mensaje</FieldLabel>
+          <FieldLabel htmlFor="mensaje">{!id ? "Qué solicita el cliente" : section === "seleccion" ? "Motivo de la elección" : section === "avance" ? "Qué se hizo" : "Detalle"}</FieldLabel>
           <Textarea
-            id="mensaje"
+            required id="mensaje"
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={5000}
           />
         </Field>
+        {section === "avance" && <>
+          <Field><FieldLabel htmlFor="advance-status">Cambiar estado</FieldLabel><NativeSelect name="status" id="advance-status"><NativeSelectOption value="">Conservar estado</NativeSelectOption><Opciones values={estados}/></NativeSelect></Field>
+        </>}
+        {financial && <div className="grid gap-4 sm:grid-cols-2">
+          <Field><FieldLabel htmlFor="date">Fecha del {entrySection}</FieldLabel><Input type="date" id="date" name="date" required defaultValue={todayAR()} /></Field>
+          <Field><FieldLabel htmlFor="amount">Monto</FieldLabel><Input id="amount" name="amount" inputMode="decimal" required pattern="[0-9]{1,12}([.,][0-9]{1,2})?" defaultValue={defaults?.amount} /></Field>
+          <Field><FieldLabel htmlFor="currency">Moneda</FieldLabel><NativeSelect id="currency" name="currency" defaultValue={defaults?.currency ?? "ARS"}><Opciones values={{ARS:"ARS", USD:"USD"}} /></NativeSelect></Field>
+          <Field><FieldLabel htmlFor="provider">Proveedor</FieldLabel><Input id="provider" name="provider" required maxLength={160} defaultValue={defaults?.provider} /></Field>
+          <Field><FieldLabel htmlFor="payer">Quién asume el gasto</FieldLabel><NativeSelect id="payer" name="payer" defaultValue={defaults?.payer ?? "por_definir"}><Opciones values={{por_definir:"Por definir",inquilino:"Inquilino",propietario:"Propietario",inmobiliaria:"Inmobiliaria"}} /></NativeSelect></Field>
+        </div>}
         <Field>
-          <FieldLabel htmlFor="archivos">Adjuntar archivos</FieldLabel>
+          <FieldLabel htmlFor="archivos">{entrySection === "presupuesto" ? "Adjuntar presupuesto" : entrySection === "gasto" ? "Adjuntar comprobante" : id ? "Archivos de respaldo" : "Pruebas aportadas por el cliente"}</FieldLabel>
           <Input
             type="file"
             id="archivos"
@@ -296,14 +350,14 @@ function Editor({
             onRemove={() => setFiles(files.filter((_, i) => i !== index))}
           />
         ))}
-        {!slug && id && (
+        {section === "avance" && (
           <Field orientation="horizontal">
             <Switch
               id="nota-interna"
-              checked={internal}
-              onCheckedChange={setInternal}
+              checked={shared}
+              onCheckedChange={setShared}
             />
-            <FieldLabel htmlFor="nota-interna">Nota interna</FieldLabel>
+            <FieldLabel htmlFor="nota-interna">Compartir este avance y sus archivos en el portal</FieldLabel>
           </Field>
         )}
         {error && <FieldError>{error}</FieldError>}
@@ -311,10 +365,10 @@ function Editor({
           disabled={
             busy ||
             (!text.trim() && !files.length) ||
-            (!id && (!subject.trim() || (!property && !contractId)))
+            (!id && (!subject.trim() || (!property && !contract)))
           }
         >
-          {busy ? "Guardando…" : id ? "Enviar" : "Crear solicitud"}
+          {busy ? "Guardando…" : id ? "Guardar" : "Crear solicitud"}
         </Button>
       </FieldGroup>
     </form>
@@ -322,17 +376,24 @@ function Editor({
 }
 export function EditorSolicitud(props: Props & { className?: string }) {
   const [open, setOpen] = useState(false);
-  if (props.id) return <Editor {...props} />;
+  const label = props.section ? labels[props.section] : "Nueva solicitud";
+  if (props.section) return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogTrigger asChild><Button variant="outline"><Plus />{label}</Button></DialogTrigger>
+    <DialogContent aria-describedby={undefined} className="max-w-xl rounded-xl">
+      <DialogHeader><DialogTitle>{label}</DialogTitle></DialogHeader>
+      <Editor {...props} done={() => setOpen(false)} />
+    </DialogContent>
+  </Dialog>;
   // Formulario largo: sheet en escritorio y drawer en celular (plan §4.2).
   return (
     <ResponsiveDialog open={open} onOpenChange={setOpen} desktop="sheet">
       <ResponsiveDialogTrigger asChild>
-        <Button className={props.className}><Plus /> Nueva solicitud</Button>
+        <Button variant={props.section ? "outline" : "default"} className={props.className}><Plus /> {label}</Button>
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent>
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Nueva solicitud</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>Consulta, mantenimiento o reclamo de un alquiler.</ResponsiveDialogDescription>
+          <ResponsiveDialogTitle>{label}</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>{props.id ? "El registro guarda el autor, la fecha y sus adjuntos." : "Registrá el pedido y las pruebas recibidas."}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
           <Editor {...props} done={() => setOpen(false)} />
@@ -350,11 +411,13 @@ export function DatosSolicitud({
 }) {
   const router = useRouter(),
     [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   async function save(data: Record<string, unknown>) {
     setBusy(true);
     try {
       const r = await guardarSolicitud({}, item.id, "datos", data);
       if (r.error) throw Error(r.error);
+      setOpen(false);
       toast.success("Datos actualizados");
       router.refresh();
     } catch (e) {
@@ -363,104 +426,27 @@ export function DatosSolicitud({
       setBusy(false);
     }
   }
+  const [status,setStatus] = useState(item.status);
   return (
-    <FieldGroup>
-      <Field>
-        <FieldLabel htmlFor="estado">Estado</FieldLabel>
-        <NativeSelect
-          key={item.status}
-          disabled={busy}
-          id="estado"
-          defaultValue={item.status}
-          onChange={(e) => save({ status: e.target.value })}
-        >
-          <Opciones values={estados} />
-        </NativeSelect>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="prioridad-actual">Prioridad</FieldLabel>
-        <NativeSelect
-          disabled={busy}
-          id="prioridad-actual"
-          defaultValue={item.priority}
-          onChange={(e) => save({ priority: e.target.value })}
-        >
-          <Opciones values={prioridades} />
-        </NativeSelect>
-      </Field>
-      {users.length > 0 && (
-        <Field>
-          <FieldLabel htmlFor="responsable">Responsable</FieldLabel>
-          <NativeSelect
-            id="responsable"
-            disabled={busy}
-            defaultValue={item.assignee_user_id ?? ""}
-            onChange={(e) => save({ assignee_user_id: e.target.value || null })}
-          >
-            <NativeSelectOption value="">Sin asignar</NativeSelectOption>
-            {users.map((u) => (
-              <NativeSelectOption key={u.id} value={u.id}>
-                {u.nombre}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Field>
-      )}
-      <form
-        action={(d) =>
-          save({
-            provider_name: d.get("nombre"),
-            provider_phone: d.get("telefono"),
-            cost: d.get("costo") || null,
-            cost_currency: d.get("moneda"),
-            cost_payer: d.get("paga") || null,
-          })
-        }
-      >
-        <FieldGroup>
-          {(
-            [
-              ["nombre", "Proveedor", item.provider_name],
-              ["telefono", "Teléfono", item.provider_phone],
-              ["costo", "Costo", item.cost],
-            ] as const
-          ).map(([name, label, value]) => (
-            <Field key={name}>
-              <FieldLabel htmlFor={name}>{label}</FieldLabel>
-              <Input name={name} id={name} defaultValue={value ?? ""} />
-            </Field>
-          ))}
-          <NativeSelect
-            name="moneda"
-            aria-label="Moneda"
-            defaultValue={item.cost_currency ?? "ARS"}
-          >
-            <Opciones values={{ ARS: "ARS", USD: "USD" }} />
-          </NativeSelect>
-          <NativeSelect
-            name="paga"
-            aria-label="Quién paga"
-            defaultValue={item.cost_payer ?? ""}
-          >
-            <Opciones
-              values={{
-                "": "Quién paga",
-                inquilino: "Inquilino",
-                propietario: "Propietario",
-                inmobiliaria: "Inmobiliaria",
-              }}
-            />
-          </NativeSelect>
-          <Button disabled={busy} variant="outline">
-            Guardar datos
-          </Button>
-        </FieldGroup>
-      </form>
-      {item.status !== "resuelta" && (
-        <Button disabled={busy} onClick={() => save({ status: "resuelta" })}>
-          Marcar como resuelta
-        </Button>
-      )}
-    </FieldGroup>
+    <Dialog open={open} onOpenChange={value => {setStatus(item.status); setOpen(value);}}>
+      <DialogTrigger asChild><Button variant="outline">Editar estado y tarea</Button></DialogTrigger>
+      <DialogContent aria-describedby={undefined} className="rounded-xl"><DialogHeader><DialogTitle>Estado y tarea pendiente</DialogTitle></DialogHeader>
+    <form onSubmit={e => {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      void save({status, priority:data.get("priority"), next_step:data.get("next_step") || null,
+        follow_up:data.get("follow_up") || null, reason:data.get("reason") || undefined,
+        ...(users.length ? {assignee_user_id:data.get("assignee") || null} : {})});
+    }}>
+      <FieldGroup>
+        <Field><FieldLabel htmlFor="status">Estado</FieldLabel><NativeSelect id="status" value={status} onChange={e => setStatus(e.target.value as Solicitud["status"])}><Opciones values={estados}/></NativeSelect></Field>
+        {status !== item.status && ["resuelta","esperando_cliente"].includes(status) && <Field><FieldLabel htmlFor="reason">{status === "resuelta" ? "Resultado" : "Qué se está esperando"}</FieldLabel><Textarea name="reason" id="reason" required maxLength={2000}/></Field>}
+        <Field><FieldLabel htmlFor="priority">Prioridad</FieldLabel><NativeSelect id="priority" name="priority" defaultValue={item.priority}><Opciones values={prioridades}/></NativeSelect></Field>
+        {users.length > 0 && <Field><FieldLabel htmlFor="assignee">Responsable de gestión</FieldLabel><NativeSelect id="assignee" name="assignee" defaultValue={item.assignee_user_id ?? ""}><NativeSelectOption value="">Sin asignar</NativeSelectOption>{users.map(u => <NativeSelectOption key={u.id} value={u.id}>{u.nombre}</NativeSelectOption>)}</NativeSelect></Field>}
+        <Field><FieldLabel htmlFor="next_step">Tarea pendiente (opcional)</FieldLabel><Input id="next_step" placeholder="Ej. Confirmar la visita del plomero" name="next_step" maxLength={500} defaultValue={item.next_step ?? ""}/></Field>
+        <Field><FieldLabel htmlFor="follow_up">Fecha para retomar la solicitud</FieldLabel><Input type="date" id="follow_up" name="follow_up" defaultValue={item.follow_up ?? ""}/></Field>
+        <Button disabled={busy}>Guardar cambios</Button>
+      </FieldGroup>
+    </form></DialogContent></Dialog>
   );
 }
