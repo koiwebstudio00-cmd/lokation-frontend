@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ArrowUpRight, ImageOff, MapPin } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { imageUrl } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { ApiError, apiFetch, getCurrentUser } from "@/lib/api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -40,7 +43,7 @@ import { ACTIVITY_TYPES, adjustmentLabels, commissionLabels, estadoContratoBadge
 export const metadata = { title: "Alquiler — Cubiko AI" };
 
 type Detail = RentalContract & {
-  property: RentalContract["property"] & { direccion: string | null; administrationOnly: boolean };
+  property: RentalContract["property"] & { direccion: string | null; portada: string | null; administrationOnly: boolean };
   deposit: string | null;
   depositCurrency: string | null;
   owners: { person_id: string; nombre: string | null; percentage: string; capacity: string; contact: boolean }[];
@@ -371,7 +374,24 @@ export default async function ContractPage({
                 </CardEditor>
               }
             >
-              <Row label="Dirección">{contract.property.direccion ?? "Sin dirección"}</Row>
+              <Avatar className={contract.property.portada ? "aspect-[5/2] h-auto max-h-56 w-full rounded-lg" : "h-20 w-full rounded-lg"}>
+                {contract.property.portada && <AvatarImage src={imageUrl(contract.property.portada)}
+                  alt={`Foto de ${contract.property.titulo}`} className="rounded-lg object-cover" />}
+                <AvatarFallback className="gap-2 rounded-lg"><ImageOff className="size-4" /> Sin foto disponible</AvatarFallback>
+              </Avatar>
+              <Item size="sm" className="px-0 py-3 md:px-0">
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="break-words text-base">{contract.property.titulo}</ItemTitle>
+                  <ItemDescription className="flex items-start gap-1.5 break-words">
+                    <MapPin className="mt-0.5 size-4 shrink-0" /><span>{contract.property.direccion?.trim() || "Sin dirección"}</span>
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button asChild variant="outline" size="sm" className="min-h-11 md:min-h-8">
+                    <Link href={`/propiedades/${contract.property.id}`}>Abrir ficha de la propiedad <ArrowUpRight /></Link>
+                  </Button>
+                </ItemActions>
+              </Item>
               <ItemSeparator />
               <Row label="Responsable">{contract.responsible?.nombre ?? "—"}</Row>
               <ItemSeparator />
