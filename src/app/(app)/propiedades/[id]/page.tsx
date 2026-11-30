@@ -14,6 +14,7 @@ import { PropertyGallery } from "@/components/properties/property-gallery";
 import { PropertyMap } from "@/components/properties/property-map";
 import { SharePropertyButton } from "@/components/properties/share-property-button";
 import { getCurrentUser } from "@/lib/api";
+import { propertyInfo } from "@/actions/nuevo-alquiler";
 import { getProperty } from "@/lib/queries";
 import { formatPrice } from "@/lib/utils";
 import { etiquetaCampo } from "@/lib/completitud";
@@ -69,8 +70,9 @@ export default async function PropiedadPage({
   // Datos internos y mensaje para el grupo: solo admin y vendedores (la API
   // tampoco le manda los datos internos a community).
   const verInterno = esAdmin || me?.rol === "agente";
-  const puedeRegistrarAlquiler = (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
+  const puedeGestionarAlquiler = (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
     && (property.managed || property.operacion === "alquiler" || property.operacion === "ambos");
+  const alquiler = puedeGestionarAlquiler ? await propertyInfo(property.id) : null;
   const faltan = property.faltantes;
 
   const facts = [
@@ -194,9 +196,11 @@ export default async function PropiedadPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {puedeRegistrarAlquiler && (
+          {alquiler && !("error" in alquiler) && (
             <Button asChild>
-              <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}><KeyRound /> Registrar alquiler</Link>
+              {alquiler.activeContractId
+                ? <Link href={`/alquileres/contratos/${alquiler.activeContractId}`}><ClipboardList /> Ver contrato</Link>
+                : <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}><KeyRound /> Registrar alquiler</Link>}
             </Button>
           )}
           {!property.administrationOnly && property.estado !== "borrador" && <SharePropertyButton propertyId={property.id} />}
@@ -206,7 +210,11 @@ export default async function PropiedadPage({
 
       {puedeGestionar && (
         <div className="rounded-xl flex flex-wrap items-center gap-2 border bg-background p-3">
-          {property.managed && (me?.rol==="admin"||me?.rol==="agente") && <Button asChild variant="outline"><Link href={`/alquileres/propiedades/${id}`}>Ver alquiler</Link></Button>}
+          {alquiler && ("error" in alquiler || (property.managed && !alquiler.activeContractId)) && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/alquileres/contratos?propiedad=${id}&status=todos`}>Ver contratos de la propiedad</Link>
+            </Button>
+          )}
           <EstadoSelect propertyId={property.id} estado={property.estado} />
           {esAdmin && (
             <DestacarButton propertyId={property.id} destacada={property.destacada} />
