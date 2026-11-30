@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { cancelSettlement, createAdjustment, createSettlement, markSettlementPaid, type FinancialState } from "@/actions/rental-financials";
+import { cancelSettlement, createSettlement, markSettlementPaid, type FinancialState } from "@/actions/rental-financials";
 import type { RentalCharge } from "@/lib/rental-contracts";
 import { PAYMENT_METHODS, formatDay, formatMoney, methodLabel, parseAmount, periodo, type BadgeVariant } from "@/lib/rental-labels";
 import {
@@ -24,7 +24,6 @@ import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import type { TermsOverview } from "./contract-terms";
 import { DatePicker } from "./date-picker";
 import {
   ResponsiveDialog,
@@ -74,57 +73,6 @@ function withAmounts(form: FormData, names: string[]) {
     form.set(name, value);
   }
   return null;
-}
-
-export function AdjustmentForm({ contractId, terms, onDone }: { contractId: string; terms: TermsOverview; onDone?: () => void }) {
-  const [state, action, pending] = useToastAction(async (prev, form) => {
-    const invalid = withAmounts(form, ["amount"]);
-    return invalid ? { error: invalid } : createAdjustment(contractId, prev, form);
-  }, onDone);
-  return (
-    <form action={action} className="contents">
-      <ResponsiveDialogBody>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="ajuste-periodo">Desde el mes</FieldLabel>
-            <Input id="ajuste-periodo" name="effective_period" type="month" required defaultValue={terms.nextAdjustmentPeriod?.slice(0, 7)} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="ajuste-importe">Nuevo alquiler mensual</FieldLabel>
-            <Input id="ajuste-importe" name="amount" inputMode="decimal" required className="tabular-nums"
-              defaultValue={terms.suggestedAmount ? Number(terms.suggestedAmount).toLocaleString("es-AR", { minimumFractionDigits: 2 }) : ""} />
-            {terms.suggestedAmount && <FieldDescription>Sugerido según las condiciones vigentes.</FieldDescription>}
-          </Field>
-          <Field data-invalid={Boolean(state.error) || undefined}>
-            <FieldLabel htmlFor="ajuste-motivo">Motivo</FieldLabel>
-            <Textarea id="ajuste-motivo" name="reason" required minLength={5} maxLength={500} />
-            {state.error && <FieldError>{state.error}</FieldError>}
-          </Field>
-        </FieldGroup>
-      </ResponsiveDialogBody>
-      <ResponsiveDialogFooter>
-        <ResponsiveDialogClose asChild><Button type="button" variant="outline">Cancelar</Button></ResponsiveDialogClose>
-        <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Registrar ajuste"}</Button>
-      </ResponsiveDialogFooter>
-    </form>
-  );
-}
-
-/** Botón «Aplicar ajuste» con su diálogo. */
-export function AdjustmentDialog({ contractId, terms, defaultOpen = false }: { contractId: string; terms: TermsOverview; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen}>
-      <ResponsiveDialogTrigger asChild><Button variant="outline">Aplicar ajuste</Button></ResponsiveDialogTrigger>
-      <ResponsiveDialogContent>
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Aplicar ajuste</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>Confirmá el período y el nuevo alquiler.</ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
-        <AdjustmentForm contractId={contractId} terms={terms} onDone={() => setOpen(false)} />
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
-  );
 }
 
 function SettlementForm({ contractId, charge, onDone }: { contractId: string; charge: RentalCharge; onDone: () => void }) {
@@ -292,7 +240,7 @@ export function RentalFinancials({ contractId, charges, settlements }: {
   contractId: string; charges: RentalCharge[]; settlements: RentalSettlement[];
 }) {
   const active = new Set(settlements.filter((s) => s.status !== "cancelada").map((s) => s.chargeId));
-  const ready = charges.filter((c) => Number(c.balance) <= 0 && !active.has(c.id));
+  const ready = charges.filter((c) => c.concept?.trim().toLowerCase() !== "expensas" && Number(c.balance) <= 0 && !active.has(c.id));
   return (
     <Card className="min-w-0">
       <CardHeader>

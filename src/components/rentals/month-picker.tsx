@@ -20,11 +20,12 @@ export function formatMonth(value: string) {
   return /^\d{4}-\d{2}$/.test(value) ? LONG.format(new Date(`${value}-01T12:00:00Z`)) : value;
 }
 
-export function MonthPicker({ id, value, onValueChange, minMonth, placeholder = "Elegí un mes", className, ...aria }: {
+export function MonthPicker({ id, value, onValueChange, minMonth, maxMonth, placeholder = "Elegí un mes", className, ...aria }: {
   id?: string;
   value: string;
   onValueChange: (value: string) => void;
   minMonth?: string;
+  maxMonth?: string;
   placeholder?: string;
   className?: string;
   "aria-invalid"?: boolean;
@@ -50,7 +51,7 @@ export function MonthPicker({ id, value, onValueChange, minMonth, placeholder = 
             <ChevronLeft />
           </Button>
           <span className="text-sm font-medium tabular-nums">{year}</span>
-          <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Año siguiente" onClick={() => setYear(year + 1)}>
+          <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Año siguiente" disabled={!!maxMonth && year >= Number(maxMonth.slice(0, 4))} onClick={() => setYear(year + 1)}>
             <ChevronRight />
           </Button>
         </div>
@@ -60,7 +61,7 @@ export function MonthPicker({ id, value, onValueChange, minMonth, placeholder = 
             const selected = month === value;
             return (
               <Button key={month} type="button" size="sm" variant={selected ? "default" : "ghost"}
-                disabled={Boolean(minMonth) && month < minMonth!} aria-pressed={selected}
+                disabled={(!!minMonth && month < minMonth) || (!!maxMonth && month > maxMonth)} aria-pressed={selected}
                 onClick={() => { onValueChange(month); setOpen(false); }}>
                 {label}
               </Button>

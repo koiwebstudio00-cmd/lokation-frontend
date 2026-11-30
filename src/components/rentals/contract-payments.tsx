@@ -60,7 +60,7 @@ function ExtraCharge({ contractId, currency }: { contractId: string; currency: s
       <ResponsiveDialogContent>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Agregar concepto extra</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>Un gasto adicional del período (por ejemplo, expensas o una reparación a cargo del inquilino).</ResponsiveDialogDescription>
+          <ResponsiveDialogDescription>Un gasto puntual, como una reparación a cargo del inquilino.</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <form action={action} className="contents">
           <ResponsiveDialogBody>
@@ -159,8 +159,8 @@ function Period({ charge, batches, onOpenBatch }: { charge: Charge; batches: Map
   );
 }
 
-export function ContractPayments({ contractId, status, currency, charges, batches }: {
-  contractId: string; status: string; currency: string; charges: Charge[]; batches: Received[];
+export function ContractPayments({ contractId, status, currency, charges, batches, expensesAction }: {
+  contractId: string; status: string; currency: string; charges: Charge[]; batches: Received[]; expensesAction?: React.ReactNode;
 }) {
   const byId = new Map(batches.map((b) => [b.id, b]));
   const [openBatch, setOpenBatch] = useState<string | null>(null);
@@ -173,6 +173,7 @@ export function ContractPayments({ contractId, status, currency, charges, batche
           <CardDescription>Desplegá un período para ver sus cobros. No se emiten recibos: el respaldo es el comprobante.</CardDescription>
         </div>
         <div className="flex flex-wrap gap-2">
+          {expensesAction}
           {status === "vigente" && <ExtraCharge contractId={contractId} currency={currency} />}
           {status !== "borrador" && <CollectDialog contractId={contractId} variant="outline" className="h-9 max-md:hidden" />}
         </div>

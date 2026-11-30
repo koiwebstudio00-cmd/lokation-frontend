@@ -55,9 +55,9 @@ export default async function PortalContractPage({ params, searchParams }: { par
         Desde {contractDate(item.effectivePeriod)} · {contract.currency} {contractAmount(item.amount)} · {item.reason}
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Sin ajustes registrados.</p>}
     </Section>}
-    {section === "pagos" && <><Section title={role === "inquilino" ? "Cargos y pagos informados" : "Cargos de alquiler"}>
+    {section === "pagos" && <><Section title={role === "inquilino" ? "Cargos y pagos informados" : "Cargos del contrato"}>
       {charges.length ? <ul className="divide-y text-sm">{charges.map((item) => <li key={item.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
-        <strong>{contractDate(item.period)} · {item.currency} {contractAmount(item.amount)}</strong>
+        <strong>{item.concept === "alquiler" ? "Alquiler" : item.concept} · {contractDate(item.period)} · {item.currency} {contractAmount(item.amount)}</strong>
         <p>Vence {contractDate(item.dueDate)}</p>
         {role === "inquilino" && <p className="font-medium">Saldo registrado: {item.currency} {contractAmount(Math.max(0, Number(item.amount) - item.payments.reduce((sum, payment) => sum + Number(payment.amount), 0)).toFixed(2))}</p>}
         {role === "inquilino" && <div role="meter" aria-label={`Porcentaje pagado del cargo de ${contractDate(item.period)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(item.amount) > 0 ? Math.min(100, Math.round(item.payments.reduce((sum, payment) => sum + Number(payment.amount), 0) / Number(item.amount) * 100)) : 0} className="my-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Number(item.amount) > 0 ? Math.min(100, item.payments.reduce((sum, payment) => sum + Number(payment.amount), 0) / Number(item.amount) * 100) : 0}%` }} /></div>}

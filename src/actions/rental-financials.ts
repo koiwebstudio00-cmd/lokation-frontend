@@ -31,6 +31,15 @@ export async function createAdjustment(contractId: string, _state: FinancialStat
   return submit(contractId, `/v1/rental-contracts/${contractId}/adjustments`, parsed.data, "Ajuste registrado.");
 }
 
+export async function saveBuildingExpenses(contractId: string, _state: FinancialState, form: FormData): Promise<FinancialState> {
+  if (!uuid.safeParse(contractId).success) return { error: "Contrato inválido." };
+  const parsed = z.object({ period: month, amount: money, expected_amount: money.nullable() }).safeParse({
+    period: form.get("period"), amount: form.get("amount"), expected_amount: form.get("expected_amount") || null
+  });
+  if (!parsed.success) return { error: "Revisá el mes y el importe de las expensas." };
+  return submit(contractId, `/v1/rental-contracts/${contractId}/building-expenses`, parsed.data, "Expensas del mes guardadas.");
+}
+
 export async function createSettlement(contractId: string, chargeId: string,
   _state: FinancialState, form: FormData): Promise<FinancialState> {
   if (![contractId, chargeId].every((id) => uuid.safeParse(id).success)) return { error: "Cargo inválido." };

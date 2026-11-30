@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { AdjustmentDialog } from "./financials";
 
 export type ContractTerms = { id: string; effectivePeriod: string; commissionRate: string; commissionBasis: string;
   adjustmentMethod: string; frequencyMonths: number | null; firstAdjustmentPeriod: string | null;
   fixedPercent: string | null; note: string; createdAt: string };
 export type TermsOverview = { versions: ContractTerms[]; applicable: ContractTerms | null; nextAdjustmentPeriod: string | null;
+  firstOpenRentMonth: string; nextScheduledAdjustment: { effectivePeriod: string; amount: string } | null;
   suggestedAmount: string | null; currentPeriod: string; overdue: boolean; status: string };
 
 const percent = (value: string) => `${Number(value).toLocaleString("es-AR")} %`;
@@ -100,8 +100,8 @@ function TermsForm({ contractId, overview }: { contractId: string; overview: Ter
 }
 
 /** Contenido de «Editar» en la tarjeta Contrato: condiciones vigentes, ajuste y nueva versión. */
-export function ContractTermsPanel({ contractId, overview, currency, openAdjustment = false }: {
-  contractId: string; overview: TermsOverview; currency: string; openAdjustment?: boolean;
+export function ContractTermsPanel({ contractId, overview, currency }: {
+  contractId: string; overview: TermsOverview; currency: string;
 }) {
   const current = overview.applicable;
   const closed = overview.status === "finalizado" || overview.status === "rescindido";
@@ -136,7 +136,6 @@ export function ContractTermsPanel({ contractId, overview, currency, openAdjustm
         </Item>
       </ItemGroup>
 
-      {overview.status === "vigente" && <AdjustmentDialog contractId={contractId} terms={overview} defaultOpen={openAdjustment} />}
 
       {!closed && <TermsForm contractId={contractId} overview={overview} />}
 

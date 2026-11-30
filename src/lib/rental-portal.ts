@@ -11,7 +11,7 @@ export type PortalContract = { id: string; status: string; startDate: string; en
   monthlyRent: string; currency: string; dueDay: number; property: { titulo: string } };
 export type PortalDetail = { contract: PortalContract & { owner: { nombre: string };
   tenantPerson: { nombre: string }; property: { id: string; titulo: string } }; role: "inquilino" | "propietario";
-  charges: { id: string; period: string; dueDate: string; amount: string; currency: string;
+  charges: { id: string; concept: string; period: string; dueDate: string; amount: string; currency: string;
     payments: { amount: string; paidAt: string; method: string; reference: string | null }[] }[];
   adjustments: { id: string; effectivePeriod: string; amount: string; reason: string }[];
   settlements: { id: string; net: string; gross: string; commission: string; expenses: string;

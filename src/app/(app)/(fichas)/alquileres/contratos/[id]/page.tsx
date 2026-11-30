@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
 import { CardEditor } from "@/components/rentals/card-editor";
 import type { RentalCharge } from "@/lib/rental-contracts";
+import { MonthlyAmountDialog, type BuildingExpense } from "@/components/rentals/monthly-amount-dialog";
 import { ContractPayments } from "@/components/rentals/contract-payments";
 import type { Received } from "@/components/rentals/payment-detail";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
@@ -121,7 +122,7 @@ export default async function ContractPage({
   const rent = contract.currentRent ?? contract.monthlyRent;
   const summary = tab === "resumen";
 
-  const [charges, terms, settlements, batches, services, team, fees, payers, dossier, documents, portal] = await Promise.all([
+  const [charges, terms, settlements, batches, services, team, fees, payers, dossier, documents, portal, expenses] = await Promise.all([
     summary || tab === "pagos"
       ? apiFetch<{ data: RentalCharge[]; meta: { page: number; total: number; limit: number } }>(`/v1/rental-contracts/${id}/charges`, { query: { page: tab === "pagos" ? page : 1 } })
       : null,
@@ -149,6 +150,8 @@ export default async function ContractPage({
           return { id: person.id, nombre: person.nombre, email: profile.person.email, ...state };
         })).catch(() => null)
       : null,
+    (summary || tab === "pagos") && contract.status === "vigente"
+      ? apiFetch<{ data: BuildingExpense[] }>(`/v1/rental-contracts/${id}/building-expenses`) : null,
   ]);
   const [history, previous] = tab === "historial"
     ? await Promise.all([
@@ -162,6 +165,12 @@ export default async function ContractPage({
       ])
     : [null, null];
 
+  const month = today.slice(0, 7);
+  const startMonth = contract.startDate.slice(0, 7);
+  const maxMonth = contract.endDate.slice(0, 7);
+  const expenseAction = expenses && <MonthlyAmountDialog kind="expenses" contractId={id} currency={contract.currency}
+    entries={expenses.data} minMonth={month > startMonth ? month : startMonth} maxMonth={maxMonth} />;
+  const monthlyExpenses = expenses?.data.filter((item) => item.period.startsWith(month)) ?? [];
   const actions: ContractActionsProps = {
     id, status: contract.status, deleted: Boolean(contract.deletedAt), endDate: contract.endDate,
     terminationDate: contract.terminationDate ?? null, currency: contract.currency, balance, admin, canRemove,
@@ -252,8 +261,8 @@ export default async function ContractPage({
               editor={contract.status === "borrador" && !contract.deletedAt ? (
                 <Button asChild variant="ghost" size="sm" className="-my-1 h-11 md:h-8"><Link href={`${base}/editar`}>Editar</Link></Button>
               ) : terms && contract.status === "vigente" ? (
-                <CardEditor param="condiciones" title="Actualización y comisión" description="Las condiciones nuevas rigen desde el período que elijas.">
-                  <ContractTermsPanel contractId={id} overview={terms} currency={contract.currency} openAdjustment={query.ajustar === "1"} />
+                <CardEditor param={query.ajustar === "1" ? undefined : "condiciones"} title="Actualización y comisión" description="Las condiciones nuevas rigen desde el período que elijas.">
+                  <ContractTermsPanel contractId={id} overview={terms} currency={contract.currency} />
                 </CardEditor>
               ) : null}
             >
@@ -268,6 +277,24 @@ export default async function ContractPage({
                 {contract.currentRentSince && <span className="text-muted-foreground"> · desde {periodo(contract.currentRentSince)}</span>}
               </Row>
               <ItemSeparator />
+              {terms && contract.status === "vigente" && <>
+                {terms.nextScheduledAdjustment && terms.nextScheduledAdjustment.effectivePeriod.slice(0, 7) > month && (
+                  <Row label="Alquiler programado">{formatMoney(contract.currency, terms.nextScheduledAdjustment.amount)} desde {periodo(terms.nextScheduledAdjustment.effectivePeriod)}</Row>
+                )}
+                <div className="py-2"><MonthlyAmountDialog kind="rent" contractId={id} currency={contract.currency}
+                  current={rent} minMonth={terms.firstOpenRentMonth} maxMonth={maxMonth}
+                  suggestedMonth={terms.nextAdjustmentPeriod?.slice(0, 7)} suggestedAmount={terms.suggestedAmount}
+                  defaultOpen={query.ajustar === "1"} />
+                  {terms.firstOpenRentMonth > maxMonth && <CardDescription>No quedan meses disponibles para ajustar.</CardDescription>}
+                </div>
+                <ItemSeparator />
+              </>}
+              {expenseAction && <>
+                <Row label={`Expensas de ${periodo(today)}`}>
+                  {monthlyExpenses.length ? formatMoney(contract.currency, monthlyExpenses.reduce((sum, e) => sum + Number(e.amount), 0).toFixed(2)) : "Pendientes de informar"}
+                </Row>
+                <div className="pb-2">{expenseAction}</div><ItemSeparator />
+              </>}
               <Row label="Día de vencimiento">{contract.dueDay}</Row>
               <ItemSeparator />
               <Row label="Depósito">{contract.deposit ? <span className="tabular-nums">{formatMoney(contract.depositCurrency ?? contract.currency, contract.deposit)}</span> : "Sin depósito"}</Row>
@@ -409,7 +436,7 @@ export default async function ContractPage({
 
       {tab === "pagos" && charges && settlements && batches && (
         <div className="min-w-0 space-y-6">
-          <ContractPayments contractId={id} status={contract.status} currency={contract.currency} charges={charges.data} batches={batches.data} />
+          <ContractPayments contractId={id} status={contract.status} currency={contract.currency} charges={charges.data} batches={batches.data} expensesAction={expenseAction} />
           <Pager meta={charges.meta} query={{ tab: "pagos" }} path={base} />
           <RentalFinancials contractId={id} charges={charges.data} settlements={settlements.data} />
         </div>

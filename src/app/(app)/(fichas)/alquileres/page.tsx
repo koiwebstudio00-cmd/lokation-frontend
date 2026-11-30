@@ -94,7 +94,7 @@ function TodoAction({ item }: { item: Todo }) {
     case "cobro":
       return <CollectDialog contractId={item.contractId!} chargeId={item.id} label="Cobrar" variant="outline" size="sm" />;
     case "ajuste":
-      return link(`${contract}?editar=condiciones&ajustar=1`, "Aplicar ajuste");
+      return link(`${contract}?ajustar=1`, "Actualizar alquiler");
     case "vencimiento":
       return link(`${contract}?accion=renovar`, "Renovar");
     case "pago_propietario":
