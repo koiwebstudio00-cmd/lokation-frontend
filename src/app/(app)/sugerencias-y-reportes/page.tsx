@@ -1,12 +1,68 @@
-import {Suspense} from 'react';
-import {getFeedbackList} from '@/lib/queries';
-import {FeedbackFilters} from '@/components/feedback/feedback-filters';
-import {FeedbackFeed} from '@/components/feedback/feedback-feed';
-import {NewFeedbackPost} from '@/components/feedback/new-post';
-import {Pagination} from '@/components/pagination';
-export const metadata={title:'Sugerencias y reportes — Cubiko AI'};
-export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
- const params=await searchParams;
- const result=await getFeedbackList({...params,pagina:Math.max(1,Math.floor(Number(params.pagina)||1))});
- return <div className="mx-auto max-w-3xl space-y-6"><header className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-semibold">Sugerencias y reportes</h1><p className="mt-1 text-sm text-muted-foreground">Ideas, problemas y respuestas de toda la comunidad de Cubiko.</p></div><NewFeedbackPost/></header><Suspense><FeedbackFilters/></Suspense>{result.items.length?<FeedbackFeed items={result.items}/>:<div className="border-y py-14 text-center"><p className="font-medium">No hay publicaciones para mostrar</p><p className="mt-2 text-sm text-muted-foreground">Creá una publicación o probá otros filtros.</p></div>}<Pagination page={result.page} count={result.count} basePath="/sugerencias-y-reportes" searchParams={params}/></div>;
+import { Suspense } from "react";
+import { MessagesSquare } from "lucide-react";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { FeedbackFeed } from "@/components/feedback/feedback-feed";
+import { FeedbackFilters } from "@/components/feedback/feedback-filters";
+import { NuevaPublicacion } from "@/components/feedback/nueva-publicacion";
+import { Pagination } from "@/components/pagination";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { getFeedbackList } from "@/lib/queries";
+import { TIPOS_FEEDBACK, type FeedbackTipo } from "@/lib/types";
+
+export const metadata = { title: "Sugerencias y reportes — Cubiko AI" };
+
+type SearchParams = Promise<Record<string, string | undefined>>;
+
+export default async function SugerenciasPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const { items, count, page } = await getFeedbackList({
+    tipo: params.tipo,
+    estado: params.estado,
+    q: params.q,
+    pagina: Math.max(1, Math.floor(Number(params.pagina) || 1)),
+  });
+  const filtrando = Boolean(params.tipo || params.estado || params.q);
+  // `?publicar=sugerencia` abre la caja con ese tipo (accesos del menú).
+  const publicar = TIPOS_FEEDBACK.find((t) => t.value === params.publicar)?.value as FeedbackTipo | undefined;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold">Sugerencias y reportes</h1>
+          <p className="text-sm text-muted-foreground">
+            Errores, problemas e ideas para el equipo de soporte. Lo ve tu inmobiliaria y soporte te responde acá.
+          </p>
+        </div>
+        <Suspense>
+          <NuevaPublicacion key={publicar ?? "cerrada"} inicial={publicar} />
+        </Suspense>
+      </div>
+
+      <Suspense>
+        <FeedbackFilters />
+      </Suspense>
+
+      {items.length === 0 ? (
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MessagesSquare />
+            </EmptyMedia>
+            <EmptyTitle>{filtrando ? "No hay nada con esos filtros" : "Todavía no hay publicaciones"}</EmptyTitle>
+            <EmptyDescription>
+              {filtrando
+                ? "Probá con otro filtro o limpiá la búsqueda."
+                : "Si algo no anda o se te ocurre una mejora, tocá «Nueva publicación»."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <FeedbackFeed items={items} now={new Date()} />
+      )}
+
+      <Pagination page={page} count={count} basePath="/sugerencias-y-reportes" searchParams={params} />
+      <AutoRefresh />
+    </div>
+  );
 }

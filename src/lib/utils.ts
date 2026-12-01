@@ -60,3 +60,14 @@ export function formatDateTime(iso: string) {
     minute: "2-digit",
   }).format(new Date(iso));
 }
+
+/** "hace 5 min", "hace 3 h", "ayer" y, después, la fecha. */
+export function formatRelative(iso: string, now: Date = new Date()) {
+  const min = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (min < 1) return "recién";
+  if (min < 60) return `hace ${min} min`;
+  const horas = Math.floor(min / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  if (horas < 48) return "ayer";
+  return formatDate(iso);
+}

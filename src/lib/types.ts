@@ -723,9 +723,9 @@ export const ROLES: { value: "admin" | "agente" | "community"; label: string }[]
   { value: "community", label: "Community" },
 ];
 
-// ── Feedback: sugerencias y reportes de error del panel ──────────────────────
+// ── Sugerencias y reportes: canal de soporte con Koi ────────────────────────
 
-export type FeedbackTipo = "sugerencia" | "error";
+export type FeedbackTipo = "error" | "problema" | "sugerencia";
 export type FeedbackEstado = "nuevo" | "en_revision" | "planificada" | "resuelta" | "descartada";
 
 export type FeedbackAutor = { id: string; nombre: string };
@@ -740,16 +740,29 @@ export type FeedbackItem = {
   autor: FeedbackAutor | null;
   adjuntos_count: number;
   comentarios_count: number;
+  /** Cuándo llegó la última respuesta del hilo (null si no tiene). */
+  ultima_respuesta_at: string | null;
   created_at: string;
   updated_at: string;
 };
+
+export const TIPOS_FEEDBACK: { value: FeedbackTipo; label: string; ayuda: string }[] = [
+  { value: "error", label: "Error", ayuda: "Algo del sistema no funciona como debería." },
+  { value: "problema", label: "Problema", ayuda: "Algo te traba o no sabés cómo hacerlo." },
+  { value: "sugerencia", label: "Sugerencia", ayuda: "Una idea para mejorar el sistema." },
+];
+
+/** Los errores y problemas aceptan capturas; las sugerencias no. */
+export const TIPOS_CON_ADJUNTOS: FeedbackTipo[] = ["error", "problema"];
 
 export type FeedbackAdjunto = { id: string; url: string; orden: number };
 
 export type FeedbackComentario = {
   id: string;
   cuerpo: string;
-  autor: string | null;
+  /** "Soporte" (id "soporte") cuando responde Koi. */
+  autor: FeedbackAutor;
+  soporte: boolean;
   created_at: string;
 };
 

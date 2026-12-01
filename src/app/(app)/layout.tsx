@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Logo className="size-7" />
             <span className="truncate">Cubiko AI</span>
           </Link>
-          <div className="ml-auto flex shrink-0 items-center gap-1"><ThemeSwitcher />{me.rol !== "community" && <Notifications />}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-1"><ThemeSwitcher /><Notifications /></div>
         </header>
         <div className="mx-auto w-full min-w-0 p-4 sm:p-6 print:p-0">{children}</div>
       <MobileNav rol={me.rol} count={consultasSinTomar}/>

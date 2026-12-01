@@ -5,10 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { ESTADOS_FEEDBACK } from "@/lib/types";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ESTADOS_FEEDBACK, TIPOS_FEEDBACK } from "@/lib/types";
 
-/** Buscador + filtro por estado. El `tipo` lo fija la página, no es filtro acá. */
+const TODO = "todo";
+
+/** Pestañas por tipo, buscador y filtro por estado. Todo vive en la URL. */
 export function FeedbackFilters() {
   const router = useRouter();
   const pathname = usePathname();
@@ -18,9 +21,10 @@ export function FeedbackFilters() {
 
   function setParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set(key, value);
+    if (value && value !== TODO) params.set(key, value);
     else params.delete(key);
     params.delete("pagina");
+    params.delete("publicar");
     router.replace(`${pathname}?${params.toString()}`);
   }
 
@@ -35,42 +39,51 @@ export function FeedbackFilters() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  const hasFilters = ["q", "estado", "tipo"].some((k) => searchParams.get(k));
+  const hasFilters = ["q", "estado"].some((k) => searchParams.get(k));
+  const tipoActual = searchParams.get("tipo") ?? TODO;
 
   return (
-    <div className="space-y-2">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por título o descripción..."
-          className="pl-9"
-          aria-label="Buscar"
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Select aria-label="Tipo de publicación" value={searchParams.get("tipo")??""} onChange={e=>setParam("tipo",e.target.value)} className="h-9 text-sm"><option value="">Todos los tipos</option><option value="sugerencia">Sugerencias</option><option value="error">Problemas y errores</option></Select>
-        <Select
+    <div className="space-y-3">
+      <Tabs value={tipoActual} onValueChange={(v) => setParam("tipo", v)}>
+        <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
+          <TabsTrigger value={TODO}>Todo</TabsTrigger>
+          {TIPOS_FEEDBACK.map((t) => (
+            <TabsTrigger key={t.value} value={t.value}>
+              {t.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar por título o descripción..."
+            className="pl-9"
+            aria-label="Buscar"
+          />
+        </div>
+        <NativeSelect
           aria-label="Estado"
           value={searchParams.get("estado") ?? ""}
           onChange={(e) => setParam("estado", e.target.value)}
-          className="h-9 max-w-56 text-sm"
+          className="sm:w-48"
         >
-          <option value="">Todos los estados</option>
+          <NativeSelectOption value="">Todos los estados</NativeSelectOption>
           {ESTADOS_FEEDBACK.map((e) => (
-            <option key={e.value} value={e.value}>
+            <NativeSelectOption key={e.value} value={e.value}>
               {e.label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </Select>
+        </NativeSelect>
         {hasFilters && (
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               setQ("");
-              router.replace(pathname);
+              router.replace(tipoActual !== TODO ? `${pathname}?tipo=${tipoActual}` : pathname);
             }}
           >
             <X /> Limpiar

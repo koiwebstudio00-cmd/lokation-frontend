@@ -5,14 +5,21 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type { FeedbackEstado, FeedbackTipo } from "@/lib/types";
 
 /**
- * Acciones del módulo de feedback (sugerencias y reportes de error). El
- * navegador nunca habla con la API: pasa por estas Server Actions, que reenvían
- * la sesión. Los adjuntos usan el mismo flujo de 3 pasos que las fotos de
+ * Acciones de Sugerencias y reportes (canal de soporte con Koi). El navegador
+ * nunca habla con la API: pasa por estas Server Actions, que reenvían la
+ * sesión. Los adjuntos usan el mismo flujo de 3 pasos que las fotos de
  * propiedad (presign → PUT directo al almacenamiento de la API → confirm).
  */
 
+const BASE = "/sugerencias-y-reportes";
+
 function message(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
+}
+
+function revalidar(id?: string) {
+  revalidatePath(BASE);
+  if (id) revalidatePath(`${BASE}/${id}`);
 }
 
 export interface PresignedUpload {
@@ -38,39 +45,21 @@ export async function crearFeedback(input: {
         ...(input.user_agent ? { user_agent: input.user_agent } : {}),
       },
     });
-    revalidatePath("/sugerencias-y-reportes");
-    revalidatePath(input.tipo === "error" ? "/sugerencias-y-reportes/reportes" : "/sugerencias-y-reportes/sugerencias");
+    revalidar();
     return { id: item.id };
   } catch (error) {
-    return { error: message(error, "No pudimos guardar tu publicación. Probá de nuevo.") };
+    return { error: message(error, "No pudimos publicar. Probá de nuevo.") };
   }
 }
 
-export async function cambiarEstadoFeedback(
-  id: string,
-  estado: FeedbackEstado
-): Promise<string | null> {
+/** Solo quien publicó, y solo para darla por resuelta. El resto lo cambia Koi. */
+export async function marcarResuelta(id: string): Promise<string | null> {
   try {
-    await apiFetch(`/v1/feedback/${id}`, { method: "PATCH", body: { estado } });
+    await apiFetch(`/v1/feedback/${id}`, { method: "PATCH", body: { estado: "resuelta" satisfies FeedbackEstado } });
   } catch (error) {
     return message(error, "No se pudo cambiar el estado.");
   }
-  revalidatePath(`/sugerencias-y-reportes/${id}`);
-  revalidatePath("/sugerencias-y-reportes");
-  revalidatePath("/sugerencias-y-reportes/sugerencias");
-  revalidatePath("/sugerencias-y-reportes/reportes");
-  return null;
-}
-
-export async function borrarFeedback(id: string): Promise<string | null> {
-  try {
-    await apiFetch(`/v1/feedback/${id}`, { method: "DELETE" });
-  } catch (error) {
-    return message(error, "No se pudo eliminar.");
-  }
-  revalidatePath("/sugerencias-y-reportes");
-  revalidatePath("/sugerencias-y-reportes/sugerencias");
-  revalidatePath("/sugerencias-y-reportes/reportes");
+  revalidar(id);
   return null;
 }
 
@@ -78,14 +67,23 @@ export async function agregarComentario(id: string, cuerpo: string): Promise<str
   try {
     await apiFetch(`/v1/feedback/${id}/comentarios`, { method: "POST", body: { cuerpo } });
   } catch (error) {
-    return message(error, "No se pudo guardar el comentario.");
+    return message(error, "No se pudo enviar la respuesta.");
   }
-  revalidatePath(`/sugerencias-y-reportes/${id}`);
-  revalidatePath("/sugerencias-y-reportes");
+  revalidar(id);
   return null;
 }
 
-/** Pide `count` URLs firmadas para subir imágenes de un reporte. */
+export async function borrarComentario(comentarioId: string, feedbackId: string): Promise<string | null> {
+  try {
+    await apiFetch(`/v1/feedback/comentarios/${comentarioId}`, { method: "DELETE" });
+  } catch (error) {
+    return message(error, "No se pudo borrar la respuesta.");
+  }
+  revalidar(feedbackId);
+  return null;
+}
+
+/** Pide `count` URLs firmadas para subir capturas. */
 export async function presignAdjuntos(
   feedbackId: string,
   count: number
@@ -112,22 +110,19 @@ export async function confirmAdjuntos(
       `/v1/feedback/${feedbackId}/adjuntos/confirm`,
       { method: "POST", body: { keys } }
     );
-    revalidatePath(`/sugerencias-y-reportes/${feedbackId}`);
+    revalidar(feedbackId);
     return { ok: adjuntos.length };
   } catch (error) {
     return { ok: 0, error: message(error, "No pudimos guardar las imágenes.") };
   }
 }
 
-export async function borrarAdjunto(
-  adjuntoId: string,
-  feedbackId: string
-): Promise<string | null> {
+export async function borrarAdjunto(adjuntoId: string, feedbackId: string): Promise<string | null> {
   try {
     await apiFetch(`/v1/feedback/adjuntos/${adjuntoId}`, { method: "DELETE" });
   } catch (error) {
     return message(error, "No se pudo eliminar la imagen.");
   }
-  revalidatePath(`/sugerencias-y-reportes/${feedbackId}`);
+  revalidar(feedbackId);
   return null;
 }

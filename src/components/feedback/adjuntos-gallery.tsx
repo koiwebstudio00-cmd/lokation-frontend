@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { borrarAdjunto } from "@/actions/feedback";
+import { Button } from "@/components/ui/button";
 import type { FeedbackAdjunto } from "@/lib/types";
 
 /**
@@ -50,20 +51,22 @@ export function AdjuntosGallery({
               />
             </a>
             {puedeEliminar && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="icon-xs"
                 onClick={() => eliminar(a.id)}
                 disabled={pending}
                 aria-label="Eliminar imagen"
-                className="absolute right-1 top-1 flex size-6 items-center justify-center bg-background/90 opacity-0 transition-opacity group-hover:opacity-100"
+                className="absolute right-1 top-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
               >
-                <X className="size-4" />
-              </button>
+                <X />
+              </Button>
             )}
           </li>
         ))}
       </ul>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }
