@@ -59,11 +59,32 @@ export async function proxy(request: NextRequest) {
 
   const hasSession = request.cookies.has(ACCESS_COOKIE);
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const operationPath = /^\/conexiones-ia\/operaciones\/[0-9a-f-]{36}$/i;
+  const pendingOperation = request.cookies.get("mcp_operation")?.value;
 
   let response: NextResponse;
 
   if (!hasSession && !isPublic) {
     response = NextResponse.redirect(new URL("/ingresar", request.url));
+    const ticket = searchParams.get("solicitud");
+    if (operationPath.test(pathname)) {
+      response.cookies.set("mcp_operation", pathname, {
+        httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: 900,
+      });
+    }
+    if (pathname === "/conexiones-ia/autorizar" && ticket && ticket.length < 3500 && /^[\w.-]+$/.test(ticket)) {
+      response.cookies.set("mcp_consent", ticket, {
+        httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: 600,
+      });
+    }
+  } else if (hasSession && pathname === "/" && request.cookies.has("mcp_consent")) {
+    const consent = new URL("/conexiones-ia/autorizar", request.url);
+    consent.searchParams.set("solicitud", request.cookies.get("mcp_consent")!.value);
+    response = NextResponse.redirect(consent);
+    response.cookies.delete("mcp_consent");
+  } else if (hasSession && pathname === "/" && pendingOperation && operationPath.test(pendingOperation)) {
+    response = NextResponse.redirect(new URL(pendingOperation, request.url));
+    response.cookies.delete("mcp_operation");
   } else if (hasSession && isPublic && !searchParams.has("token")) {
     // Con sesión abierta no tiene sentido volver al login. La excepción es
     // llegar con un token en la URL: ahí el link (invitación o cambio de

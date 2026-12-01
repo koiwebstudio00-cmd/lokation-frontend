@@ -1,4 +1,6 @@
 import { KeyRound, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ApiKeyDialog } from "@/components/settings/api-key-dialog";
 import { RevokeApiKeyButton } from "@/components/settings/revoke-api-key-button";
@@ -27,7 +29,10 @@ export default async function ConfiguracionPage() {
             Las keys que usan el sitio público y el agente para comunicarse con el sistema.
           </p>
         </div>
-        <ApiKeyDialog scopes={scopes} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild><Link href="/conexiones-ia">Conexiones de IA</Link></Button>
+          <ApiKeyDialog scopes={scopes} />
+        </div>
       </div>
 
       <section className="rounded-xl border bg-background">
