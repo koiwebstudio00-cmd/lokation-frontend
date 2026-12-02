@@ -44,11 +44,10 @@ export function FeedbackFilters() {
 
   return (
     <div className="space-y-3">
-      <Tabs value={tipoActual} onValueChange={(v) => setParam("tipo", v)}>
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
-          <TabsTrigger value={TODO}>Todo</TabsTrigger>
-          {TIPOS_FEEDBACK.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
+      <Tabs value={tipoActual} onValueChange={(v) => setParam("tipo", v)} className="@container">
+        <TabsList aria-label="Tipo de publicación" className="grid w-full grid-cols-2 gap-1 group-data-[orientation=horizontal]/tabs:h-auto @min-[20rem]:grid-cols-4">
+          {[{ value: TODO, label: "Todo" }, ...TIPOS_FEEDBACK].map((t) => (
+            <TabsTrigger key={t.value} value={t.value} className="h-9 after:hidden">
               {t.label}
             </TabsTrigger>
           ))}

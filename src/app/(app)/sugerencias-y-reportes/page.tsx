@@ -26,7 +26,7 @@ export default async function SugerenciasPage({ searchParams }: { searchParams: 
   const publicar = TIPOS_FEEDBACK.find((t) => t.value === params.publicar)?.value as FeedbackTipo | undefined;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Sugerencias y reportes</h1>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, Copy, MessageSquareText } from "lucide-react";
+import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -44,7 +45,7 @@ export function MensajeGrupo({ mensaje }: { mensaje: string }) {
           </Button>
           <Button asChild size="sm" variant="secondary">
             <a href={`https://wa.me/?text=${encodeURIComponent(mensaje)}`} target="_blank" rel="noopener noreferrer">
-              Abrir WhatsApp
+              <WhatsappIcon /> Abrir WhatsApp
             </a>
           </Button>
         </div>

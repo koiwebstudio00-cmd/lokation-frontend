@@ -1,4 +1,5 @@
-import { Mail, MessageCircle, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
+import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { Button } from "@/components/ui/button";
 import { waLink } from "@/lib/utils";
 import { ItemActions } from "@/components/ui/item";
@@ -20,7 +21,7 @@ export function PersonContactActions({ name, contact }: { name: string; contact?
     <ItemActions className="flex-wrap gap-2">
       {whatsapp && <Button asChild variant="outline" size="sm" className="h-11 md:h-8">
         <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${name}`}>
-          <MessageCircle /> WhatsApp
+          <WhatsappIcon /> WhatsApp
         </a>
       </Button>}
       {phone && <Button asChild variant="outline" size="sm" className="h-11 md:h-8">

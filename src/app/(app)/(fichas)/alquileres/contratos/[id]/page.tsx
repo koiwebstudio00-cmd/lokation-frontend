@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, ImageOff, MapPin } from "lucide-react";
+import { ArrowUpRight, Building2, CalendarDays, ClipboardList, FileText, FolderOpen, History, ImageOff, LayoutList, MapPin, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { imageUrl } from "@/lib/utils";
 import { notFound } from "next/navigation";
@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActivityTimeline, type ActivityEntry } from "@/components/rentals/activity-timeline";
 import { PersonContactActions, type PersonContact } from "@/components/rentals/person-contact-actions";
@@ -55,7 +54,13 @@ type Detail = RentalContract & {
 };
 type PortalState = { pending: boolean; access: { active: boolean; account: { email: string } } | null };
 
-const TABS = { resumen: "Resumen", pagos: "Pagos", solicitudes: "Solicitudes", documentos: "Documentos", historial: "Historial" } as const;
+const TABS = {
+  resumen: { label: "Resumen", icon: LayoutList },
+  pagos: { label: "Pagos", icon: Wallet },
+  solicitudes: { label: "Solicitudes", icon: ClipboardList },
+  documentos: { label: "Documentos", icon: FolderOpen },
+  historial: { label: "Historial", icon: History },
+} as const;
 type Tab = keyof typeof TABS;
 
 function Row({ label, children, action }: { label: string; children: React.ReactNode; action?: React.ReactNode }) {
@@ -72,18 +77,26 @@ function Row({ label, children, action }: { label: string; children: React.React
   );
 }
 
-function ReadCard({ title, description, editor, children, wide = false }: { title: string; description?: string; editor?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
+function SectionTitle({ icon: Icon, tone, children }: { icon: LucideIcon; tone: string; children: React.ReactNode }) {
+  return <CardTitle className="flex items-center gap-2.5">
+    <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+      <Icon className="size-4" aria-hidden="true" />
+    </span>
+    {children}
+  </CardTitle>;
+}
+
+function ReadCard({ title, icon, tone, editor, children, wide = false }: {
+  title: string; icon: LucideIcon; tone: string; editor?: React.ReactNode; wide?: boolean; children: React.ReactNode;
+}) {
   return (
-    <Card className={wide ? "min-w-0 gap-2 md:col-span-2" : "min-w-0 gap-2"}>
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1.5">
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
-        </div>
+    <Card className={wide ? "col-span-full min-w-0" : "min-w-0"}>
+      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
+        <SectionTitle icon={icon} tone={tone}>{title}</SectionTitle>
         {editor}
       </CardHeader>
       <CardContent>
-        <ItemGroup className={wide ? "grid items-start gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-4" : undefined}>{children}</ItemGroup>
+        <ItemGroup className={wide ? "grid items-start gap-x-6 gap-y-1 @min-[32rem]/summary:grid-cols-2 @min-[56rem]/summary:grid-cols-4" : undefined}>{children}</ItemGroup>
       </CardContent>
     </Card>
   );
@@ -104,7 +117,7 @@ function Participant({ id, name, role, contact, portal }: {
       <ItemContent className="min-w-0">
         <ItemDescription>{role}</ItemDescription>
         <ItemTitle className="w-full flex-wrap break-words font-medium">
-          {id ? <Link href={`/alquileres/personas/${id}`} className="min-w-0 underline-offset-4 hover:underline">{name}</Link> : name}
+          {id ? <Link href={`/alquileres/personas/${id}`} className="min-w-0 wrap-anywhere underline-offset-4 hover:underline">{name}</Link> : name}
           {portal && <PortalBadge state={portal} />}
         </ItemTitle>
         <PersonContactActions name={name} contact={contact} />
@@ -256,26 +269,23 @@ export default async function ContractPage({
         </Alert>
       )}
 
-      <Tabs value={tab}>
-        <ScrollArea className="w-full whitespace-nowrap">
-          <TabsList className="w-max">
-            {(Object.entries(TABS) as [Tab, string][])
-              .filter(([key]) => key !== "documentos" || admin)
-              .map(([key, label]) => (
-                <TabsTrigger key={key} value={key} asChild className="min-h-9 px-3">
-                  <Link href={key === "resumen" ? base : `${base}?tab=${key}`} scroll={false}>{label}</Link>
-                </TabsTrigger>
-              ))}
-          </TabsList>
-          <ScrollBar orientation="horizontal" />
-        </ScrollArea>
+      <Tabs value={tab} className="min-w-0">
+        <TabsList aria-label="Secciones del contrato" className="max-w-full flex-wrap justify-start gap-1 group-data-[orientation=horizontal]/tabs:h-auto">
+          {Object.entries(TABS).filter(([key]) => key !== "documentos" || admin).map(([key, { label, icon: Icon }]) => (
+            <TabsTrigger key={key} value={key} asChild className="h-9 flex-auto px-3 after:hidden">
+              <Link href={key === "resumen" ? base : `${base}?tab=${key}`} scroll={false}>
+                <Icon aria-hidden="true" /> {label}
+              </Link>
+            </TabsTrigger>
+          ))}
+        </TabsList>
       </Tabs>
 
       {summary && (
-        <div className="space-y-6">
-          <div className="grid min-w-0 gap-6 md:grid-cols-2">
+        <div className="@container/summary space-y-6">
+          <div className="grid min-w-0 grid-cols-1 gap-4 @min-[52rem]/summary:grid-cols-2 @min-[52rem]/summary:gap-6">
             <ReadCard
-              title="Contrato" wide
+              title="Contrato" icon={FileText} tone="bg-primary/10 text-primary" wide
               editor={contract.status === "borrador" && !contract.deletedAt ? (
                 <Button asChild variant="ghost" size="sm" className="-my-1 h-11 md:h-8"><Link href={`${base}/editar`}>Editar</Link></Button>
               ) : terms && contract.status === "vigente" ? (
@@ -319,7 +329,7 @@ export default async function ContractPage({
             </ReadCard>
 
             <ReadCard
-              title="Personas"
+              title="Personas" icon={Users} tone="bg-status-info-bg text-status-info-fg"
               editor={
                 <CardEditor title="Personas del contrato" description="Quién paga, propietarios, garantes y acceso al portal.">
                   {payers && <PagadorContrato id={id} rows={payers.data} renter={contract.tenantPerson.nombre} />}
@@ -360,7 +370,7 @@ export default async function ContractPage({
             </ReadCard>
 
             <ReadCard
-              title="Propiedad"
+              title="Propiedad" icon={Building2} tone="bg-status-success-bg text-status-success-fg"
               editor={
                 <CardEditor title="Propiedad" description="Responsable, honorarios y servicios." param="propiedad">
                   {team && (
@@ -379,10 +389,10 @@ export default async function ContractPage({
                   alt={`Foto de ${contract.property.titulo}`} className="rounded-lg object-cover" />}
                 <AvatarFallback className="gap-2 rounded-lg"><ImageOff className="size-4" /> Sin foto disponible</AvatarFallback>
               </Avatar>
-              <Item size="sm" className="px-0 py-3 md:px-0">
-                <ItemContent className="min-w-0">
-                  <ItemTitle className="break-words text-base">{contract.property.titulo}</ItemTitle>
-                  <ItemDescription className="flex items-start gap-1.5 break-words">
+              <Item size="sm" className="flex-col items-start px-0 py-3">
+                <ItemContent className="w-full min-w-0">
+                  <ItemTitle className="block w-full wrap-anywhere text-base">{contract.property.titulo}</ItemTitle>
+                  <ItemDescription className="flex items-start gap-1.5 wrap-anywhere">
                     <MapPin className="mt-0.5 size-4 shrink-0" /><span>{contract.property.direccion?.trim() || "Sin dirección"}</span>
                   </ItemDescription>
                 </ItemContent>
@@ -411,7 +421,7 @@ export default async function ContractPage({
           <Card className="min-w-0">
             <CardHeader className="flex flex-row items-start justify-between gap-2">
               <div className="space-y-1.5">
-                <CardTitle>Últimos períodos</CardTitle>
+                <SectionTitle icon={CalendarDays} tone="bg-status-warning-bg text-status-warning-fg">Últimos períodos</SectionTitle>
                 <CardDescription>Cargos más recientes y su estado</CardDescription>
               </div>
               <Button asChild variant="ghost" size="sm" className="-my-1"><Link href={`${base}?tab=pagos`}>Ver pagos</Link></Button>
