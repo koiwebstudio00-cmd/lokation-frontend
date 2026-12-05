@@ -24,6 +24,17 @@ export async function loadVaultFiles(filters:Record<string,string>,folderId:stri
   }
 }
 
+export async function prepareVaultDownload(ids: string[], folderIds: string[]) {
+  try {
+    const { url } = await apiFetch<{ url: string }>("/v1/rental-documents/archive-ticket", {
+      query: { ids: ids.join(","), folderIds: folderIds.join(",") },
+    });
+    return { url };
+  } catch (error) {
+    return { error: error instanceof ApiError ? error.message : "No pudimos preparar la descarga. Intentá nuevamente." };
+  }
+}
+
 export async function batchVaultFiles(body:{ids:string[];folderIds?:string[];action:"move"|"trash"|"restore";folderId?:string|null;confirmAccessChange?:boolean}){
  try{
   await apiFetch('/v1/rental-documents/batch',{method:'POST',body});

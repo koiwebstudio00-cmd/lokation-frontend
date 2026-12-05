@@ -20,7 +20,7 @@ import {dossierLabels} from "@/lib/rental-dossiers";
 import {formatDate} from "@/lib/utils";
 import {Button} from "@/components/ui/button";
 import {VaultSearch} from "./vault-search";
-import {loadVaultFiles} from "@/actions/vault";
+import {loadVaultFiles,prepareVaultDownload} from "@/actions/vault";
 import {Label} from "@/components/ui/label";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table,TableHeader,TableHead,TableBody,TableRow,TableCell} from "@/components/ui/table";
@@ -61,12 +61,32 @@ export function VaultBrowser({files,folders,visibleFolders,users,admin,community
  function batchFor(ids:string[],action:VaultBatch["action"],folderId?:string|null){return {ids:ids.filter(id=>entries.some(e=>e.kind==="file"&&e.data.id===id)),folderIds:ids.filter(id=>entries.some(e=>e.kind==="folder"&&e.data.id===id)),action,...(folderId!==undefined?{folderId}:{})};}
  const selection=useVaultSelection(entries.map(e=>({id:e.data.id,folder:e.kind==="folder"})),admin&&!trash,id=>{const entry=entries.find(e=>e.data.id===id);if(entry)open(entry);},(ids,folder)=>setBatch(batchFor(ids,"move",folder)),files);
  const {selected}=selection;
+ const selectedEntries = entries.filter(entry => selected.includes(entry.data.id));
+ const singleFile = selectedEntries.length === 1 && selectedEntries[0].kind === "file" ? selectedEntries[0].data : null;
+ const [preparingDownload, startDownload] = useTransition();
+ const [downloadError, setDownloadError] = useState("");
+ function download(items: Entry[]) {
+  if (!items.length || preparingDownload) return;
+  setDownloadError("");
+  startDownload(async () => {
+   try {
+    const ids = items.filter(item => item.kind === "file").map(item => item.data.id);
+    const folderIds = items.filter(item => item.kind === "folder").map(item => item.data.id);
+    const result = await prepareVaultDownload(ids, folderIds);
+    if (result.url) window.location.assign(result.url);
+    else setDownloadError(result.error ?? "No pudimos preparar la descarga.");
+   } catch {
+    setDownloadError("No pudimos preparar la descarga. Intentá nuevamente.");
+   }
+  });
+ }
  function entryProps(entry:Entry){return {...selection.itemProps(entry.data.id),...(entry.kind==="folder"?selection.targetProps(entry.data.id):{})};}
  function actions(entry:Entry){
   if(entry.data.deletedAt)return [{label:"Restaurar",icon:FolderInput,run:()=>setBatch(batchFor([entry.data.id],"restore"))},{label:"Información",icon:Info,run:()=>setDetail(entry)},{label:"Actividad",icon:History,run:()=>setActivity({id:entry.data.id,name:name(entry)})}];
   const editable=admin||entry.data.canEdit;
-  const result:{label:string;icon:typeof Info;run?:()=>void;href?:string;danger?:boolean}[]=[{label:entry.kind==="folder"?"Abrir carpeta":"Ver archivo",icon:entry.kind==="folder"?Folder:FileText,run:()=>open(entry)}];
+  const result:{label:string;icon:typeof Info;run?:()=>void;href?:string;danger?:boolean;disabled?:boolean}[]=[{label:entry.kind==="folder"?"Abrir carpeta":"Ver archivo",icon:entry.kind==="folder"?Folder:FileText,run:()=>open(entry)}];
   if(entry.kind==="file")result.push({label:"Descargar",icon:Download,href:`/api/documentos/${entry.data.id}`});
+  else result.push({label:"Descargar carpeta",icon:Download,run:()=>download([entry]),disabled:preparingDownload});
   if(editable)result.push({label:"Cambiar nombre",icon:Pencil,run:()=>setEditing(entry)});
   if(admin)result.push({label:"Mover a…",icon:FolderInput,run:()=>setEditing(entry)},{label:"Administrar acceso",icon:Users,run:()=>setEditing(entry)});
   result.push({label:"Información",icon:Info,run:()=>setDetail(entry)});
@@ -75,8 +95,8 @@ export function VaultBrowser({files,folders,visibleFolders,users,admin,community
   if(admin&&entry.kind==="file")result.push({label:"Enviar a la papelera",icon:Trash2,run:()=>{setDeleteError("");setDeleting(entry.data);},danger:true});
   return result;
  }
- function menu(entry:Entry){return <DropdownMenu><DropdownMenuTrigger asChild><Button data-vault-menu variant="ghost" size="icon" aria-label={`Acciones de ${entry.kind==="folder"?entry.data.name:entry.data.title}`}><MoreVertical className="size-4"/></Button></DropdownMenuTrigger><DropdownMenuContent data-vault-menu align="end">{actions(entry).map(action=><DropdownMenuItem key={action.label} asChild={Boolean(action.href)} onSelect={action.run} className={action.danger?"text-destructive":""}>{action.href?<a href={action.href}><action.icon className="size-4"/>{action.label}</a>:<><action.icon className="size-4"/>{action.label}</>}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;}
- function context(entry:Entry,child:ReactNode){return <ContextMenu key={entry.data.id}><ContextMenuTrigger asChild>{child}</ContextMenuTrigger><ContextMenuContent data-vault-menu>{actions(entry).map(action=><ContextMenuItem key={action.label} asChild={Boolean(action.href)} onSelect={action.run} className={action.danger?"text-destructive":""}>{action.href?<a href={action.href}><action.icon/>{action.label}</a>:<><action.icon/>{action.label}</>}</ContextMenuItem>)}</ContextMenuContent></ContextMenu>;}
+ function menu(entry:Entry){return <DropdownMenu><DropdownMenuTrigger asChild><Button data-vault-menu variant="ghost" size="icon" aria-label={`Acciones de ${entry.kind==="folder"?entry.data.name:entry.data.title}`}><MoreVertical className="size-4"/></Button></DropdownMenuTrigger><DropdownMenuContent data-vault-menu align="end">{actions(entry).map(action=><DropdownMenuItem key={action.label} asChild={Boolean(action.href)} onSelect={action.run} disabled={action.disabled} className={action.danger?"text-destructive":""}>{action.href?<a href={action.href}><action.icon className="size-4"/>{action.label}</a>:<><action.icon className="size-4"/>{action.label}</>}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;}
+ function context(entry:Entry,child:ReactNode){return <ContextMenu key={entry.data.id}><ContextMenuTrigger asChild>{child}</ContextMenuTrigger><ContextMenuContent data-vault-menu>{actions(entry).map(action=><ContextMenuItem key={action.label} asChild={Boolean(action.href)} onSelect={action.run} disabled={action.disabled} className={action.danger?"text-destructive":""}>{action.href?<a href={action.href}><action.icon/>{action.label}</a>:<><action.icon/>{action.label}</>}</ContextMenuItem>)}</ContextMenuContent></ContextMenu>;}
  function icon(entry:Entry){const Icon=entry.kind==="folder"?Folder:entry.data.mimeType.startsWith("image/")?ImageIcon:FileText;return <Icon className="size-5 shrink-0 text-primary" aria-hidden/>;}
  function name(entry:Entry){return entry.kind==="folder"?entry.data.name:entry.data.title;}
  const filterLabels:Record<string,string>={q:"Búsqueda",kind:"Tipo",accessMode:"Acceso",modified:"Modificado",visibility:"Portal",dossierKind:"Legajo"};
@@ -97,7 +117,13 @@ export function VaultBrowser({files,folders,visibleFolders,users,admin,community
  </div>
  {active.length>0&&<div className="flex flex-wrap gap-2">{active.map(([key,label])=><Button key={key} variant="secondary" size="sm" className="rounded-full" onClick={()=>navigate({[key]:""})} aria-label={`Quitar filtro ${label}`}>{label}: {filterValues[filters[key]]??filters[key]}<X className="size-3"/></Button>)}<Button variant="ghost" size="sm" onClick={()=>navigate(Object.fromEntries(Object.keys(filterLabels).map(k=>[k,""])))}>Limpiar filtros</Button></div>}
  {filters.q&&<p className="text-xs text-muted-foreground">Búsqueda en todas las carpetas a las que tenés acceso.</p>}
- <div className="min-h-11">{selected.length>0&&<div role="toolbar" aria-label="Acciones de selección" className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-1"><Button variant="ghost" size="icon" aria-label="Cancelar selección" onClick={selection.clear}><X className="size-4"/></Button><span className="mr-3 text-sm">{selected.length} seleccionados</span>{admin&&(trash?<Button size="sm" variant="ghost" onClick={()=>setBatch(batchFor(selected,"restore"))}>Restaurar</Button>:<><Button size="sm" variant="ghost" onClick={()=>setBatch(batchFor(selected,"move"))}><FolderInput className="size-4"/>Mover</Button>{<Button size="sm" variant="ghost" onClick={()=>setBatch(batchFor(selected,"trash"))}><Trash2 className="size-4"/>Papelera</Button>}</>)}</div>}</div>
+ <div className="min-h-11">{selected.length>0&&<div role="toolbar" aria-label="Acciones de selección" className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-1"><Button variant="ghost" size="icon" aria-label="Cancelar selección" onClick={selection.clear}><X className="size-4"/></Button><span className="mr-3 text-sm">{selected.length} seleccionados</span>
+ {!trash&&(singleFile
+  ? <Button asChild size="sm" variant="ghost"><a href={`/api/documentos/${singleFile.id}`}><Download className="size-4"/>Descargar</a></Button>
+  : <Button size="sm" variant="ghost" disabled={preparingDownload} onClick={()=>download(selectedEntries)}><Download className="size-4"/>Descargar</Button>)}
+ {admin&&(trash?<Button size="sm" variant="ghost" onClick={()=>setBatch(batchFor(selected,"restore"))}>Restaurar</Button>:<><Button size="sm" variant="ghost" onClick={()=>setBatch(batchFor(selected,"move"))}><FolderInput className="size-4"/>Mover</Button>{<Button size="sm" variant="ghost" onClick={()=>setBatch(batchFor(selected,"trash"))}><Trash2 className="size-4"/>Papelera</Button>}</>)}</div>}</div>
+ {preparingDownload&&<p role="status" className="text-sm text-muted-foreground">Preparando descarga…</p>}
+ {downloadError&&<FieldError role="alert">{downloadError}</FieldError>}
  {trash&&<p className="text-sm text-muted-foreground">Las carpetas y sus archivos se eliminan definitivamente del almacenamiento a los 30 días de enviarlos a la papelera.</p>}
  {batch&&<VaultBatchDialog batch={batch} folders={activeFolders} onClose={()=>{setBatch(null);selection.clear();}}/>}
  <div {...selection.areaProps} aria-busy={pending} className="min-h-64 select-none pb-20">{selection.dragPreview&&<Card className="pointer-events-none fixed z-50 bg-popover px-3 py-2 text-sm shadow-lg" style={{left:selection.dragPreview.x,top:selection.dragPreview.y}}>{selection.dragPreview.count} elementos</Card>}{selection.box&&<div aria-hidden className="pointer-events-none fixed z-40 border border-primary bg-primary/15" style={selection.box}/>}{pending?<VaultSkeleton view={view}/>:!entries.length?<Card className="border-dashed py-16 text-center"><Folder className="mx-auto mb-3 size-10 text-muted-foreground"/><p className="font-medium">No hay archivos o carpetas para mostrar</p><p className="mt-1 text-sm text-muted-foreground">Probá otros filtros o agregá contenido si tenés permiso.</p></Card>:view==="grid"?<div className="space-y-6">{(["folder","file"] as const).map(kind=><div key={kind} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{entries.filter(entry=>entry.kind===kind).map(entry=>context(entry,<article {...entryProps(entry)} className={`min-w-0 rounded-xl border p-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected.includes(entry.data.id)?"border-primary bg-primary/15":"bg-muted/30 hover:bg-muted/60"} ${selection.dropTarget===entry.data.id?"ring-2 ring-primary":""}`}><div className="flex items-center gap-2"><Button type="button" variant="ghost" onClick={e=>{if(e.detail===0)open(entry);}} className="flex h-auto min-w-0 flex-1 justify-start items-center gap-2 rounded-md p-2 text-left focus-visible:outline focus-visible:outline-primary">{icon(entry)}<span className="truncate text-sm font-medium" title={name(entry)}>{name(entry)}</span></Button>{menu(entry)}</div>{entry.kind==="file"&&<><Button type="button" variant="ghost" aria-label={`Ver ${name(entry)}`} className="block h-auto w-full p-0 rounded-lg focus-visible:outline focus-visible:outline-primary" onClick={e=>{if(e.detail===0)open(entry);}}>{!trash?<Thumbnail file={entry.data}/>:<div className="flex h-40 items-center justify-center text-muted-foreground"><Trash2 className="size-10"/></div>}</Button><p className="px-2 pt-2 text-xs text-muted-foreground">{sizeLabel(entry.data.size)} · {formatDate(entry.data.updatedAt??entry.data.createdAt)}</p></>}</article>))}</div>)}</div>:<Table><TableHeader><TableRow><TableHead>Nombre</TableHead><TableHead className="hidden sm:table-cell">Modificado</TableHead><TableHead className="hidden md:table-cell">Tamaño</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader><TableBody>{entries.map(entry=>context(entry,<TableRow {...entryProps(entry)} className={`${selected.includes(entry.data.id)?"bg-primary/15 hover:bg-primary/20":""} ${selection.dropTarget===entry.data.id?"ring-2 ring-inset ring-primary":""}`}><TableCell className="max-w-0 w-full"><div className="flex items-center gap-3"><Button type="button" variant="ghost" className="flex h-auto max-w-full items-center gap-3 rounded px-0 py-2 text-left font-medium focus-visible:outline focus-visible:outline-primary" onClick={e=>{if(e.detail===0)open(entry);}}>{icon(entry)}<span className="truncate" title={name(entry)}>{name(entry)}</span>{entry.data.accessMode!=="admin"&&<Users className="size-3.5 shrink-0 text-muted-foreground" aria-label="Acceso compartido o heredado"/>}</Button></div></TableCell><TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{entry.data.updatedAt?formatDate(entry.data.updatedAt):"—"}</TableCell><TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{entry.kind==="file"?sizeLabel(entry.data.size):"—"}</TableCell><TableCell>{menu(entry)}</TableCell></TableRow>))}</TableBody></Table>}</div>
