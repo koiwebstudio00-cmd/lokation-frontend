@@ -268,6 +268,13 @@ export default async function ConsultaPage({
               </CardHeader>
               <CardContent className="space-y-4 pt-4">
                 {chat && <LeadPerfil perfil={chat.conversacion.perfil} />}
+                {chat && (esAdmin || lead.assigned_to === me?.id) && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/consultas/${lead.id}/ficha`} prefetch={false}>
+                      Ver ficha de Martina
+                    </Link>
+                  </Button>
+                )}
                 {notasAgente.length > 0 && (
                   <div className="space-y-3 border-t pt-3">
                     {notasAgente.map((n) => (

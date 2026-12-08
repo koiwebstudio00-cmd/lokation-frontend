@@ -793,6 +793,35 @@ export async function getConversacionDeLead(
   }
 }
 
+export type ValorFicha = string | number | string[] | null;
+
+interface FichaMartina {
+  actual: Record<string, ValorFicha>;
+  historial: {
+    mensaje_id: string;
+    campo: string;
+    valor: ValorFicha;
+    cita: string;
+    fecha: string;
+  }[];
+  siguiente: string | null;
+  propiedades_compartidas: {
+    data: { mensaje_id: string; propiedad_id: string; titulo: string; fecha: string }[];
+    siguiente: string | null;
+  };
+}
+
+export async function getFichaMartina(id: string, cursor?: string, cursorPropiedades?: string) {
+  try {
+    return await apiFetch<FichaMartina>(`/v1/leads/${encodeURIComponent(id)}/ficha`, {
+      query: { cursor, cursor_propiedades: cursorPropiedades },
+    });
+  } catch (error) {
+    if (error instanceof ApiError && [400, 403, 404].includes(error.status)) return null;
+    throw error;
+  }
+}
+
 // ── Equipo ───────────────────────────────────────────────────────────────────
 
 interface ApiUsuario {
