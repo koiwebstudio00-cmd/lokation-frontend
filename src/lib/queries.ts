@@ -795,7 +795,14 @@ export async function getConversacionDeLead(
 
 export type ValorFicha = string | number | string[] | null;
 
+export type ReaccionPropiedad = "consulta" | "interes" | "descarte" | "solicitud_visita" | "reconsideracion";
+
 interface FichaMartina {
+  reacciones_propiedades?: {
+    data: { id: string; propiedad_id: string; titulo: string; tipo: ReaccionPropiedad;
+      cita: string; motivo: string | null; fecha: string }[];
+    siguiente: string | null;
+  };
   actual: Record<string, ValorFicha>;
   historial: {
     mensaje_id: string;
@@ -806,15 +813,15 @@ interface FichaMartina {
   }[];
   siguiente: string | null;
   propiedades_compartidas: {
-    data: { mensaje_id: string; propiedad_id: string; titulo: string; fecha: string }[];
+    data: { mensaje_id: string; propiedad_id: string; titulo: string; fecha: string; descartada?: boolean }[];
     siguiente: string | null;
   };
 }
 
-export async function getFichaMartina(id: string, cursor?: string, cursorPropiedades?: string) {
+export async function getFichaMartina(id: string, cursor?: string, cursorPropiedades?: string, cursorReacciones?: string) {
   try {
     return await apiFetch<FichaMartina>(`/v1/leads/${encodeURIComponent(id)}/ficha`, {
-      query: { cursor, cursor_propiedades: cursorPropiedades },
+      query: { cursor, cursor_propiedades: cursorPropiedades, cursor_reacciones: cursorReacciones },
     });
   } catch (error) {
     if (error instanceof ApiError && [400, 403, 404].includes(error.status)) return null;
