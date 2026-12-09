@@ -56,12 +56,12 @@ function EstadoBadge({ estado }: { estado: ChannelEstado }) {
   );
 }
 
-function BotonConectar() {
+export function BotonConectar({canal="whatsapp"}:{canal?:"whatsapp"|"instagram"}) {
   const [pendiente, startTransition] = useTransition();
 
   function conectar() {
     startTransition(async () => {
-      const { url, error } = await obtenerUrlDeConexion("whatsapp");
+      const { url, error } = await obtenerUrlDeConexion(canal);
       if (error || !url) {
         toast.error(error ?? "Zernio no devolvió una URL de conexión.");
         return;
@@ -75,12 +75,12 @@ function BotonConectar() {
   return (
     <Button onClick={conectar} disabled={pendiente}>
       <PlugZap />
-      {pendiente ? "Abriendo…" : "Conectar WhatsApp"}
+      {pendiente ? "Abriendo…" : (canal === "instagram" ? "Conectar Instagram" : "Conectar WhatsApp")}
     </Button>
   );
 }
 
-function AccionesCuenta({ cuenta }: { cuenta: ChannelAccount }) {
+export function AccionesCuenta({ cuenta }: { cuenta: ChannelAccount }) {
   const [pendiente, startTransition] = useTransition();
   const [confirmando, setConfirmando] = useState(false);
 

@@ -30,6 +30,15 @@ export function AgentConfigForm({ config }: { config: FollowupSettings["agentCon
           Evitá incluir contraseñas o datos privados. El agente usará estas instrucciones en futuras conversaciones.
         </p>
       </div>
+      <div className="space-y-3">
+        <label>Tono de atención<Input name="tono" defaultValue={config?.tono ?? ""} maxLength={300}/></label>
+        <label>Preguntas y respuestas frecuentes<Textarea name="faq" defaultValue={config?.faq ?? ""} maxLength={4000}/></label>
+        <label>Reglas para recomendar propiedades<Textarea name="reglas_catalogo" defaultValue={config?.reglas_catalogo ?? ""} maxLength={2000}/></label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>Plantilla aprobada de novedades de WhatsApp<Input name="plantilla_novedades" defaultValue={config?.plantilla_novedades ?? ""} maxLength={128}/></label>
+        <label>Idioma de la plantilla<Input name="idioma_plantilla" defaultValue={config?.idioma_plantilla ?? ""} placeholder="es_AR" maxLength={6}/></label>
+      </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       {state.success && <p role="status" className="text-sm text-emerald-700">{state.success}</p>}
       <Button type="submit" disabled={pending}><Save /> {pending ? "Guardando..." : "Guardar comportamiento"}</Button>

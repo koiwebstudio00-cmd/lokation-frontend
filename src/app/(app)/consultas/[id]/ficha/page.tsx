@@ -1,10 +1,11 @@
+import { BusquedasMartina } from "@/components/leads/busquedas-martina";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getFichaMartina, getLead, type ReaccionPropiedad, type ValorFicha } from "@/lib/queries";
+import { getFichaMartina, getSeguimientoMartina, getLead, type ReaccionPropiedad, type ValorFicha } from "@/lib/queries";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata = { title: "Ficha de Martina" };
@@ -34,7 +35,7 @@ export default async function FichaPage({ params, searchParams }: {
   searchParams: Promise<{ cursor?: string; cursor_propiedades?: string; cursor_reacciones?: string }>;
 }) {
   const [{ id }, { cursor, cursor_propiedades, cursor_reacciones }] = await Promise.all([params, searchParams]);
-  const [lead, ficha] = await Promise.all([getLead(id), getFichaMartina(id, cursor, cursor_propiedades, cursor_reacciones)]);
+  const [lead, ficha, seguimiento] = await Promise.all([getLead(id), getFichaMartina(id, cursor, cursor_propiedades, cursor_reacciones), getSeguimientoMartina(id)]);
   if (!lead || !ficha) notFound();
 
   const actuales = Object.entries(ficha.actual).filter(([, valor]) => valor !== null);
@@ -95,6 +96,7 @@ export default async function FichaPage({ params, searchParams }: {
           </Button>}
         </CardContent>
       </Card>}
+      {seguimiento && <BusquedasMartina lead={id} datos={seguimiento}/>}
       <Card id="cambios">
         <CardHeader><CardTitle>Historial de la ficha</CardTitle></CardHeader>
         <CardContent className="space-y-3">

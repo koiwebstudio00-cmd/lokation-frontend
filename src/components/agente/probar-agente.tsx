@@ -80,7 +80,7 @@ export function ProbarAgente({ conversaciones }: { conversaciones: ConversacionP
     setTexto("");
     setTurnos((prev) => [...prev, { rol: "lead", texto: mensaje }]);
     startEnviar(async () => {
-      const res = await enviarMensajeAgente({ sessionId, mensaje });
+      const res = await enviarMensajeAgente({ sessionId, mensaje, operacion:crypto.randomUUID() });
       if (res.error) {
         setError(res.error);
         return;

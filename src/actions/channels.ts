@@ -104,3 +104,9 @@ export async function verificarCanal(id: string): Promise<{ error?: string }> {
     return { error: "No pudimos verificar la conexión." };
   }
 }
+
+export async function cambiarChatWeb(form: FormData) {
+  if(await soloAdmin()) throw new Error("Se requiere acceso de administrador.");
+  await apiFetch("/v1/integrations/chat-web",{method:"POST",body:{activo:form.get("activar")==="si"}});
+  revalidatePath(RUTA);
+}

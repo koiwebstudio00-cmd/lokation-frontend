@@ -31,7 +31,7 @@ export default async function CallbackConexionPage({
     redirect(`${destino}?error=${encodeURIComponent(params.error)}`);
   }
 
-  if (canal !== "whatsapp") {
+  if (canal !== "whatsapp" && canal !== "instagram") {
     redirect(`${destino}?error=${encodeURIComponent("Canal desconocido en la vuelta de Meta.")}`);
   }
 

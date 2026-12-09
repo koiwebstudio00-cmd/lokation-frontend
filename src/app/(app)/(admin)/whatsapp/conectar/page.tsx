@@ -1,5 +1,7 @@
+import { cambiarChatWeb } from "@/actions/channels";
+import { Button } from "@/components/ui/button";
 import { TriangleAlert } from "lucide-react";
-import { ChannelManager } from "@/components/whatsapp/channel-manager";
+import { AccionesCuenta, BotonConectar, ChannelManager } from "@/components/whatsapp/channel-manager";
 import { getChannels } from "@/lib/queries";
 
 export const metadata = { title: "Conectar número — Cubiko AI" };
@@ -16,13 +18,13 @@ export default async function ConectarWhatsappPage({
 }) {
   const [cuentas, params] = await Promise.all([getChannels(), searchParams]);
 
+  const web = cuentas.find(c=>c.canal==="web" && c.estado==="activa");
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Conectar número</h1>
+        <h1 className="text-2xl font-semibold">Canales de Martina</h1>
         <p className="text-sm text-muted-foreground">
-          El número de WhatsApp por el que el agente atiende a los clientes. Se
-          conecta autorizando a Meta una sola vez.
+          Elegí los canales por los que la inmobiliaria recibe consultas.
         </p>
       </div>
 
@@ -40,8 +42,16 @@ export default async function ConectarWhatsappPage({
         </div>
       )}
 
-      <ChannelManager cuentas={cuentas} />
+      <ChannelManager cuentas={cuentas.filter(c=>c.canal==="whatsapp")} />
+      <section className="space-y-2 rounded-lg border p-4"><h2 className="font-semibold">Instagram</h2>
+        {cuentas.filter(c=>c.canal==="instagram").map(c=><div key={c.id} className="flex items-center justify-between"><span>{c.display_name ?? "Cuenta de Instagram"} · {c.estado}</span><AccionesCuenta cuenta={c}/></div>)}
+        {!cuentas.some(c=>c.canal==="instagram" && c.estado==="activa") && <BotonConectar canal="instagram"/>}
+      </section>
 
+      <section className="space-y-2 rounded-lg border p-4"><h2 className="font-semibold">Chat del sitio</h2>
+        {web?.url_chat && <a className="block underline" href={web.url_chat}>Abrir enlace público para compartir</a>}
+        <form action={cambiarChatWeb}><Button name="activar" value={web?"no":"si"} variant="outline">{web?"Desactivar chat web":"Activar chat web"}</Button></form>
+      </section>
       <div className="space-y-2 text-xs text-muted-foreground">
         <p>
           Al tocar «Conectar WhatsApp» se abre la autorización de Meta: ahí se

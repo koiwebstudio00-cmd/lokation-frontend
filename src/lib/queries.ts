@@ -915,7 +915,7 @@ export async function getApiKeyScopes(): Promise<ScopeOption[]> {
 
 export interface FollowupSettings {
   agentEnabled: boolean;
-  agentConfig: { model: string; instructions: string } | null;
+  agentConfig: { model: string; instructions: string; plantilla_novedades?: string; idioma_plantilla?: string; tono?:string; faq?:string; reglas_catalogo?:string } | null;
   enabled: boolean;
   firstMessage: string;
   secondMessage: string;
@@ -925,7 +925,7 @@ export async function getFollowupSettings(): Promise<FollowupSettings> {
   const { tenant } = await apiFetch<{
     tenant: {
       agentEnabled: boolean;
-      agentConfig: { model: string; instructions: string } | null;
+      agentConfig: { model: string; instructions: string; plantilla_novedades?: string; idioma_plantilla?: string; tono?:string; faq?:string; reglas_catalogo?:string } | null;
       followupEnabled: boolean;
       followupFirstMessage: string;
       followupSecondMessage: string;
@@ -1114,18 +1114,7 @@ export interface ConversacionPrueba {
  * volumen sea bajo). Ordenadas de la más nueva a la más vieja.
  */
 export async function getConversacionesPrueba(): Promise<ConversacionPrueba[]> {
-  const { data } = await apiFetch<{ data: ApiLead[]; meta: { total: number } }>("/v1/leads", {
-    query: { canal: "web", page: 1, limit: 100 },
-  });
-  return data
-    .filter((l) => (l.canalRef ?? "").startsWith("prueba-"))
-    .map((l) => ({
-      lead_id: l.id,
-      session_id: l.canalRef as string,
-      estado: l.estado,
-      created_at: l.createdAt,
-    }))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return (await apiFetch<{data:ConversacionPrueba[]}>("/v1/martina/simulaciones")).data;
 }
 
 /**
@@ -1136,4 +1125,17 @@ export async function getConversacionesPrueba(): Promise<ConversacionPrueba[]> {
 export async function getChannels(): Promise<ChannelAccount[]> {
   const { data } = await apiFetch<{ data: ChannelAccount[] }>("/v1/integrations/channels");
   return data;
+}
+
+export interface SeguimientoMartina {
+  tomada:boolean; avances:{id:string;etapa:string;nota:string|null;creado_at:string;autor:string}[];
+  ofertas_enviadas:{id:string;titulo:string}[];
+  chat: string; permiso: boolean; responsable: boolean; abierta: boolean;
+  busquedas: { id: string; nombre: string; activa: boolean; principal: boolean; criterios: Record<string, ValorFicha>;
+    siguiente_paso: string | null; fecha_paso: string | null }[];
+  oportunidades: { id: string; busqueda_id: string; afinidades:string[]; titulo: string; importe: string; moneda: string; zona: string | null; ciudad: string | null }[];
+}
+export async function getSeguimientoMartina(lead: string) {
+  try { return await apiFetch<SeguimientoMartina>(`/v1/leads/${encodeURIComponent(lead)}/busquedas`); }
+  catch (error) { if (error instanceof ApiError && [403,404].includes(error.status)) return null; throw error; }
 }

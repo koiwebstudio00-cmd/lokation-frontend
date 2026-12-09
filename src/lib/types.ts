@@ -164,6 +164,8 @@ export type AnalyticsSofia = {
   period: AnalyticsPeriod;
   summary: AnalyticsSofiaSummary;
   previous_summary: AnalyticsSofiaSummary | null;
+  reactivacion?: {propiedad_id:string;titulo:string;canal:string;responsable:string;leads:number;detectadas:number;enviadas:number;respondidas:number;visitas:number;reservas:number;ganadas:number}[];
+  por_vendedor?: {id:string;nombre:string;leads:number;intentos:number;vencidos:number;pendientes:number;respondidos:number;minutos_respuesta:number|null;ganadas:number;perdidas:number}[];
   by_handoff_result: Record<string, number>;
   by_temperature: Record<string, number>;
   by_intent: Record<string, number>;
@@ -551,7 +553,7 @@ export type LeadDetalle = Lead & {
 // pero pasa por ahí igual para que ningún componente dependa del formato crudo.
 
 export type EstadoConversacion = "bot" | "esperando_humano" | "humano" | "cerrada";
-export type CanalConversacion = "whatsapp" | "web";
+export type CanalConversacion = "whatsapp" | "instagram" | "web";
 export type RolMensaje = "lead" | "agente_ia" | "vendedor" | "sistema";
 export type TipoMensaje = "texto" | "audio" | "imagen" | "documento" | "plantilla";
 
@@ -648,7 +650,7 @@ export type ScopeOption = { scope: ApiKeyScope; label: string };
  * el backend acota el `check` de la columna a propósito, y lo amplía cuando
  * haya pedido explícito de Instagram.
  */
-export type ChannelCanal = "whatsapp";
+export type ChannelCanal = "whatsapp" | "instagram" | "web";
 
 export type ChannelEstado = "activa" | "desconectada" | "error";
 
@@ -660,6 +662,7 @@ export type ChannelEstado = "activa" | "desconectada" | "error";
 export type ChannelAccount = {
   id: string;
   canal: ChannelCanal;
+  url_chat?: string;
   display_name: string | null;
   display_phone: string | null;
   estado: ChannelEstado;

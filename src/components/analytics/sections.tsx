@@ -14,6 +14,7 @@ import {
   SearchX,
   UserRoundCheck,
 } from "lucide-react";
+import { Table, TableHead, TableRow, TableCell, TableBody, TableHeader } from "@/components/ui/table";
 import { DailyVolume } from "@/components/analytics/daily-volume";
 import { IdleProperties } from "@/components/analytics/idle-properties";
 import {
@@ -261,7 +262,7 @@ export function SofiaSections({ data }: { data: AnalyticsSofia }) {
         <AnalyticsMetric
           label="Conversaciones"
           value={s.conversations}
-          detail="Iniciadas por WhatsApp en el período"
+          detail="Iniciadas en el período"
           icon={Bot}
           comparison={{ current: s.conversations, previous: prev?.conversations, format: "count" }}
         />
@@ -292,6 +293,21 @@ export function SofiaSections({ data }: { data: AnalyticsSofia }) {
           comparison={{ current: s.recovery_rate, previous: prev?.recovery_rate, format: "pct" }}
         />
       </div>
+
+      {!!data.reactivacion?.length && <AnalyticsSection title="Resultados de las novedades" description="Por propiedad y canal. La respuesta es la siguiente entrada del lead antes de otra novedad. Las visitas y reservas tienen vínculo explícito con la oferta. Ganadas cuenta leads que cerraron después del envío.">
+        <Table><TableHeader><TableRow>{["Propiedad","Canal","Envió","Leads","Coincidencias","Ofertas enviadas","Respondieron","Visitaron","Reservaron","Ganaron"].map(h=><TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>
+          {data.reactivacion.map((r,i)=><TableRow key={r.propiedad_id+r.canal+i}><TableCell>{r.titulo}</TableCell><TableCell>{r.canal}</TableCell><TableCell>{r.responsable}</TableCell>
+            {[r.leads,r.detectadas,r.enviadas,r.respondidas,r.visitas,r.reservas,r.ganadas].map((v,j)=><TableCell key={j}>{v}</TableCell>)}</TableRow>)}
+        </TableBody></Table>
+      </AnalyticsSection>}
+      {data.por_vendedor && <AnalyticsSection title="Atención por vendedor" description="La primera respuesta se mide desde la asignación hasta la aceptación del mensaje por el canal. Los cierres se atribuyen a quien los registró.">
+        {data.por_vendedor.length ? <Table><TableHeader><TableRow>
+          {["Vendedor","Leads","Asignaciones","Pendientes","Vencidas","Con respuesta","Primera respuesta (mediana)","Ganadas","Perdidas"].map(c=><TableHead key={c}>{c}</TableHead>)}
+        </TableRow></TableHeader><TableBody>{data.por_vendedor.map(v=><TableRow key={v.id}><TableCell>{v.nombre}</TableCell>
+          <TableCell>{v.leads}</TableCell><TableCell>{v.intentos}</TableCell><TableCell>{v.pendientes}</TableCell><TableCell>{v.vencidos}</TableCell>
+          <TableCell>{v.respondidos}</TableCell><TableCell>{minutes(v.minutos_respuesta)}</TableCell><TableCell>{v.ganadas}</TableCell><TableCell>{v.perdidas}</TableCell>
+        </TableRow>)}</TableBody></Table> : <p>Sin asignaciones ni cierres en el período.</p>}
+      </AnalyticsSection>}
 
       <AnalyticsSection
         title="Cuándo escriben"
