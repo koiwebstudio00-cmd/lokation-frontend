@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Bot, MessageSquare, Paperclip, RefreshCw, Undo2, UserCheck } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { releaseConversacion, takeConversacion } from "@/actions/conversations";
+import { enviarRespuesta, releaseConversacion, takeConversacion } from "@/actions/conversations";
 import { cn, formatDateTime } from "@/lib/utils";
-import type { Conversacion, ConversacionMensaje, RolMensaje } from "@/lib/types";
+import type { Conversacion, ConversacionMensaje, EstadoEnvio, RolMensaje } from "@/lib/types";
 
 // Quién escribe cada mensaje: define alineación y estilo de la burbuja. El lead
 // va a la izquierda; el equipo (bot y vendedor) a la derecha; el sistema, al
@@ -19,21 +20,57 @@ const ROL: Record<RolMensaje, { lado: "izq" | "der" | "centro"; etiqueta: string
   sistema: { lado: "centro", etiqueta: "Sistema" },
 };
 
+const ENVIO: Record<EstadoEnvio, string> = {
+  pendiente: "En cola", enviando: "Enviando", aceptado: "Aceptado por el canal", entregado: "Entregado",
+  leido: "Leído", fallido: "Falló el envío", incierto: "Envío sin confirmar"
+};
+
 export function LeadConversation({
   conversacion,
   mensajes,
   leadNombre,
+  puedeTomar, puedeResponder, venceAt,
   atencionExterna = false,
 }: {
   conversacion: Conversacion;
   mensajes: ConversacionMensaje[];
   leadNombre: string;
+  puedeTomar: boolean;
+  puedeResponder: boolean;
+  venceAt?: string | null;
   atencionExterna?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const [borrador, setBorrador] = useState("");
+  const operacion = useRef<string | null>(null);
+  const enviando = useRef(false);
+
+  function enviar() {
+    const contenido = borrador.trim();
+    if (enviando.current || !contenido) return;
+    enviando.current = true;
+    const clave = operacion.current ??= crypto.randomUUID();
+    setError(null);
+    startTransition(async () => {
+      try {
+        const fallo = await enviarRespuesta(conversacion.id, conversacion.lead_id, contenido, clave, conversacion.asignacion_id);
+        if (fallo) setError(fallo);
+        else {
+          operacion.current = null;
+          setBorrador("");
+          router.refresh();
+        }
+      } catch {
+        setError("No pudimos confirmar el envío. Podés volver a intentar.");
+      } finally {
+        enviando.current = false;
+      }
+    });
+  }
 
   const { estado } = conversacion;
 
@@ -53,7 +90,7 @@ export function LeadConversation({
     });
   }
 
-  const tomar = () => correr(() => takeConversacion(conversacion.id, conversacion.lead_id));
+  const tomar = () => correr(() => takeConversacion(conversacion.id, conversacion.lead_id, conversacion.asignacion_id));
   const soltar = () => correr(() => releaseConversacion(conversacion.id, conversacion.lead_id));
 
   return (
@@ -65,13 +102,14 @@ export function LeadConversation({
             <div>
               <p className="text-sm font-medium text-amber-900">Requiere intervención humana</p>
               <p className="text-sm text-amber-800">
-                El bot pausó la automatización para este lead. Al tomar el chat, deja de responder.
+                Martina espera que el vendedor asignado tome el chat o responda.
+                {venceAt && ` El plazo vence el ${formatDateTime(venceAt)}.`}
               </p>
             </div>
           </div>
-          <Button size="sm" onClick={tomar} disabled={pending}>
+          {puedeTomar && <Button size="sm" onClick={tomar} disabled={pending}>
             <UserCheck /> Tomar el chat
-          </Button>
+          </Button>}
         </div>
       )}
 
@@ -81,18 +119,18 @@ export function LeadConversation({
             <UserCheck className="mt-0.5 size-5 shrink-0 text-primary" />
             <div>
               <p className="text-sm font-medium">
-                {atencionExterna ? "Atendida desde WhatsApp Business" : "La estás atendiendo vos"}
+                {atencionExterna ? "Atendida desde WhatsApp Business" : (puedeResponder ? "La estás atendiendo vos" : "En atención humana")}
               </p>
               <p className="text-sm text-muted-foreground">
                 {atencionExterna
                   ? "El bot quedó pausado al detectar una respuesta enviada desde el teléfono."
-                  : "El bot no responde mientras tengas el chat tomado."}
+                  : "Martina está pausada mientras el equipo atiende el chat."}
               </p>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={soltar} disabled={pending}>
+          {!conversacion.canal_conectado && <Button variant="outline" size="sm" onClick={soltar} disabled={pending}>
             <Undo2 /> Devolver al bot
-          </Button>
+          </Button>}
         </div>
       )}
 
@@ -102,12 +140,12 @@ export function LeadConversation({
             <Bot className="mt-0.5 size-5 shrink-0 text-primary" />
             <div>
               <p className="text-sm font-medium">Atiende el bot automáticamente</p>
-              <p className="text-sm text-muted-foreground">Podés tomar el chat para responder vos.</p>
+              {puedeTomar && <p className="text-sm text-muted-foreground">Podés tomar el chat para responder vos.</p>}
             </div>
           </div>
-          <Button size="sm" onClick={tomar} disabled={pending}>
+          {puedeTomar && <Button size="sm" onClick={tomar} disabled={pending}>
             <UserCheck /> Tomar el chat
-          </Button>
+          </Button>}
         </div>
       )}
 
@@ -177,7 +215,7 @@ export function LeadConversation({
                       )}
                     </div>
                     <span className="mt-1 text-xs text-muted-foreground">
-                      {etiqueta} · {formatDateTime(m.creado_at)}
+                      {etiqueta} · {formatDateTime(m.creado_at)}{m.estado_envio && ` · ${ENVIO[m.estado_envio]}`}
                     </span>
                   </li>
                 );
@@ -185,6 +223,13 @@ export function LeadConversation({
               </ul>
             )}
           </div>
+          {puedeResponder && (estado === "esperando_humano" || estado === "humano") && (
+            <form className="flex shrink-0 items-end gap-2 border-t p-3" onSubmit={event => { event.preventDefault(); enviar(); }}>
+              <Textarea aria-label="Respuesta al lead" placeholder="Escribí tu respuesta" value={borrador} maxLength={4096}
+                disabled={pending} onChange={event => { operacion.current = null; setBorrador(event.target.value); }} />
+              <Button type="submit" disabled={pending || !borrador.trim()}>Enviar</Button>
+            </form>
+          )}
         </CardContent>
       </Card>
     </div>

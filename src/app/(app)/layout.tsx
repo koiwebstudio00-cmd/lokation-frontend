@@ -1,3 +1,4 @@
+import { BandejaEnVivo } from "@/components/leads/bandeja-en-vivo";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { MobileNav } from "@/components/nav/mobile-nav";
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SidebarProvider defaultOpen={abiertaPorDefecto}>
+      {["agente", "admin"].includes(me.rol) && <BandejaEnVivo key={me.id} />}
       <AppNav
         nombre={me.nombre}
         email={me.email}

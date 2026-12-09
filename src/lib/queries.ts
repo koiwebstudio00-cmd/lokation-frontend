@@ -442,7 +442,7 @@ interface ApiLead {
   estado: EstadoLead;
   clasificacion?: ClasificacionLead | null;
   // La API aplana la última derivación del lead (ver crm/service.ts).
-  derivacion?: { motivo: string; pendiente: boolean; asignado_at: string } | null;
+  derivacion?: { motivo: string; pendiente: boolean; asignado_at: string; vence_at?: string | null } | null;
   assignedTo: string | null;
   tomadoAt: string | null;
   tomadoPor: string | null;
@@ -477,7 +477,7 @@ function derivacionDe(d: ApiLead["derivacion"]): DerivacionLead | null {
   if (!d) return null;
   const motivo = d.motivo as MotivoDerivacion;
   if (!(motivo in MOTIVOS_DERIVACION)) return null;
-  return { motivo, pendiente: d.pendiente, asignado_at: d.asignado_at };
+  return { motivo, pendiente: d.pendiente, asignado_at: d.asignado_at, vence_at: d.vence_at };
 }
 
 function toLead(l: ApiLead): Lead {
@@ -701,6 +701,9 @@ export async function getLead(id: string): Promise<LeadDetalle | null> {
 // string suelto) y tipamos lo que consume el panel.
 
 interface ApiConversacion {
+  channel_account_id?: string | null;
+  provider_conversation_id?: string | null;
+  asignacion_id?: string | null;
   id: string;
   lead_id: string;
   canal: CanalConversacion;
@@ -725,6 +728,7 @@ interface ApiConversacion {
 }
 
 interface ApiMensaje {
+  estado_envio?: ConversacionMensaje["estado_envio"];
   id: string;
   rol: RolMensaje;
   tipo: TipoMensaje;
@@ -747,6 +751,8 @@ function toConversacion(c: ApiConversacion): Conversacion {
     estado: c.estado,
     bot_activo: c.bot_activo,
     vendedor_id: c.vendedor_id,
+    canal_conectado: Boolean(c.channel_account_id && c.provider_conversation_id),
+    asignacion_id: c.asignacion_id ?? null,
     perfil: {
       ...c.perfil,
       tipo_propiedad: aArray(c.perfil.tipo_propiedad),
@@ -761,6 +767,7 @@ function toMensaje(m: ApiMensaje): ConversacionMensaje {
   return {
     id: m.id,
     rol: m.rol,
+    estado_envio: m.estado_envio,
     tipo: m.tipo,
     contenido: m.contenido,
     media_url: m.media_url,
@@ -782,9 +789,14 @@ export async function getConversacionDeLead(
     const conv = data[0];
     if (!conv) return null;
 
-    const { data: mensajes } = await apiFetch<{ data: ApiMensaje[] }>(
-      `/v1/conversations/${conv.id}/messages`
-    );
+    const mensajes: ApiMensaje[] = [];
+    for (;;) {
+      const pagina = await apiFetch<{ data: ApiMensaje[] }>(`/v1/conversations/${conv.id}/messages`, {
+        query: { after: mensajes.at(-1)?.id }
+      });
+      mensajes.push(...pagina.data);
+      if (pagina.data.length < 500) break;
+    }
 
     return { conversacion: toConversacion(conv), mensajes: mensajes.map(toMensaje) };
   } catch (error) {

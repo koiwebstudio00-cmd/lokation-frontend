@@ -42,7 +42,10 @@ export default async function ConsultaPage({
   if (!lead) notFound();
 
   const esAdmin = me?.rol === "admin" || me?.rol === "super_admin";
-  const puedeTomar = esAdmin || !lead.assigned_to || lead.assigned_to === me?.id;
+  const conectado = chat?.conversacion.canal_conectado;
+  const esResponsable = Boolean(me && lead.assigned_to === me.id && chat?.conversacion.vendedor_id === me.id);
+  const abierta = lead.estado !== "ganada" && lead.estado !== "perdida";
+  const puedeTomar = abierta && (conectado ? esResponsable : esAdmin || !lead.assigned_to || lead.assigned_to === me?.id);
   const puedeTomarseDesdeChat =
     chat?.conversacion.estado === "bot" || chat?.conversacion.estado === "esperando_humano";
   const vendedores = esAdmin ? await getVendedores() : [];
@@ -110,6 +113,10 @@ export default async function ConsultaPage({
 
           {chat ? (
             <LeadConversation
+              key={`${chat.conversacion.id}:${chat.conversacion.asignacion_id ?? ""}`}
+              puedeTomar={puedeTomar}
+              puedeResponder={Boolean(conectado && abierta && esResponsable)}
+              venceAt={lead.derivacion?.vence_at}
               conversacion={chat.conversacion}
               mensajes={chat.mensajes}
               leadNombre={lead.nombre}
@@ -160,7 +167,7 @@ export default async function ConsultaPage({
 
               <div className="space-y-1.5">
                 <p className="text-muted-foreground">Asignado</p>
-                {esAdmin ? (
+                {esAdmin && !(conectado && abierta) ? (
                   <LeadAssignSelect
                     leadId={lead.id}
                     assignedTo={lead.assigned_to}
@@ -228,7 +235,7 @@ export default async function ConsultaPage({
                 </div>
               </dl>
 
-              {lead.canal === "whatsapp" && lead.telefono && (
+              {!conectado && lead.canal === "whatsapp" && lead.telefono && (
                 <Button asChild variant="outline" size="sm" className="w-full">
                   <a href={waLink(lead.telefono)} target="_blank" rel="noopener noreferrer">
                     <WhatsappIcon /> Abrir WhatsApp

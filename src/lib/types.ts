@@ -570,6 +570,8 @@ export type PerfilConversacion = {
 };
 
 export type Conversacion = {
+  canal_conectado: boolean;
+  asignacion_id: string | null;
   id: string;
   lead_id: string;
   canal: CanalConversacion;
@@ -582,7 +584,10 @@ export type Conversacion = {
   creada_at: string;
 };
 
+export type EstadoEnvio = "pendiente" | "enviando" | "aceptado" | "entregado" | "leido" | "fallido" | "incierto";
+
 export type ConversacionMensaje = {
+  estado_envio?: EstadoEnvio | null;
   id: string;
   rol: RolMensaje;
   tipo: TipoMensaje;
@@ -699,6 +704,7 @@ export const MOTIVOS_DERIVACION: Record<MotivoDerivacion, string> = {
 
 /** Última derivación del lead; `pendiente` = nadie la tomó todavía. */
 export interface DerivacionLead {
+  vence_at?: string | null;
   motivo: MotivoDerivacion;
   pendiente: boolean;
   asignado_at: string;

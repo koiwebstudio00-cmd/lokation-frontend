@@ -23,9 +23,9 @@ function revalidar(leadId: string) {
 }
 
 /** El vendedor toma el chat: el bot queda mudo y se frena el timeout de handoff. */
-export async function takeConversacion(id: string, leadId: string): Promise<string | null> {
+export async function takeConversacion(id: string, leadId: string, asignacion?: string | null): Promise<string | null> {
   try {
-    await apiFetch(`/v1/conversations/${id}/take`, { method: "POST" });
+    await apiFetch(`/v1/conversations/${id}/take`, { method: "POST", body: { asignacion_id: asignacion } });
   } catch (error) {
     return message(error, "No pudimos tomar la conversación.");
   }
@@ -42,4 +42,20 @@ export async function releaseConversacion(id: string, leadId: string): Promise<s
   }
   revalidar(leadId);
   return null;
+}
+
+export async function enviarRespuesta(id: string, leadId: string, contenido: string, operacion: string, asignacion: string | null) {
+  try {
+    await apiFetch(`/v1/conversations/${id}/messages`, {
+      method: "POST", body: { contenido, operacion_id: operacion, asignacion_id: asignacion }
+    });
+  } catch (error) {
+    return message(error, "No pudimos confirmar el envío. Podés volver a intentar.");
+  }
+  revalidar(leadId);
+  return null;
+}
+
+export async function solicitarTicketBandeja() {
+  return apiFetch<{ ticket: string; url: string }>("/v1/conversations/realtime-ticket", { method: "POST" });
 }
