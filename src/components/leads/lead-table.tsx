@@ -1,9 +1,9 @@
+import { EtapaBadge } from "./etapa";
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
 import {
   CanalBadge,
   LeadAtencionBadge,
-  LeadEstadoBadge,
   LeadFantasmaBadge,
   LeadSinTomarBadge,
 } from "@/components/leads/estado-badge";
@@ -19,7 +19,7 @@ import { formatDateTime } from "@/lib/utils";
 import type { Lead } from "@/lib/types";
 
 /** Vista de tabla de la bandeja. El mensaje no entra: para eso está el detalle. */
-export function LeadTable({ leads }: { leads: Lead[] }) {
+export function LeadTable({ leads, retorno = "" }: { leads: Lead[]; retorno?: string }) {
   return (
     <div className="rounded-xl overflow-x-auto border bg-background">
       <Table>
@@ -30,7 +30,7 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
             <TableHead>Canal</TableHead>
             <TableHead>Consultó por</TableHead>
             <TableHead>Vendedor</TableHead>
-            <TableHead>Estado</TableHead>
+            <TableHead>Etapa</TableHead>
             <TableHead className="text-right">Entró</TableHead>
           </TableRow>
         </TableHeader>
@@ -39,7 +39,7 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
             <TableRow key={lead.id}>
               <TableCell className="max-w-[14rem]">
                 <Link
-                  href={`/consultas/${lead.id}`}
+                  href={`/consultas/${lead.id}${retorno}`}
                   prefetch={false}
                   className="block truncate font-medium hover:text-primary"
                 >
@@ -93,7 +93,7 @@ export function LeadTable({ leads }: { leads: Lead[] }) {
                     !lead.tomado_at && <LeadSinTomarBadge />
                   )}
                   {lead.clasificacion === "fantasma" && <LeadFantasmaBadge />}
-                  <LeadEstadoBadge estado={lead.estado} />
+                  <EtapaBadge etapa={lead.etapa} estado={lead.estado} />
                 </div>
               </TableCell>
               <TableCell className="whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">

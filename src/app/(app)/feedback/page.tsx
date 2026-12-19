@@ -9,7 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { getFeedbackList } from "@/lib/queries";
 import { TIPOS_FEEDBACK, type FeedbackTipo } from "@/lib/types";
 
-export const metadata = { title: "Sugerencias y reportes — Cubiko AI" };
+export const metadata = { title: "Feedback — Cubiko AI" };
 
 type SearchParams = Promise<Record<string, string | undefined>>;
 
@@ -29,7 +29,7 @@ export default async function SugerenciasPage({ searchParams }: { searchParams: 
     <div className="w-full min-w-0 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Sugerencias y reportes</h1>
+          <h1 className="text-2xl font-semibold">Feedback</h1>
           <p className="text-sm text-muted-foreground">
             Errores, problemas e ideas para el equipo de soporte. Lo ve tu inmobiliaria y soporte te responde acá.
           </p>
@@ -61,7 +61,7 @@ export default async function SugerenciasPage({ searchParams }: { searchParams: 
         <FeedbackFeed items={items} now={new Date()} />
       )}
 
-      <Pagination page={page} count={count} basePath="/sugerencias-y-reportes" searchParams={params} />
+      <Pagination page={page} count={count} basePath="/feedback" searchParams={params} />
       <AutoRefresh />
     </div>
   );

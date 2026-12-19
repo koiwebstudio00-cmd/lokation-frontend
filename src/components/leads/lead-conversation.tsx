@@ -1,237 +1,145 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Bot, MessageSquare, Paperclip, RefreshCw, Undo2, UserCheck } from "lucide-react";
+import { Bot, ChevronDown, ContactRound, History, LockKeyhole, MessagesSquare, RefreshCw, Send, Undo2, UserCheck } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { enviarRespuesta, releaseConversacion, takeConversacion } from "@/actions/conversations";
 import { cn, formatDateTime } from "@/lib/utils";
-import type { Conversacion, ConversacionMensaje, EstadoEnvio, RolMensaje } from "@/lib/types";
+import type { HiloConsulta } from "@/lib/types";
+import { LeadNotes } from "./lead-notes";
+import { ActividadConsulta, type OrigenConsulta } from "./actividad-consulta";
 
-// Quién escribe cada mensaje: define alineación y estilo de la burbuja. El lead
-// va a la izquierda; el equipo (bot y vendedor) a la derecha; el sistema, al
-// centro y en chico, porque son avisos, no parte de la charla.
-const ROL: Record<RolMensaje, { lado: "izq" | "der" | "centro"; etiqueta: string }> = {
-  lead: { lado: "izq", etiqueta: "Lead" },
-  agente_ia: { lado: "der", etiqueta: "Agente IA" },
-  vendedor: { lado: "der", etiqueta: "Vendedor" },
-  sistema: { lado: "centro", etiqueta: "Sistema" },
-};
+export function ResumenConsulta({ children }: { children: ReactNode }) {
+  const [abierto, abrir] = useState(false);
+  return <aside className="min-h-0 max-h-[40dvh] min-w-0 space-y-2 overflow-y-auto @min-[55rem]:order-last @min-[55rem]:max-h-none @min-[55rem]:pr-1">
+    <Button variant="outline" className="sticky top-0 z-10 w-full justify-start bg-background @min-[55rem]:hidden"
+      aria-expanded={abierto} aria-controls="resumen-consulta" onClick={() => abrir(!abierto)}>
+      <ContactRound />Ficha y gestión<ChevronDown className={cn("ml-auto", abierto && "rotate-180")} />
+    </Button>
+    <div id="resumen-consulta" className={cn("space-y-3", !abierto && "hidden @min-[55rem]:block")}>{children}</div>
+  </aside>;
+}
 
-const ENVIO: Record<EstadoEnvio, string> = {
-  pendiente: "En cola", enviando: "Enviando", aceptado: "Aceptado por el canal", entregado: "Entregado",
-  leido: "Leído", fallido: "Falló el envío", incierto: "Envío sin confirmar"
-};
-
-export function LeadConversation({
-  conversacion,
-  mensajes,
-  leadNombre,
-  puedeTomar, puedeResponder, venceAt,
-  atencionExterna = false,
-}: {
-  conversacion: Conversacion;
-  mensajes: ConversacionMensaje[];
-  leadNombre: string;
-  puedeTomar: boolean;
-  puedeResponder: boolean;
-  venceAt?: string | null;
-  atencionExterna?: boolean;
+export function LeadConversation({ hilo, leadId, nombre, puedeTomar, responsable, externa, abierta, venceAt, origen }: {
+  hilo: HiloConsulta; leadId: string; nombre: string; puedeTomar: boolean; responsable: boolean;
+  externa: boolean; abierta: boolean; venceAt?: string | null; origen?: OrigenConsulta;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  const [borrador, setBorrador] = useState("");
+  const [borrador, escribir] = useState("");
+  const [nota, mostrarNota] = useState(false);
   const operacion = useRef<string | null>(null);
   const enviando = useRef(false);
+  const pie = useRef<HTMLDivElement>(null);
+  const chat = hilo.conversacion;
+  const espera = chat?.estado === "esperando_humano";
+  const bot = chat?.estado === "bot";
+  const humano = chat?.estado === "humano";
+  const responder = abierta && responsable && chat?.salida_activa && (espera || humano);
+  const cerrada = !abierta || chat?.estado === "cerrada";
+  const titulo = cerrada ? "Consulta cerrada" : !chat ? "Actividad" : espera ? "Pendiente de atención"
+    : bot ? (chat.bot_activo ? "Atiende Martina" : "Martina en pausa")
+    : externa ? "Atendida desde WhatsApp Business" : responsable ? "La estás atendiendo vos" : "Atención del equipo";
+  const Icono = !chat || cerrada ? History : bot ? Bot : MessagesSquare;
+
+  // El teclado virtual puede reducir sólo el viewport visual y conservar 100dvh.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    function enfocar() {
+      const el = pie.current;
+      if (!el || !el.contains(document.activeElement)) return;
+      const teclado = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      el.style.scrollMarginBottom = Math.max(teclado, window.innerWidth < 768 ? 80 : 0) + "px";
+      el.scrollIntoView({ block: "nearest" });
+    }
+    const el = pie.current;
+    el?.addEventListener("focusin", enfocar);
+    viewport?.addEventListener("resize", enfocar);
+    return () => {
+      el?.removeEventListener("focusin", enfocar);
+      viewport?.removeEventListener("resize", enfocar);
+    };
+  }, []);
 
   function enviar() {
     const contenido = borrador.trim();
-    if (enviando.current || !contenido) return;
+    if (!chat || !responder || enviando.current || !contenido) return;
     enviando.current = true;
     const clave = operacion.current ??= crypto.randomUUID();
     setError(null);
-    startTransition(async () => {
+    start(async () => {
       try {
-        const fallo = await enviarRespuesta(conversacion.id, conversacion.lead_id, contenido, clave, conversacion.asignacion_id);
+        const fallo = await enviarRespuesta(chat.id, leadId, contenido, clave, chat.asignacion_id);
         if (fallo) setError(fallo);
         else {
           operacion.current = null;
-          setBorrador("");
-          router.refresh();
+          escribir("");
         }
       } catch {
-        setError("No pudimos confirmar el envío. Podés volver a intentar.");
+        setError("No pudimos confirmar el envío. Reintentá sin modificar el mensaje.");
       } finally {
         enviando.current = false;
       }
     });
   }
-
-  const { estado } = conversacion;
-
-  // El hilo abre mostrando lo último (como cualquier chat). Se reancla cuando
-  // cambia la cantidad de mensajes (p. ej. tras "Refrescar").
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [mensajes.length]);
-
-  function correr(fn: () => Promise<string | null>) {
+  function atender(tomar: boolean) {
+    if (!chat || cerrada) return;
     setError(null);
-    startTransition(async () => {
-      const err = await fn();
-      if (err) setError(err);
-      else router.refresh();
+    start(async () => {
+      try {
+        const fallo = tomar ? await takeConversacion(chat.id, leadId, chat.asignacion_id)
+          : await releaseConversacion(chat.id, leadId);
+        if (fallo) { setError(fallo); router.refresh(); }
+      } catch { setError("No se pudo actualizar la atención."); }
     });
   }
 
-  const tomar = () => correr(() => takeConversacion(conversacion.id, conversacion.lead_id, conversacion.asignacion_id));
-  const soltar = () => correr(() => releaseConversacion(conversacion.id, conversacion.lead_id));
-
-  return (
-    <div className="space-y-4 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
-      {estado === "esperando_humano" && (
-        <div className="rounded-xl flex flex-wrap items-center justify-between gap-3 border border-amber-200 bg-amber-50 p-4">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
-            <div>
-              <p className="text-sm font-medium text-amber-900">Requiere intervención humana</p>
-              <p className="text-sm text-amber-800">
-                Martina espera que el vendedor asignado tome el chat o responda.
-                {venceAt && ` El plazo vence el ${formatDateTime(venceAt)}.`}
-              </p>
-            </div>
-          </div>
-          {puedeTomar && <Button size="sm" onClick={tomar} disabled={pending}>
-            <UserCheck /> Tomar el chat
-          </Button>}
-        </div>
-      )}
-
-      {estado === "humano" && (
-        <div className="rounded-xl flex flex-wrap items-center justify-between gap-3 border bg-muted/40 p-4">
-          <div className="flex items-start gap-2">
-            <UserCheck className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <p className="text-sm font-medium">
-                {atencionExterna ? "Atendida desde WhatsApp Business" : (puedeResponder ? "La estás atendiendo vos" : "En atención humana")}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {atencionExterna
-                  ? "El bot quedó pausado al detectar una respuesta enviada desde el teléfono."
-                  : "Martina está pausada mientras el equipo atiende el chat."}
-              </p>
-            </div>
-          </div>
-          {!conversacion.canal_conectado && <Button variant="outline" size="sm" onClick={soltar} disabled={pending}>
-            <Undo2 /> Devolver al bot
-          </Button>}
-        </div>
-      )}
-
-      {estado === "bot" && (
-        <div className="rounded-xl flex flex-wrap items-center justify-between gap-3 border bg-muted/40 p-4">
-          <div className="flex items-start gap-2">
-            <Bot className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div>
-              <p className="text-sm font-medium">Atiende el bot automáticamente</p>
-              {puedeTomar && <p className="text-sm text-muted-foreground">Podés tomar el chat para responder vos.</p>}
-            </div>
-          </div>
-          {puedeTomar && <Button size="sm" onClick={tomar} disabled={pending}>
-            <UserCheck /> Tomar el chat
-          </Button>}
-        </div>
-      )}
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <Card className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-        <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 border-b bg-muted/40 py-3 lg:shrink-0">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="size-5 text-primary" />
-            <CardTitle className="text-base">Conversación</CardTitle>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => router.refresh()}
-            disabled={pending}
-          >
-            <RefreshCw className={cn(pending && "animate-spin")} /> Refrescar
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-          <div ref={scrollRef} className="h-[60vh] overflow-y-auto p-4 lg:h-auto lg:min-h-0 lg:flex-1">
-            {mensajes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Todavía no hay mensajes en esta conversación.
-              </p>
-            ) : (
-              <ul className="space-y-3">
-              {mensajes.map((m) => {
-                const rol = ROL[m.rol];
-                const etiqueta = m.rol === "lead" ? leadNombre : rol.etiqueta;
-
-                if (rol.lado === "centro") {
-                  return (
-                    <li key={m.id} className="text-center">
-                      <span className="text-xs text-muted-foreground">{m.contenido}</span>
-                    </li>
-                  );
-                }
-
-                const derecha = rol.lado === "der";
-                const esVendedor = m.rol === "vendedor";
-
-                return (
-                  <li key={m.id} className={cn("flex flex-col", derecha ? "items-end" : "items-start")}>
-                    <div
-                      className={cn(
-                        "max-w-[85%] px-3 py-2 text-sm",
-                        esVendedor
-                          ? "bg-primary text-primary-foreground"
-                          : derecha
-                            ? "bg-primary/10 text-foreground"
-                            : "bg-muted text-foreground"
-                      )}
-                    >
-                      {m.contenido && <p className="whitespace-pre-wrap">{m.contenido}</p>}
-                      {m.media_url && (
-                        <a
-                          href={m.media_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-xs underline"
-                        >
-                          <Paperclip className="size-3" /> Ver adjunto ({m.tipo})
-                        </a>
-                      )}
-                    </div>
-                    <span className="mt-1 text-xs text-muted-foreground">
-                      {etiqueta} · {formatDateTime(m.creado_at)}{m.estado_envio && ` · ${ENVIO[m.estado_envio]}`}
-                    </span>
-                  </li>
-                );
-              })}
-              </ul>
-            )}
-          </div>
-          {puedeResponder && (estado === "esperando_humano" || estado === "humano") && (
-            <form className="flex shrink-0 items-end gap-2 border-t p-3" onSubmit={event => { event.preventDefault(); enviar(); }}>
-              <Textarea aria-label="Respuesta al lead" placeholder="Escribí tu respuesta" value={borrador} maxLength={4096}
-                disabled={pending} onChange={event => { operacion.current = null; setBorrador(event.target.value); }} />
-              <Button type="submit" disabled={pending || !borrador.trim()}>Enviar</Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+  return <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-b p-3", espera && !cerrada && "bg-amber-400/10")}>
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icono className="size-4" /></span>
+      <div className="mr-auto min-w-0 text-sm">
+        <h2 className="font-semibold">{titulo}</h2>
+        {espera && !cerrada && venceAt && <p className="text-xs">Vence el {formatDateTime(venceAt)}</p>}
+        {chat?.canal_conectado && !chat.salida_activa && !cerrada && <p className="text-xs">Canal sin conexión</p>}
+      </div>
+      {puedeTomar && (bot || espera) && <Button size="sm" disabled={pending} onClick={() => atender(true)}>
+        <UserCheck />Tomar el chat
+      </Button>}
+      {chat?.martina_habilitada && !cerrada && humano && !chat.canal_conectado && puedeTomar &&
+        <Button variant="outline" size="sm" disabled={pending} onClick={() => atender(false)}>
+          <Undo2 />Devolver a Martina
+        </Button>}
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Actualizar actividad"
+        onClick={() => start(() => router.refresh())} disabled={pending}>
+        <RefreshCw className={cn(pending && "animate-spin")} />
+      </Button>
     </div>
-  );
+    <ActividadConsulta key={hilo.ambito} inicial={hilo} nombre={nombre} leadId={leadId} origen={origen} />
+    <div ref={pie} className="shrink-0 space-y-2 border-t bg-background p-3">
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-wrap items-center gap-1">
+        {responder && <Button variant={!nota ? "secondary" : "ghost"} size="sm" aria-pressed={!nota}
+          disabled={pending} onClick={() => mostrarNota(false)}><MessagesSquare />Responder</Button>}
+        <Button variant={nota ? "secondary" : "ghost"} size="sm" disabled={pending}
+          aria-expanded={nota} onClick={() => mostrarNota(!nota)}>
+          <LockKeyhole />{nota && !responder ? "Ocultar nota" : "Nota interna"}
+        </Button>
+        {!responder && !nota && <span className="text-xs text-muted-foreground">Solo para el equipo</span>}
+      </div>
+      <div hidden={!nota}><LeadNotes leadId={leadId} onSaved={() => mostrarNota(false)} /></div>
+      {responder && !nota && <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); enviar(); }}>
+        <Textarea aria-label="Respuesta al lead" placeholder="Escribí tu respuesta" value={borrador} maxLength={4096}
+          className="max-h-32 min-h-14 flex-1 resize-y sm:text-sm" rows={2} disabled={pending} onChange={e => {
+            operacion.current = null;
+            setError(null);
+            escribir(e.target.value);
+          }} />
+        <Button type="submit" disabled={pending || !borrador.trim()}><Send />{error ? "Reintentar" : "Enviar"}</Button>
+      </form>}
+    </div>
+  </Card>;
 }

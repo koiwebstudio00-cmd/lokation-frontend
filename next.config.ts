@@ -22,6 +22,10 @@ const mediaPatterns = [process.env.API_URL, process.env.NEXT_PUBLIC_API_URL]
   });
 
 const nextConfig: NextConfig = {
+  // Las notificaciones antiguas siguen enlazando al nombre anterior del módulo.
+  async rewrites() {
+    return [{ source: "/sugerencias-y-reportes/:path*", destination: "/feedback/:path*" }];
+  },
   async redirects() {
     return [
       { source: "/alquileres/mantenimiento", destination: "/alquileres/solicitudes?tipo=reparacion", permanent: true },
@@ -40,7 +44,6 @@ const nextConfig: NextConfig = {
       { source: "/clientes/:id", has: [{ type: "query", key: "seccion", value: "(?<tab>operaciones|portal|datos)" }], destination: "/alquileres/personas/:id?tab=:tab", permanent: true },
       { source: "/clientes", destination: "/alquileres/personas", permanent: true },
       { source: "/clientes/:id", destination: "/alquileres/personas/:id", permanent: true },
-      { source: "/feedback/:path*", destination: "/sugerencias-y-reportes/:path*", permanent: true },
       { source: "/api/rental-documents/:id", destination: "/api/documentos/:id", permanent: true },
       { source: "/whatsapp/conectar/callback", destination: "/whatsapp/conectar/confirmacion", permanent: false },
     ];

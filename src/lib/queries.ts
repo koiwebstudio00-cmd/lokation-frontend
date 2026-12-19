@@ -6,6 +6,7 @@
  * traducción vive acá: si cambia la API, se toca solo este archivo.
  */
 
+import { ETAPAS, type Pipeline, type Etapa } from "@/lib/types";
 import { ApiError, apiFetch, getCurrentUser } from "@/lib/api";
 import { esAdmin } from "@/lib/permisos";
 import type { PropertyCardData } from "@/components/properties/property-card";
@@ -16,13 +17,10 @@ import type {
   AnalyticsSofia,
   ApiKey,
   ApiKeyScope,
-  CanalConversacion,
+  HiloConsulta,
   CanalLead,
   ChannelAccount,
   ClasificacionLead,
-  Conversacion,
-  ConversacionMensaje,
-  EstadoConversacion,
   EstadoLead,
   EstadoPropiedad,
   EstadoUsuario,
@@ -41,9 +39,7 @@ import type {
   Property,
   PropertyImage,
   Rol,
-  RolMensaje,
   ScopeOption,
-  TipoMensaje,
   TipoPropiedad,
   Usuario,
 } from "@/lib/types";
@@ -432,6 +428,8 @@ export async function getPerfil(): Promise<Perfil | null> {
 // ── CRM: consultas ───────────────────────────────────────────────────────────
 
 interface ApiLead {
+  recontactoVenceAt?: string | null;
+  etapa?: Etapa;
   id: string;
   nombre: string;
   email: string | null;
@@ -476,12 +474,13 @@ interface ApiLeadNote {
 function derivacionDe(d: ApiLead["derivacion"]): DerivacionLead | null {
   if (!d) return null;
   const motivo = d.motivo as MotivoDerivacion;
-  if (!(motivo in MOTIVOS_DERIVACION)) return null;
+  if (!(motivo in MOTIVOS_DERIVACION)) return { motivo: "otro", pendiente: d.pendiente, asignado_at: d.asignado_at, vence_at: d.vence_at };
   return { motivo, pendiente: d.pendiente, asignado_at: d.asignado_at, vence_at: d.vence_at };
 }
 
 function toLead(l: ApiLead): Lead {
   return {
+    etapa: l.etapa,
     id: l.id,
     nombre: l.nombre,
     email: l.email,
@@ -511,6 +510,11 @@ function toLead(l: ApiLead): Lead {
 }
 
 export interface LeadFilters {
+  etapa?: string;
+  temperatura?: string;
+  propiedad?: string;
+  sin_tomar?: string;
+  cierres?: string;
   q?: string;
   estado?: string;
   canal?: string;
@@ -525,27 +529,44 @@ const ESTADOS_LEAD_VALUES = ["nueva", "en_contacto", "ganada", "perdida"] as con
 const CANALES_VALUES = ["web", "whatsapp", "instagram", "messenger", "manual"] as const;
 const CLASIF_VALUES = ["potencial", "fantasma"] as const;
 
+function filtrosConsulta(f: LeadFilters) {
+  return {
+    q: f.q?.trim() || undefined,
+    estado: oneOf(ESTADOS_LEAD_VALUES, f.estado),
+    etapa: oneOf(Object.keys(ETAPAS), f.etapa),
+    temperatura: oneOf(["fria", "tibia", "caliente", "sin_evaluar"], f.temperatura),
+    canal: oneOf(CANALES_VALUES, f.canal),
+    clasificacion: oneOf(CLASIF_VALUES, f.clasificacion),
+    atencion: f.atencion === "true" ? "true" : undefined,
+    sin_tomar: oneOf(["true", "false"], f.sin_tomar),
+    assigned_to: UUID.test(f.asignado ?? "") ? f.asignado : undefined,
+    property_id: UUID.test(f.propiedad ?? "") ? f.propiedad : undefined,
+    excluir_agente_web: true,
+  };
+}
+
+export async function getOpcionesConsultas() {
+  const [permisos, props] = await Promise.all([
+    apiFetch<{ crmLectura: boolean; crmEscritura: boolean; diasCierres: number }>("/v1/leads/capacidades"),
+    apiFetch<{ data: {id: string; titulo: string}[] }>("/v1/leads/propiedades"),
+  ]);
+  return { ...permisos, propiedades: props.data };
+}
+
+export async function getPipeline(filters: LeadFilters, cursor?: string) {
+  const resultado = await apiFetch<Pipeline>("/v1/leads/pipeline", { query: {
+    ...filtrosConsulta(filters), cursor, limit: 12,
+    cierres: filters.cierres === "todos" ? "todos" : "recientes",
+  } });
+  return { ...resultado, instante: Date.now() };
+}
+
 export async function getLeads(filters: LeadFilters) {
   const page = Math.max(1, filters.pagina || 1);
-
   const { data, meta } = await apiFetch<{
     data: ApiLead[];
     meta: { page: number; limit: number; total: number };
-  }>("/v1/leads", {
-    query: {
-      q: filters.q?.trim(),
-      estado: oneOf(ESTADOS_LEAD_VALUES, filters.estado),
-      canal: oneOf(CANALES_VALUES, filters.canal),
-      clasificacion: oneOf(CLASIF_VALUES, filters.clasificacion),
-      atencion: filters.atencion === "true" ? "true" : undefined,
-      assigned_to: UUID.test(filters.asignado ?? "") ? filters.asignado : undefined,
-      // Separacion agente/consultas: el backend excluye las conversaciones del
-      // agente web (canal "web" con canal_ref). Asi count y paginacion salen bien.
-      excluir_agente_web: true,
-      page,
-      limit: PAGE_SIZE,
-    },
-  });
+  }>("/v1/leads", { query: { ...filtrosConsulta(filters), page, limit: PAGE_SIZE } });
 
   const leads = data.map(toLead);
   return { leads, count: meta.total, page: meta.page };
@@ -665,11 +686,12 @@ export async function getPropertyCopyUsage(): Promise<PropertyCopyUsage | null> 
 }
 
 /** Devuelve null si no existe o si el usuario no tiene permiso de verla. */
-export async function getLead(id: string): Promise<LeadDetalle | null> {
+export async function getLead(id: string, sinNotas = false): Promise<LeadDetalle | null> {
   try {
-    const { lead } = await apiFetch<{ lead: ApiLead }>(`/v1/leads/${id}`);
+    const { lead } = await apiFetch<{ lead: ApiLead }>(`/v1/leads/${id}`, { query: { sin_notas: sinNotas || undefined } });
     return {
       ...toLead(lead),
+      recontactoVenceAt: lead.recontactoVenceAt,
       historial_estados: (lead.statusHistory ?? []).map((event): LeadStatusEvent => ({
         id: event.id,
         from_state: event.fromState,
@@ -695,110 +717,11 @@ export async function getLead(id: string): Promise<LeadDetalle | null> {
   }
 }
 
-// ── Agente de IA: conversaciones ─────────────────────────────────────────────
-// `/v1/conversations/*` ya viaja en snake_case (lo arma el módulo agent), así
-// que acá casi no hay traducción: solo normalizamos `zonas` (puede venir como
-// string suelto) y tipamos lo que consume el panel.
-
-interface ApiConversacion {
-  channel_account_id?: string | null;
-  provider_conversation_id?: string | null;
-  asignacion_id?: string | null;
-  id: string;
-  lead_id: string;
-  canal: CanalConversacion;
-  canal_ref: string;
-  estado: EstadoConversacion;
-  bot_activo: boolean;
-  vendedor_id: string | null;
-  perfil: {
-    intencion: string | null;
-    tipo_propiedad: string[] | string | null;
-    ciudad: string | null;
-    zonas: string[] | string | null;
-    presupuesto_min: number | null;
-    presupuesto_max: number | null;
-    moneda: Moneda | null;
-    dormitorios_min: number | null;
-    property_id: string | null;
-    temperatura: string | null;
-  };
-  resumen_at: string | null;
-  creada_at: string;
-}
-
-interface ApiMensaje {
-  estado_envio?: ConversacionMensaje["estado_envio"];
-  id: string;
-  rol: RolMensaje;
-  tipo: TipoMensaje;
-  contenido: string;
-  media_url: string | null;
-  creado_at: string;
-}
-
-// Algunos campos del perfil son arrays en la API (columnas de array en la BD),
-// pero pueden llegar como valor suelto: se normalizan a array acá.
-const aArray = (v: string[] | string | null): string[] | null =>
-  Array.isArray(v) ? v : v ? [v] : null;
-
-function toConversacion(c: ApiConversacion): Conversacion {
-  return {
-    id: c.id,
-    lead_id: c.lead_id,
-    canal: c.canal,
-    canal_ref: c.canal_ref,
-    estado: c.estado,
-    bot_activo: c.bot_activo,
-    vendedor_id: c.vendedor_id,
-    canal_conectado: Boolean(c.channel_account_id && c.provider_conversation_id),
-    asignacion_id: c.asignacion_id ?? null,
-    perfil: {
-      ...c.perfil,
-      tipo_propiedad: aArray(c.perfil.tipo_propiedad),
-      zonas: aArray(c.perfil.zonas),
-    },
-    resumen_at: c.resumen_at,
-    creada_at: c.creada_at,
-  };
-}
-
-function toMensaje(m: ApiMensaje): ConversacionMensaje {
-  return {
-    id: m.id,
-    rol: m.rol,
-    estado_envio: m.estado_envio,
-    tipo: m.tipo,
-    contenido: m.contenido,
-    media_url: m.media_url,
-    creado_at: m.creado_at,
-  };
-}
-
-/**
- * La conversación del agente para un lead (si la hay) junto con su hilo de
- * mensajes. Un lead cargado a mano no tiene conversación: devuelve null.
- */
-export async function getConversacionDeLead(
-  leadId: string
-): Promise<{ conversacion: Conversacion; mensajes: ConversacionMensaje[] } | null> {
+/** Una sola página de mensajes y actividad interna. La API vuelve a comprobar la asignación. */
+export async function getHiloConsulta(leadId: string, cursor?: string) {
+  if (!UUID.test(leadId)) return null;
   try {
-    const { data } = await apiFetch<{ data: ApiConversacion[] }>("/v1/conversations", {
-      query: { lead_id: leadId, limit: 1 },
-    });
-    const conv = data[0];
-    if (!conv) return null;
-
-    const mensajes: ApiMensaje[] = [];
-    for (;;) {
-      const pagina = await apiFetch<{ data: ApiMensaje[] }>(`/v1/conversations/${conv.id}/messages`, {
-        query: { after: mensajes.at(-1)?.id }
-      });
-      mensajes.push(...pagina.data);
-      if (pagina.data.length < 500) break;
-    }
-
-    return { conversacion: toConversacion(conv), mensajes: mensajes.map(toMensaje) };
+    return await apiFetch<HiloConsulta>(`/v1/leads/${leadId}/hilo`, { query: { cursor, limit: 30 } });
   } catch (error) {
     if (error instanceof ApiError && [400, 403, 404].includes(error.status)) return null;
     throw error;
@@ -809,9 +732,34 @@ export type ValorFicha = string | number | string[] | null;
 
 export type ReaccionPropiedad = "consulta" | "interes" | "descarte" | "solicitud_visita" | "reconsideracion";
 
+export interface FichaRapida {
+  version:number; editable:boolean; puede_mover:boolean; etapa:Etapa; etapa_version:number;
+  conversacion_id:string|null; busqueda_id:string|null;
+  busquedas:{id:string;nombre:string;principal:boolean;activa:boolean}[];
+  compromiso:string|null; fecha:string|null; paso:string|null; falta:string[];
+  datos:Record<string,ValorFicha>;
+  fuentes:Record<string,{origen:string;fecha?:string;actor?:string;version?:number;motivo?:string;mensaje_id?:string;cita?:string}>;
+  origen:{id:string;titulo:string}|null;
+  compartidas:FichaMartina["propiedades_compartidas"]["data"];
+  reacciones:NonNullable<FichaMartina["reacciones_propiedades"]>["data"];
+}
+
+export async function getFichaRapida(id:string, busqueda_id?:string) {
+  try {
+    return await apiFetch<FichaRapida>(`/v1/leads/${encodeURIComponent(id)}/ficha/rapida`, {query:{busqueda_id}});
+  } catch (error) {
+    if (error instanceof ApiError && [400,403,404].includes(error.status)) return null;
+    throw error;
+  }
+}
+
 interface FichaMartina {
+  rapida:FichaRapida;
+  ediciones:{version:number;actor:{nombre:string};campo:string;valor:ValorFicha;motivo:string;fecha:string;
+    accion:"liberar"|"corregir";busqueda:{nombre:string}|null}[];
+  siguiente_equipo:number|null;
   reacciones_propiedades?: {
-    data: { id: string; propiedad_id: string; titulo: string; tipo: ReaccionPropiedad;
+    data: { id: string; mensaje_id:string; propiedad_id: string; titulo: string; tipo: ReaccionPropiedad;
       cita: string; motivo: string | null; fecha: string }[];
     siguiente: string | null;
   };
@@ -830,10 +778,10 @@ interface FichaMartina {
   };
 }
 
-export async function getFichaMartina(id: string, cursor?: string, cursorPropiedades?: string, cursorReacciones?: string) {
+export async function getFichaMartina(id: string, cursor?: string, cursorPropiedades?: string, cursorReacciones?: string, busqueda_id?:string, cursor_equipo?:string) {
   try {
     return await apiFetch<FichaMartina>(`/v1/leads/${encodeURIComponent(id)}/ficha`, {
-      query: { cursor, cursor_propiedades: cursorPropiedades, cursor_reacciones: cursorReacciones },
+      query: { cursor, cursor_propiedades: cursorPropiedades, cursor_reacciones: cursorReacciones, busqueda_id, cursor_equipo },
     });
   } catch (error) {
     if (error instanceof ApiError && [400, 403, 404].includes(error.status)) return null;

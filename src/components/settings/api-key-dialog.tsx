@@ -18,7 +18,7 @@ export function ApiKeyDialog({ scopes }: { scopes: ScopeOption[] }) {
     <Dialog>
       <DialogTrigger asChild>
         <Button>
-          <KeyRound /> Crear Nueva Api Key
+          <KeyRound /> Crear API key
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto">

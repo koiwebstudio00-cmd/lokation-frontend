@@ -6,18 +6,15 @@ import { usePathname } from "next/navigation";
 import { cerrarSesionPanel } from "@/components/pwa/cerrar-sesion";
 import {
   Building2,
-  FolderLock,
-  ListTodo,
   ChartNoAxesCombined,
   ChevronRight,
 
   Home,
   Inbox,
-  KeyRound,
+  Settings,
   Globe2,
   FileText,
   Megaphone,
-  Users,
 } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
@@ -100,7 +97,7 @@ const ITEMS: Item[] = [
     soloAdmin: true,
     subs: [],
   },
-  {href:"/sugerencias-y-reportes",label:"Sugerencias y reportes",icon:Megaphone,soloAdmin:false,subs:[]},
+  { href: "/feedback", label: "Feedback", icon: Megaphone, soloAdmin: false, subs: [] },
   {
     label: "WhatsApp",
     icon: WhatsappIcon,
@@ -108,19 +105,16 @@ const ITEMS: Item[] = [
     subs: [
       { href: "/probar-agente", label: "Probar agente" },
       { href: "/whatsapp/ajustes-agente", label: "Ajustes del agente" },
-      { href: "/whatsapp/conectar", label: "Conectar número" },
+      { href: "/whatsapp/conectar", label: "Canales de Martina" },
     ],
   },
   { label: "Alquileres", icon: FileText, soloAdmin: true, subs: rentalNavigation },
-  { href: "/tareas", label: "Tareas", icon: ListTodo, soloAdmin: false, subs: [] },
-  { href: "/archivos", label: "Archivos", icon: FolderLock, soloAdmin: false, subs: [] },
-  { href: "/equipo", label: "Equipo", icon: Users, soloAdmin: true, subs: [] },
   { href: "/mi-sitio", label: "Mi sitio web", icon: Globe2, soloAdmin: true, subs: [] },
   {
     href: "/configuracion",
     label: "Configuración",
-    icon: KeyRound,
-    soloAdmin: true,
+    icon: Settings,
+    soloAdmin: false,
     subs: [],
   },
 ];
@@ -162,7 +156,7 @@ export function AppNav({
       if (item.label === "Propiedades") {
         return [{ ...item, subs: item.subs.filter(sub => sub.href === "/propiedades") }];
       }
-      return ["Inicio", "Tareas", "Archivos", "Sugerencias y reportes"].includes(item.label) ? [item] : [];
+      return ["Inicio", "Configuración", "Feedback"].includes(item.label) ? [item] : [];
     }
     return !item.soloAdmin || esAdmin(rol) ? [item] : [];
   });
@@ -202,12 +196,14 @@ export function AppNav({
               {items.map((item) => {
                 // Sección sin hijos: la fila es un link común.
                 if (item.subs.length === 0) {
-                  const activo = esActivo(pathname, item.href!);
+                  const agency = item.href === "/configuracion" && ["/equipo", "/archivos", "/tareas"].includes(pathname);
+                  const activo = agency || esActivo(pathname, item.href!) ||
+                    (item.href === "/feedback" && esActivo(pathname, "/sugerencias-y-reportes"));
                   return (
                     <SidebarMenuItem key={item.label}>
                       <SidebarMenuButton asChild isActive={activo} tooltip={item.label}>
                         <Link
-                          href={item.href!}
+                          href={agency ? "/configuracion?seccion=mi-inmobiliaria" : item.href!}
                           prefetch={false}
                           onClick={alNavegar}
                           aria-current={activo ? "page" : undefined}

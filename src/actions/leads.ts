@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getPipeline, type LeadFilters } from "@/lib/queries";
+import { ETAPAS, type Etapa } from "@/lib/types";
 import { ApiError, apiFetch } from "@/lib/api";
 
 /**
@@ -60,13 +62,38 @@ const closeSchema = z.discriminatedUnion("resultado", [
   z.object({ resultado: z.literal("perdida"), motivo: z.enum(["no_califica", "sin_respuesta", "sin_interes", "presupuesto", "eligio_otra", "otro"]), nota: z.string().trim().max(1000) }),
 ]);
 
-export async function closeLeadOutcome(id: string, input: z.input<typeof closeSchema>): Promise<string | null> {
+const control = z.object({ version: z.number().int().positive(), operacion_id: z.string().uuid() });
+export type ControlCRM = z.infer<typeof control>;
+
+export async function paginaPipeline(f: LeadFilters, etapa: Etapa, cursor: string) {
+  if (!Object.hasOwn(ETAPAS, etapa) || !cursor || cursor.length > 256) throw new Error("Página inválida");
+  const { columnas } = await getPipeline({ ...f, etapa }, cursor);
+  return columnas[0];
+}
+
+export async function moverConsulta(id: string, etapa: Etapa, operacion: ControlCRM, motivo?: string) {
+  if (!z.string().uuid().safeParse(id).success || !Object.hasOwn(ETAPAS, etapa)) return "Consulta o etapa inválida.";
+  try {
+    await apiFetch(`/v1/leads/${id}/etapa`, { method: "PATCH", body: {
+      ...control.parse(operacion), etapa, motivo: motivo?.trim() || undefined,
+    } });
+  } catch (error) {
+    revalidatePath("/consultas");
+    return message(error, "No pudimos mover la consulta.");
+  }
+  revalidar(id);
+  return null;
+}
+
+export async function closeLeadOutcome(id: string, input: z.input<typeof closeSchema>, operacion?: ControlCRM): Promise<string | null> {
   if (!z.string().uuid().safeParse(id).success) return "La consulta no es válida.";
   const parsed = closeSchema.safeParse(input);
   if (!parsed.success) return "Completá los datos del cierre.";
   try {
-    await apiFetch(`/v1/leads/${id}/close`, { method: "POST", body: parsed.data });
+    await apiFetch(`/v1/leads/${id}/close`, { method: "POST",
+      body: { ...parsed.data, ...(operacion && control.parse(operacion)) } });
   } catch (error) {
+    if (operacion) revalidatePath("/consultas");
     return message(error, "No pudimos cerrar la consulta.");
   }
   revalidar(id);

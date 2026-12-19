@@ -17,7 +17,7 @@ export function LeadClasificacionSelect({
 
   return (
     <Select
-      defaultValue={clasificacion ?? ""}
+      value={clasificacion ?? ""}
       disabled={pending}
       aria-label="Clasificación de la consulta"
       className="h-9 text-sm"

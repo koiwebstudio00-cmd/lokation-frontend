@@ -1,3 +1,6 @@
+import { apiFetch } from "@/lib/api";
+import { CanalesPerfil } from "@/components/settings/canales";
+import type { Canales } from "@/lib/gestion";
 import { updateProfile } from "@/actions/profile";
 import { AuthForm } from "@/components/auth/auth-form";
 import { ChangePasswordDialog } from "@/components/profile/change-password-dialog";
@@ -28,8 +31,9 @@ function getIniciales(nombre: string) {
 export default async function PerfilPage() {
   const profile = await getPerfil();
   // Avisos push: solo admin y vendedores (los que tienen campana).
-  const pushEstado =
-    profile?.rol === "admin" || profile?.rol === "agente" ? await getPushEstado() : null;
+  const [pushEstado, canales] = profile?.rol === "admin" || profile?.rol === "agente"
+    ? await Promise.all([getPushEstado(), apiFetch<{ equipo: Canales; personal: Canales }>("/v1/crm/avisos/mios")])
+    : [null, null];
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -86,6 +90,7 @@ export default async function PerfilPage() {
       </Card>
 
       {pushEstado && <NotificacionesCard estado={pushEstado} />}
+      {canales && <CanalesPerfil {...canales} />}
 
       {profile?.created_at && (
         <p className="text-xs text-muted-foreground">

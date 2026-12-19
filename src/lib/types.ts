@@ -109,6 +109,12 @@ export type AnalyticsOverview = {
 };
 
 export type AnalyticsLeads = {
+  comercial: {
+    consultas: number; pendientes: number; visitas: number; recuperados: number; resueltos: number;
+    recuperacion: number | null; exito: number | null; ganadas: number; total: number;
+    etapas: { etapa: Etapa; minutos: number }[];
+    cierres: { canal: string; vendedor_id: string | null; vendedor: string | null; total: number; ganadas: number }[];
+  };
   period: AnalyticsPeriod;
   summary: {
     total: number;
@@ -486,7 +492,28 @@ export type LeadPropiedad = {
   precio?: number;
 };
 
+export const ETAPAS = {
+  con_agente: "Con Martina", para_contactar: "Para contactar", en_seguimiento: "En seguimiento",
+  visita: "Visita", negociacion: "Negociación", dormida: "Dormida", recontacto: "Recontacto",
+  ganada: "Ganada", perdida: "Perdida",
+} as const;
+export type Etapa = keyof typeof ETAPAS;
+export const TEMPERATURAS = { fria: "Fría", tibia: "Tibia", caliente: "Caliente" } as const;
+export type TarjetaCRM = {
+  id: string; nombre: string; canal: CanalLead; etapa: Etapa; etapaVersion: number;
+  etapaDesde: string; etapaEstimada: boolean; puedeMover: boolean; tomadoAt: string | null;
+  assignee: { id: string; nombre: string } | null; property: { id: string; titulo: string } | null;
+  atencion: boolean; venceAt: string | null; temperatura: keyof typeof TEMPERATURAS | null;
+  operacion: string | null; tipos: string[]; zonas: string[]; ciudad: string | null;
+  moneda: string | null; presupuestoMin: number | null; presupuestoMax: number | null;
+  otrasBusquedas:number; pasoSugerido:boolean; siguientePaso: string | null; fechaPaso: string | null;
+};
+export type ColumnaCRM = { etapa: Etapa; total: number; tarjetas: TarjetaCRM[]; siguiente: string | null };
+export type Pipeline = { columnas: ColumnaCRM[]; cierres_desde: string | null };
+export type VistaConsultas = "tabla" | "cards" | "pipeline";
+
 export type Lead = {
+  etapa?: Etapa;
   id: string;
   nombre: string;
   email: string | null;
@@ -541,6 +568,7 @@ export const MOTIVOS_CIERRE: Record<string, string> = {
 };
 
 export type LeadDetalle = Lead & {
+  recontactoVenceAt?: string | null;
   /** Nombre del vendedor asignado, ya resuelto por la API. */
   asignado: string | null;
   notas: LeadNota[];
@@ -573,30 +601,34 @@ export type PerfilConversacion = {
 
 export type Conversacion = {
   canal_conectado: boolean;
+  salida_activa: boolean;
+  martina_habilitada: boolean;
   asignacion_id: string | null;
   id: string;
-  lead_id: string;
   canal: CanalConversacion;
-  canal_ref: string;
   estado: EstadoConversacion;
   bot_activo: boolean;
   vendedor_id: string | null;
   perfil: PerfilConversacion;
-  resumen_at: string | null;
-  creada_at: string;
 };
 
 export type EstadoEnvio = "pendiente" | "enviando" | "aceptado" | "entregado" | "leido" | "fallido" | "incierto";
 
-export type ConversacionMensaje = {
-  estado_envio?: EstadoEnvio | null;
+export type EventoConsulta = {
   id: string;
-  rol: RolMensaje;
-  tipo: TipoMensaje;
-  contenido: string;
-  media_url: string | null;
-  creado_at: string;
+  fecha: string;
+  autor: string | null;
+  datos:
+    | { tipo: "mensaje"; rol: RolMensaje; formato: TipoMensaje; contenido: string; media_url: string | null; estado_envio: EstadoEnvio | null }
+    | { tipo: "nota"; contenido: string; origen: OrigenNota }
+    | { tipo: "toma"; origen: Lead["tomado_origen"] }
+    | { tipo: "pase"; motivo: MotivoDerivacion; resultado: string }
+    | { tipo: "asignacion"; anterior: string | null; responsable: string | null; asignada: boolean }
+    | { tipo: "avance"; avance: "contacto" | "visita_agendada" | "visita_realizada" | "reserva"; contenido: string | null }
+    | { tipo: "etapa"; anterior: Etapa | null; etapa: Etapa; contenido: string | null };
 };
+
+export type HiloConsulta = { tablero: boolean; ambito: string; conversacion: Conversacion | null; data: EventoConsulta[]; siguiente: string | null };
 
 export const ESTADOS_CONVERSACION: { value: EstadoConversacion; label: string }[] = [
   { value: "bot", label: "Atiende el bot" },
@@ -691,6 +723,7 @@ export const ESTADOS_LEAD: { value: EstadoLead; label: string }[] = [
 
 /** Motivos con los que Agente IA deriva a un humano (contrato del agente). */
 export type MotivoDerivacion =
+  | "otro"
   | "visita"
   | "reserva"
   | "tasacion"
@@ -698,6 +731,7 @@ export type MotivoDerivacion =
   | "fuera_de_alcance";
 
 export const MOTIVOS_DERIVACION: Record<MotivoDerivacion, string> = {
+  otro: "Requiere atención",
   visita: "Quiere visitar",
   reserva: "Quiere reservar",
   tasacion: "Tasación / quiere vender",

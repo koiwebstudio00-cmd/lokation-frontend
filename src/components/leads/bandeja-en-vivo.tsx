@@ -15,10 +15,12 @@ export function BandejaEnVivo() {
     let refresco: ReturnType<typeof setTimeout> | undefined;
 
     function actualizar() {
-      if (cerrada || refresco) return;
+      if (cerrada || refresco || !navigator.onLine) return;
       refresco = setTimeout(() => {
         refresco = undefined;
-        router.refresh();
+        // Un refresco RSC sin red puede convertirse en una navegación
+        // completa y desmontar el formulario con su borrador.
+        if (navigator.onLine) router.refresh();
       }, 100);
     }
 
@@ -32,20 +34,34 @@ export function BandejaEnVivo() {
     }
 
     async function conectar() {
+      if (cerrada || !navigator.onLine) return;
       try {
         const { ticket, url } = await solicitarTicketBandeja();
         if (cerrada) return;
         socket = io(url, { path: "/bandeja/socket.io", transports: ["websocket"],
           reconnection: false, forceNew: true, auth: { ticket } });
+        socket.on("connect", actualizar);
         socket.on("bandeja.actualizada", () => { espera = 500; actualizar(); });
         socket.on("connect_error", reintentar);
-        socket.on("disconnect", () => { actualizar(); reintentar(); });
+        socket.on("disconnect", reintentar);
       } catch {
         reintentar();
       }
     }
+    // Al despertar una pestaña suspendida puede seguir abierta la conexión
+    // pero haber quedado pendiente la invalidación de una página adicional.
+    function alVolver() { if (document.visibilityState === "visible") actualizar(); }
+    function enLinea() {
+      espera = 500;
+      if (socket?.connected) actualizar();
+      else reintentar();
+    }
+    window.addEventListener("online", enLinea);
+    document.addEventListener("visibilitychange", alVolver);
     void conectar();
     return () => {
+      window.removeEventListener("online", enLinea);
+      document.removeEventListener("visibilitychange", alVolver);
       cerrada = true;
       clearTimeout(reconexion);
       clearTimeout(refresco);

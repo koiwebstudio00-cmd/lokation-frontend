@@ -1,11 +1,14 @@
 # Cubiko AI · app-dashboard
 
-Identidad visual actualizada el 2026-11-03: Cubiko AI, símbolo vectorial de casa y conversación, favicon naranja y tema tweakcn `cmlm09qdq000004l7a6e9681h` en claro y oscuro. La tipografía usa la pila del sistema. El sidebar muestra la plataforma y el nombre del tenant actual; los portales conservan su marca propia. Las referencias a Lokation en las secciones siguientes describen etapas anteriores del proyecto.
+Panel de gestión de cada inmobiliaria. Las referencias a Lokation en documentos anteriores corresponden al nombre histórico del proyecto.
 
-> Identidad vigente: **Lokation es la plataforma SaaS. Ubikka es una inmobiliaria registrada**, con web propia en ubikka-site, separada del template web-publica. [Estado actual](../docs/ESTADO_ACTUAL.md) y [backlog](../docs/FEATURES_FUTURAS.md) pertenecen al repositorio de documentación y requieren el workspace completo para estos enlaces relativos.
+## Consultas y configuración
 
-
-Dashboard de las inmobiliarias de Lokation. Este repositorio Git local se creó a partir del estado de trabajo de un prototipo técnico; el remoto actual es `lokation-frontend`.
+- **Consultas** admite `vista=tabla`, `vista=cards` y, con lectura comercial habilitada, `vista=pipeline`. El enlace tiene prioridad sobre la vista guardada. Para incluir todos los cierres de Mirador, abrir `/consultas?vista=pipeline&cierres=todos`.
+- **Detalle** reúne conversación, actividad, notas, ficha y tareas según los permisos. Al desactivar el tablero, un enlace a Pipeline vuelve a Tabla y la consulta muestra el detalle clásico.
+- **Configuración → Integraciones** permite a administración vincular WhatsApp e Instagram y gestionar las claves de API en Personalizada. TikTok, Tokko Broker, Mercado Libre, Argenprop y Zonaprop figuran como próximas integraciones.
+- **Configuración → Mi inmobiliaria** reúne Archivos y Tareas. Administración también accede a Equipo y Gestión comercial, donde configura reglas y plazos. Cada usuario ajusta sus avisos en Mi perfil.
+- **Feedback** se abre en `/feedback`. Las notificaciones antiguas que apuntan a `/sugerencias-y-reportes` siguen funcionando por una reescritura de Next.js.
 
 Next.js. El navegador usa la API mediante el servidor del dashboard; la autorización real reside en backend. Toda pantalla debe obtener marca, contenido y permisos del tenant actual. No incorporar nombres ni activos de clientes anteriores.
 
@@ -45,7 +48,7 @@ Consultas distingue fantasmas y derivaciones pendientes; el filtro **Necesita at
 4. Probar cuenta y tema con mouse, teclado y móvil; comprobar Escape, navegación al perfil y cierre de sesión.
 5. Ejecutar `npm run lint` y `npm run build`.
 
-El build/lint pasaron durante la integración del tema y las mejoras. El último ajuste de activación de menús requiere la confirmación indicada arriba. No se modificaron los repositorios fuente de Lamelas.
+Para repetir la validación del CRM, ejecutar `npm run test:google` y `npm run build -- --webpack`. Desde el backend, con la base local de prueba migrada, correr en serie `npm run test:bandeja:e2e` y `npm run test:pipeline:e2e`. El segundo recorrido verifica Tabla, Tarjetas y Pipeline en 360, 768, 1024 y 1440 px.
 
 ## Actualización: correos, notificaciones y web pública
 

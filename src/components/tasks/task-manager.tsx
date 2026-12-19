@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import Link from "next/link";
 import { Plus, Circle, Clock, CheckCircle2, Ban, ListTodo } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,27 +11,43 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { saveTask, changeTaskStatus } from "@/actions/tasks";
 
-export type TeamMember = { id: string; nombre: string };
-export type Task = { id: string; title: string; description: string; status: string; priority: string; dueDate: string | null;
+export type TeamMember = { id: string; nombre: string; rol?: string };
+export type Task = { consulta?: { leadId: string; lead: { assignedTo: string | null } } | null; id: string; title: string; description: string; status: string; priority: string; dueDate: string | null;
   createdAt: string; assignedToId: string; assignedTo: TeamMember; createdBy: { nombre: string } };
 export const taskStatuses = { pendiente: "Pendiente", en_curso: "En curso", completada: "Completada", cancelada: "Cancelada" };
 const statusIcons = { pendiente: Circle, en_curso: Clock, completada: CheckCircle2, cancelada: Ban };
 const statusColors: Record<string, string> = { pendiente: "text-muted-foreground", en_curso: "text-blue-700 dark:text-blue-400", completada: "text-emerald-700 dark:text-emerald-400", cancelada: "bg-muted text-muted-foreground" };
-function TaskForm({ task, members, onDone }: { task?: Task; members: TeamMember[]; onDone: () => void }) {
+function TaskForm({ task, members, leadId, onDone }: { leadId?: string; task?: Task; members: TeamMember[]; onDone: () => void }) {
+  const [quitar, setQuitar] = useState(false);
+  const vinculada = Boolean(leadId) && !quitar;
+  const opciones = vinculada && task?.consulta
+    ? members.filter(m => m.rol === "admin" || m.id === task.consulta?.lead.assignedTo) : members;
   const [state, action, pending] = useActionState(saveTask.bind(null, task?.id ?? null), {});
   useEffect(() => { if (state.success) onDone(); }, [state, onDone]);
   return <form action={action} className="space-y-4">
+    {leadId && <input type="hidden" name="leadId" value={quitar ? "" : leadId} />}
+    {vinculada ? <div className="space-y-2">
+      <Label htmlFor="task-title">Tarea de la consulta</Label>
+      <Select id="task-title" name="title" defaultValue={task?.title ?? "Realizar seguimiento"}>
+        {["Realizar seguimiento", "Coordinar visita", "Preparar propuesta", "Revisar documentación"].map(t => <option key={t}>{t}</option>)}
+      </Select>
+      <p className="text-sm text-muted-foreground">Los datos del cliente quedan en la consulta. Completar la tarea solo cambia su estado.</p>
+    </div> : <>
     <div className="space-y-2"><Label htmlFor="task-title">Título</Label><Input id="task-title" name="title" required minLength={3} maxLength={160} defaultValue={task?.title} /></div>
     <div className="space-y-2"><Label htmlFor="task-description">Descripción</Label><Textarea id="task-description" name="description" maxLength={5000} defaultValue={task?.description} /></div>
-    <div className="space-y-2"><Label htmlFor="task-assignee">Responsable</Label><Select id="task-assignee" name="assignedToId" required defaultValue={task?.assignedToId ?? ""}><option value="" disabled>Elegí un integrante</option>{members.map(user => <option key={user.id} value={user.id}>{user.nombre}</option>)}</Select></div>
+    </>}
+    {task?.consulta && <Button type="button" size="sm" variant="outline" onClick={() => setQuitar(!quitar)}>
+      {quitar ? "Conservar vínculo" : "Desvincular consulta"}
+    </Button>}
+    <div className="space-y-2"><Label htmlFor="task-assignee">Responsable</Label><Select id="task-assignee" name="assignedToId" required key={String(vinculada)} defaultValue={task?.assignedToId ?? (vinculada ? opciones[0]?.id : "")}><option value="" disabled>Elegí un integrante</option>{opciones.map(user => <option key={user.id} value={user.id}>{user.nombre}</option>)}</Select></div>
     <div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label htmlFor="task-priority">Prioridad</Label><Select id="task-priority" name="priority" defaultValue={task?.priority ?? "normal"}><option value="baja">Baja</option><option value="normal">Normal</option><option value="alta">Alta</option></Select></div><div className="space-y-2"><Label htmlFor="task-due">Vencimiento</Label><Input id="task-due" name="dueDate" type="date" defaultValue={task?.dueDate?.slice(0, 10)} /></div></div>
     {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-    <Button disabled={pending || !members.length} type="submit">{pending ? "Guardando…" : "Guardar tarea"}</Button>
+    <Button disabled={pending || !opciones.length} type="submit">{pending ? "Guardando…" : "Guardar tarea"}</Button>
   </form>;
 }
-export function TaskEditor({ task, members }: { task?: Task; members: TeamMember[] }) {
+export function TaskEditor({ task, members, leadId = task?.consulta?.leadId }: { leadId?: string; task?: Task; members: TeamMember[] }) {
   const [open, setOpen] = useState(false);
-  return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild><Button size="sm" variant={task ? "ghost" : "default"}>{!task && <Plus className="size-4" />}{task ? "Editar" : "Nueva tarea"}</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>{task ? "Editar tarea" : "Nueva tarea"}</DialogTitle><DialogDescription>Asigná un responsable del equipo y una fecha de vencimiento opcional.</DialogDescription></DialogHeader><TaskForm task={task} members={members} onDone={() => setOpen(false)} /></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild><Button size="sm" variant={task ? "ghost" : "default"}>{!task && <Plus className="size-4" />}{task ? "Editar" : "Nueva tarea"}</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>{task ? "Editar tarea" : "Nueva tarea"}</DialogTitle><DialogDescription>Asigná un responsable del equipo y una fecha de vencimiento opcional.</DialogDescription></DialogHeader><TaskForm leadId={leadId} task={task} members={members} onDone={() => setOpen(false)} /></DialogContent></Dialog>;
 }
 function TaskStatus({ task }: { task: Task }) {
   const [state, action, pending] = useActionState(changeTaskStatus.bind(null, task.id), {});
@@ -45,6 +62,8 @@ export function TaskTable({ tasks, members, admin, today }: { tasks: Task[]; mem
     return <TableRow key={task.id}>
       <TableCell className="w-full min-w-40 max-w-md py-4 whitespace-normal">
         <Dialog><DialogTrigger asChild><Button variant="link" className="h-auto max-w-full justify-start p-0 text-left font-medium whitespace-normal text-foreground hover:text-primary">{task.title}</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>{task.title}</DialogTitle><DialogDescription>Asignada a {task.assignedTo.nombre} · Creada por {task.createdBy.nombre}</DialogDescription></DialogHeader><div className="flex flex-wrap gap-4 border-y py-3 text-sm text-muted-foreground"><span className="capitalize">Prioridad {task.priority}</span><span>Vencimiento: {task.dueDate?.slice(0, 10) ?? "Sin fecha"}</span></div><p className="whitespace-pre-wrap break-words text-sm">{task.description || "Sin descripción"}</p><TaskStatus task={task} /></DialogContent></Dialog>
+        {task.consulta && <Link href={"/consultas/" + task.consulta.leadId} prefetch={false}
+          className="mt-1 block text-xs font-medium text-primary hover:underline">Ver consulta</Link>}
         <p className="mt-1 text-xs capitalize text-muted-foreground md:hidden">Prioridad {task.priority}</p>
       </TableCell>
       {admin && <TableCell className="text-muted-foreground">{task.assignedTo.nombre}</TableCell>}

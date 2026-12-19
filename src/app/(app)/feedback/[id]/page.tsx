@@ -14,7 +14,7 @@ import { getFeedbackItem } from "@/lib/queries";
 import { TIPOS_CON_ADJUNTOS } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 
-export const metadata = { title: "Sugerencias y reportes — Cubiko AI" };
+export const metadata = { title: "Feedback — Cubiko AI" };
 
 /** Hilo de una publicación: el mensaje original, las respuestas y la caja para responder. */
 export default async function SugerenciaHiloPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +29,7 @@ export default async function SugerenciaHiloPage({ params }: { params: Promise<{
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Button asChild variant="outline" size="sm">
-        <Link href="/sugerencias-y-reportes" prefetch={false}>
+        <Link href="/feedback" prefetch={false}>
           <ArrowLeft /> Volver
         </Link>
       </Button>

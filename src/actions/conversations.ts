@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getHiloConsulta } from "@/lib/queries";
 import { ApiError, apiFetch } from "@/lib/api";
 
 /**
@@ -50,10 +51,16 @@ export async function enviarRespuesta(id: string, leadId: string, contenido: str
       method: "POST", body: { contenido, operacion_id: operacion, asignacion_id: asignacion }
     });
   } catch (error) {
+    if (error instanceof ApiError && [403, 404, 409].includes(error.status)) revalidar(leadId);
     return message(error, "No pudimos confirmar el envío. Podés volver a intentar.");
   }
   revalidar(leadId);
   return null;
+}
+
+export async function actividadAnterior(leadId: string, cursor: string) {
+  if (typeof leadId !== "string" || typeof cursor !== "string" || !cursor || cursor.length > 256) return null;
+  return getHiloConsulta(leadId, cursor);
 }
 
 export async function solicitarTicketBandeja() {

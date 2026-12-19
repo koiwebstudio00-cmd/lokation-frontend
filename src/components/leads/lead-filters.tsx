@@ -1,148 +1,118 @@
 "use client";
 
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { MobileFilters } from "@/components/mobile-filters";
-import { Search, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Columns3, LayoutGrid, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { CANALES, CLASIFICACIONES, ESTADOS_LEAD } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { CANALES, CLASIFICACIONES, ESTADOS_LEAD, ETAPAS, TEMPERATURAS, type VistaConsultas } from "@/lib/types";
 
-export function LeadFilters({
-  vendedores,
-  puedeFiltrarPorVendedor,
-}: {
-  vendedores: { id: string; nombre: string }[];
-  /** Un vendedor solo ve lo suyo: el filtro por asignado no le aporta nada. */
-  puedeFiltrarPorVendedor: boolean;
-}) {
+const vistas = [
+  ["tabla", "Tabla", Table2], ["cards", "Tarjetas", LayoutGrid], ["pipeline", "Pipeline", Columns3],
+] as const;
+
+export function VistaConsultasToggle({ vista, tablero }: { vista: VistaConsultas; tablero: boolean }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") ?? "");
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const params = useSearchParams();
+  const [pending, start] = useTransition();
+  return <div role="group" aria-label="Vista de consultas" className="flex max-w-full rounded-lg bg-muted p-1">
+    {vistas.map(([key, titulo, Icon]) => (key !== "pipeline" || tablero) && (
+      <button key={key} type="button" disabled={pending} aria-pressed={vista === key}
+        className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium outline-offset-2",
+          vista === key ? "bg-background text-foreground shadow-sm" : "text-foreground/65 hover:text-foreground")}
+        onClick={() => start(() => {
+          document.cookie = "vista_consultas=" + key + "; Path=/; Max-Age=31536000; SameSite=Lax";
+          const next = new URLSearchParams(params);
+          next.set("vista", key);
+          router.replace("/consultas?" + next, { scroll: false });
+        })}><Icon className="size-4" />{titulo}</button>
+    ))}
+  </div>;
+}
 
-  function setParam(key: string, value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set(key, value);
-    else params.delete(key);
-    params.delete("pagina");
-    router.replace(`${pathname}?${params.toString()}`);
+type Opcion = { value: string; label: string };
+
+export function LeadFilters({ vendedores, propiedades, pipeline, diasCierres, mostrarEtapa }: {
+  mostrarEtapa: boolean;
+  diasCierres: number;
+  vendedores: { id: string; nombre: string }[];
+  propiedades: { id: string; titulo: string }[];
+  pipeline: boolean;
+}) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const [abierto, abrir] = useState(false);
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  function cambiar(key: string, value: string) {
+    clearTimeout(timer.current);
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    next.delete("pagina");
+    if (key !== "q" && q.trim()) next.set("q", q.trim());
+    router.replace("/consultas?" + next, { scroll: false });
   }
 
-  useEffect(() => {
-    if (debounce.current) clearTimeout(debounce.current);
-    debounce.current = setTimeout(() => {
-      if ((searchParams.get("q") ?? "") !== q) setParam("q", q);
-    }, 400);
-    return () => {
-      if (debounce.current) clearTimeout(debounce.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  const filtros: [string, string, Opcion[]][] = [
+    ["etapa", "Etapa", Object.entries(ETAPAS).map(([value, label]) => ({ value, label }))],
+    ["canal", "Canal", CANALES],
+    ["estado", "Estado", ESTADOS_LEAD],
+    ["temperatura", "Temperatura", Object.entries({ ...TEMPERATURAS, sin_evaluar: "Sin evaluar" }).map(([value, label]) => ({ value, label }))],
+    ["clasificacion", "Clasificación", CLASIFICACIONES],
+    ["propiedad", "Propiedad", propiedades.map(p => ({ value: p.id, label: p.titulo }))],
+    ["atencion", "Atención", [{ value: "true", label: "Necesita atención" }]],
+    ["sin_tomar", "Toma", [{ value: "true", label: "Sin tomar" }, { value: "false", label: "Tomadas" }]],
+  ];
+  if (vendedores.length) filtros.splice(2, 0, ["asignado", "Responsable", vendedores.map(v => ({ value: v.id, label: v.nombre }))]);
+  if (!mostrarEtapa) filtros.splice(filtros.findIndex(([k]) => k === "etapa"), 1);
+  const activos = filtros.filter(([k]) => params.get(k));
 
-  const hasFilters = ["q", "estado", "canal", "clasificacion", "atencion", "asignado"].some((k) =>
-    searchParams.get(k)
-  );
-
-  return (
-    <div className="space-y-2">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por nombre, email o teléfono..."
-          className="pl-9"
-          aria-label="Buscar consultas"
-        />
+  return <div className="space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-0 flex-1 basis-44">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input type="search" className="h-9 pl-9 text-sm" placeholder="Buscar por nombre, email o teléfono…"
+          aria-label="Buscar consultas" value={q} onChange={e => {
+            const valor = e.target.value;
+            setQ(valor);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => cambiar("q", valor.trim()), 350);
+          }} />
       </div>
-      <MobileFilters count={["estado", "canal", "clasificacion", "atencion", "asignado"].filter(key => searchParams.get(key)).length}>
-      <div
-        className={
-          puedeFiltrarPorVendedor
-            ? "grid grid-cols-2 gap-2 sm:grid-cols-5"
-            : "grid grid-cols-2 gap-2 sm:grid-cols-4"
-        }
-      >
-        <Select
-          aria-label="Atención"
-          value={searchParams.get("atencion") ?? ""}
-          onChange={(e) => setParam("atencion", e.target.value)}
-          className="h-9 text-sm"
-        >
-          <option value="">Atención</option>
-          <option value="true">Necesita atención</option>
-        </Select>
-        <Select
-          aria-label="Estado"
-          value={searchParams.get("estado") ?? ""}
-          onChange={(e) => setParam("estado", e.target.value)}
-          className="h-9 text-sm"
-        >
-          <option value="">Estado</option>
-          {ESTADOS_LEAD.map((e) => (
-            <option key={e.value} value={e.value}>
-              {e.label}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Canal"
-          value={searchParams.get("canal") ?? ""}
-          onChange={(e) => setParam("canal", e.target.value)}
-          className="h-9 text-sm"
-        >
-          <option value="">Canal</option>
-          {CANALES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Clasificación"
-          value={searchParams.get("clasificacion") ?? ""}
-          onChange={(e) => setParam("clasificacion", e.target.value)}
-          className="h-9 text-sm"
-        >
-          <option value="">Clasificación</option>
-          {CLASIFICACIONES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-        {puedeFiltrarPorVendedor && (
-          <Select
-            aria-label="Asignada a"
-            value={searchParams.get("asignado") ?? ""}
-            onChange={(e) => setParam("asignado", e.target.value)}
-            className="h-9 text-sm"
-          >
-            <option value="">Asignada a</option>
-            {vendedores.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.nombre}
-              </option>
-            ))}
-          </Select>
-        )}
-      </div>
-      {hasFilters && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setQ("");
-            router.replace(pathname);
-          }}
-        >
-          <X /> Limpiar filtros
-        </Button>
-      )}
-      </MobileFilters>
+      <Button variant={abierto ? "secondary" : "outline"} aria-expanded={abierto}
+        onClick={() => abrir(!abierto)}><SlidersHorizontal />Filtros{activos.length ? " (" + activos.length + ")" : ""}</Button>
+      {pipeline && <div className="w-full @min-[36rem]:w-auto"><Select aria-label="Período de cierres" className="h-9 py-0 text-sm"
+        value={params.get("cierres") === "todos" ? "todos" : ""}
+        onChange={e => cambiar("cierres", e.target.value)}>
+        <option value="">{diasCierres === 1 ? "Cierres de las últimas 24 horas" : `Cierres de los últimos ${diasCierres} días`}</option>
+        <option value="todos">Todos los cierres</option>
+      </Select></div>}
     </div>
-  );
+    {abierto && <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2 rounded-xl border bg-muted/30 p-3">
+      {filtros.map(([key, label, opciones]) => (
+        <Select key={key} aria-label={label} value={params.get(key) ?? ""} className="h-9 min-w-0 truncate py-0 text-sm"
+          onChange={e => cambiar(key, e.target.value)}>
+          <option value="">{label}</option>
+          {opciones.map(o => <option value={o.value} key={o.value}>{o.label}</option>)}
+        </Select>
+      ))}
+    </div>}
+    {!!activos.length && <div className="flex flex-wrap gap-1.5">
+      {activos.map(([k, label, opciones]) => <Button key={k} variant="secondary" size="xs" className="max-w-full"
+        onClick={() => cambiar(k, "")}>
+        <span className="truncate">{label} · {opciones.find(o => o.value === params.get(k))?.label ?? "Sin datos"}</span><X />
+      </Button>)}
+      <Button variant="ghost" size="xs" onClick={() => {
+        clearTimeout(timer.current);
+        const next = new URLSearchParams(params);
+        for (const key of [...filtros.map(([k]) => k), "q", "pagina"]) next.delete(key);
+        setQ("");
+        router.replace("/consultas?" + next, { scroll: false });
+      }}>Limpiar filtros</Button>
+    </div>}
+  </div>;
 }

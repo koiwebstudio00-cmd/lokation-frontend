@@ -5,10 +5,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { guardarSeguimiento } from "@/actions/busquedas-martina";
-import type { SeguimientoMartina } from "@/lib/queries";
+import { moverConsulta } from "@/actions/leads";
+import { ETAPAS, type Etapa } from "@/lib/types";
+import type { FichaRapida, SeguimientoMartina } from "@/lib/queries";
 
-export function BusquedasMartina({ lead, datos }: { lead: string; datos: SeguimientoMartina }) {
+export function BusquedasMartina({ lead, datos, ficha }: { lead: string; datos: SeguimientoMartina; ficha:FichaRapida }) {
   const [operacion, setOperacion] = useState("");
+  const [propuesta, proponer] = useState<Etapa|null>(null);
+  async function confirmar(destino:Etapa) {
+    setOcupado(true);
+    try {
+      const error = await moverConsulta(lead,destino,{version:ficha.etapa_version,operacion_id:crypto.randomUUID()});
+      setMensaje(error ?? "Etapa actualizada.");
+      proponer(null);
+    } finally { setOcupado(false); }
+  }
   const [mensaje, setMensaje] = useState("");
   const [ocupado, setOcupado] = useState(false);
   async function guardar(event: React.FormEvent<HTMLFormElement>) {
@@ -31,6 +42,12 @@ export function BusquedasMartina({ lead, datos }: { lead: string; datos: Seguimi
             ? "Respuesta en cola. Podés ver el estado en el chat."
             : "Cambio guardado."),
       );
+      if (!error && data.get("accion")==="hito" && ficha.puede_mover) {
+        const paso = data.get("etapa");
+        const destino = paso==="reserva" ? "negociacion" : paso==="contacto" ? "en_seguimiento" : "visita";
+        const orden:Etapa[]=["para_contactar","en_seguimiento","visita","negociacion"];
+        proponer(orden.includes(ficha.etapa) && orden.indexOf(destino)>orden.indexOf(ficha.etapa) ? destino : null);
+      }
       if (!error && ["hito", "crear"].includes(String(data.get("accion")))) {
         form.reset();
         setOperacion("");
@@ -220,6 +237,11 @@ export function BusquedasMartina({ lead, datos }: { lead: string; datos: Seguimi
             </Button>
           </form>
         )}
+        {propuesta && propuesta!==ficha.etapa && <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3 text-sm">
+          <span>¿Mover la consulta a {ETAPAS[propuesta]}?</span>
+          <Button size="sm" disabled={ocupado} onClick={()=>confirmar(propuesta)}>Mover consulta</Button>
+          <Button size="sm" variant="ghost" onClick={()=>proponer(null)}>Mantener etapa</Button>
+        </div>}
         {datos.avances?.length > 0 && (
           <section>
             <h3 className="font-semibold">Historial de avances</h3>
