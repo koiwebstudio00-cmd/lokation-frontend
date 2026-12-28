@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { Save } from "lucide-react";
 import { saveFollowupSettings, type FollowupSettingsState } from "@/actions/followups";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,9 @@ export function FollowupSettingsForm({ settings }: { settings: FollowupSettings 
             Si queda una pregunta sin responder, Martina vuelve a escribir a las 2 y 4 horas.
             Sin respuesta, a las 6 horas la consulta pasa a Dormida con un responsable y, si la
             persona escribe de nuevo, la retoma Martina. A quien ya contó qué busca le escribe
-            una sola vez, y nunca a quien se despidió o pidió que no le escriban.
+            una sola vez, y nunca a quien se despidió o pidió que no le escriban. Para volver a
+            escribir días después, elegí un recordatorio en{" "}
+            <Link href="/whatsapp/plantillas" className="underline underline-offset-4">Plantillas</Link>.
           </p>
         </div>
         <Switch

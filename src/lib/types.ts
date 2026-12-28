@@ -605,6 +605,8 @@ export type PerfilConversacion = {
 export type Conversacion = {
   canal_conectado: boolean;
   salida_activa: boolean;
+  /** En WhatsApp, falso si pasaron 24 horas del último mensaje: solo se puede enviar una plantilla. */
+  ventana_abierta: boolean;
   martina_habilitada: boolean;
   asignacion_id: string | null;
   id: string;
@@ -830,4 +832,4 @@ export const ESTADOS_FEEDBACK: { value: FeedbackEstado; label: string }[] = [
 
 /** Lo que cada inmobiliaria ajusta de Martina. Todo es opcional: la guía de atención es común. */
 export type AgentConfig = Partial<Record<"nombre" | "presentacion" | "quien_atiende" | "ciudad" | "tono" |
-  "faq" | "reglas_catalogo" | "instructions" | "model" | "plantilla_novedades" | "idioma_plantilla", string>>;
+  "faq" | "reglas_catalogo" | "instructions" | "model", string>>;

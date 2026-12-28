@@ -41,10 +41,7 @@ const REGLAS: Campo[] = [
 ];
 const AVANZADO: Campo[] = [
   { name: "model", label: "Modelo de OpenAI", max: 120, placeholder: "El que usa la plataforma",
-    ayuda: "Dejalo vacío salvo que necesites otro." },
-  { name: "plantilla_novedades", label: "Plantilla de novedades de WhatsApp", max: 128,
-    ayuda: "Nombre de la plantilla aprobada por Meta." },
-  { name: "idioma_plantilla", label: "Idioma de la plantilla", max: 6, placeholder: "es_AR" }
+    ayuda: "Dejalo vacío salvo que necesites otro." }
 ];
 
 function Campos({ campos, config }: { campos: Campo[]; config: AgentConfig | null }) {

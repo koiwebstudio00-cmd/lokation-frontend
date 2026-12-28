@@ -83,9 +83,7 @@ export async function saveAgentConfig(
   const parsed = z.object({
     nombre: texto(40), presentacion: texto(160), quien_atiende: texto(60), ciudad: texto(100), tono: texto(300),
     faq: texto(4000), reglas_catalogo: texto(2000), instructions: texto(6000),
-    model: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/, "Ingresá un identificador de modelo OpenAI válido.").optional(),
-    plantilla_novedades: z.string().regex(/^[a-z0-9_]{1,128}$/, "Nombre de plantilla inválido.").optional(),
-    idioma_plantilla: z.string().regex(/^[a-z]{2,3}(?:_[A-Z]{2})?$/, "Código de idioma inválido.").optional()
+    model: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/, "Ingresá un identificador de modelo OpenAI válido.").optional()
   }).safeParse(Object.fromEntries([...formData].filter(([, valor]) => typeof valor === "string" && valor.trim())));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   try {

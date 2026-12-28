@@ -105,6 +105,7 @@ const ITEMS: Item[] = [
     subs: [
       { href: "/probar-agente", label: "Probar agente" },
       { href: "/whatsapp/ajustes-agente", label: "Ajustes del agente" },
+      { href: "/whatsapp/plantillas", label: "Plantillas", incluye: ["/whatsapp/plantillas/"] },
       { href: "/whatsapp/conectar", label: "Canales de Martina" },
     ],
   },
@@ -152,6 +153,8 @@ export function AppNav({
   const { isMobile, setOpenMobile, state } = useSidebar();
   const items = ITEMS.flatMap((item) => {
     if (rol === "agente" && item.label === "Alquileres") return [item];
+    // La conexión y a Martina las maneja el administrador; las plantillas, todo el equipo.
+    if (rol === "agente" && item.label === "WhatsApp") return [{ ...item, subs: item.subs.filter(sub => sub.href === "/whatsapp/plantillas") }];
     if (rol === "community") {
       if (item.label === "Propiedades") {
         return [{ ...item, subs: item.subs.filter(sub => sub.href === "/propiedades") }];

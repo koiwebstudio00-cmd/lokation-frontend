@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { enviarRespuesta, releaseConversacion, takeConversacion } from "@/actions/conversations";
 import { cn, formatDateTime } from "@/lib/utils";
+import { EnviarPlantilla } from "@/components/whatsapp/send-template";
 import type { HiloConsulta } from "@/lib/types";
 import { LeadNotes } from "./lead-notes";
 import { ActividadConsulta, type OrigenConsulta } from "./actividad-consulta";
@@ -131,7 +132,11 @@ export function LeadConversation({ hilo, leadId, nombre, puedeTomar, responsable
         {!responder && !nota && <span className="text-xs text-muted-foreground">Solo para el equipo</span>}
       </div>
       <div hidden={!nota}><LeadNotes leadId={leadId} onSaved={() => mostrarNota(false)} /></div>
-      {responder && !nota && <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); enviar(); }}>
+      {responder && !nota && !chat.ventana_abierta && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3 text-sm">
+        <p className="min-w-0 flex-1 basis-60">Pasaron más de 24 horas de su último mensaje. WhatsApp solo permite enviarle una plantilla.</p>
+        <EnviarPlantilla chatId={chat.id} leadId={leadId} asignacion={chat.asignacion_id} />
+      </div>}
+      {responder && !nota && chat.ventana_abierta && <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); enviar(); }}>
         <Textarea aria-label="Respuesta al lead" placeholder="Escribí tu respuesta" value={borrador} maxLength={4096}
           className="max-h-32 min-h-14 flex-1 resize-y sm:text-sm" rows={2} disabled={pending} onChange={e => {
             operacion.current = null;
