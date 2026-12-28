@@ -11,6 +11,6 @@ export type Reglas = Record<Tipo, Regla> & {
 };
 export type Ejemplo = { desde: string } & Record<Exclude<Tipo, "respuesta">, string | null>;
 export type Gestion = {
-  version: number; escritura: boolean; reglas: Reglas; ejemplo: Ejemplo; zona: number;
+  version: number; reglas: Reglas; ejemplo: Ejemplo; zona: number;
   historial: { nombre: string; fecha: string; version: number }[];
 };

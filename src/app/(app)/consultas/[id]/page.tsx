@@ -43,12 +43,6 @@ function MensajeOriginal({ lead }: { lead: LeadDetalle }) {
   </div>;
 }
 
-// Al retirar el piloto se mantienen contacto, actividad, notas y cierre
-// con el estado clásico. El compositor sigue siendo el mismo.
-function DatosClasicos({ children }: { children: React.ReactNode }) {
-  return <aside aria-label="Datos del lead" className="order-last min-w-0 space-y-3 lg:overflow-y-auto">{children}</aside>;
-}
-
 function Historial({ lead }: { lead: LeadDetalle }) {
   return <Card>
     <details>
@@ -82,26 +76,24 @@ export default async function ConsultaPage({ params, searchParams }: {
   if (!lead || !me || !hilo) notFound();
 
   const chat = hilo.conversacion;
-  const tablero = hilo.tablero;
-  const Panel = tablero ? ResumenConsulta : DatosClasicos;
   const conOrigen = lead.canal === "manual" || (lead.canal === "web" && !lead.canal_ref);
   const admin = me.rol === "admin";
   const asignada = lead.assigned_to === me.id;
   const gestion = admin || asignada;
   const responsable = asignada && chat?.vendedor_id === me.id;
   const abierta = !["ganada", "perdida"].includes(lead.estado);
-  const tomar = abierta && (chat?.canal_conectado ? responsable : gestion || !lead.assigned_to);
+  // En un chat conectado, el administrador puede tomarlo mientras otra persona no lo atienda.
+  const libre = chat?.estado !== "humano" || !chat.vendedor_id;
+  const tomar = abierta && (chat?.canal_conectado ? responsable || (admin && libre) : gestion || !lead.assigned_to);
   const [vendedores, ficha] = await Promise.all([
     admin && !(chat?.canal_conectado && abierta) ? getVendedores() : [],
-    gestion && (tablero || chat) ? getFichaRapida(id,busqueda_id) : null,
+    gestion ? getFichaRapida(id,busqueda_id) : null,
   ]);
   const iniciales = lead.nombre.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
   const clave = [id, me.id, lead.assigned_to, chat?.id, chat?.asignacion_id, chat?.vendedor_id, abierta].join(":");
 
   return <div className="@container min-w-0">
-    <div className={tablero
-      ? "flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] min-h-[39rem] flex-col gap-3 md:h-[calc(100dvh-6.5rem)]"
-      : "flex flex-col gap-4 lg:h-[calc(100dvh-6.5rem)]"}>
+    <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] min-h-[39rem] flex-col gap-3 md:h-[calc(100dvh-6.5rem)]">
       <header className="flex flex-wrap items-center gap-2 @min-[44rem]:gap-3">
         <Button asChild size="sm" variant="ghost" className="-ml-2 mr-auto text-muted-foreground @min-[44rem]:mr-0">
           <Link href={"/consultas" + origen} prefetch={false}><ArrowLeft />Volver</Link>
@@ -113,7 +105,7 @@ export default async function ConsultaPage({ params, searchParams }: {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{lead.nombre}</h1>
                 <CanalBadge canal={lead.canal} />
-                <EtapaBadge etapa={tablero ? lead.etapa : undefined} estado={lead.estado} />
+                <EtapaBadge etapa={lead.etapa} estado={lead.estado} />
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1"><UserRound className="size-3.5" />{lead.asignado ?? "Sin asignar"}</span>
@@ -125,18 +117,16 @@ export default async function ConsultaPage({ params, searchParams }: {
           </div>
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-2">
-          {!lead.tomado_at && tomar && (!chat || chat.estado === "humano") && <LeadTakeButton leadId={id} />}
+          {!lead.tomado_at && tomar && (!chat || (chat.estado === "humano" && (responsable || !chat.canal_conectado))) && <LeadTakeButton leadId={id} />}
           {gestion && <LeadEstadoSelect leadId={id} estado={lead.estado} />}
         </div>
       </header>
 
-      <div className={tablero
-        ? "grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(21rem,1fr)] gap-3 @min-[55rem]:grid-cols-[minmax(0,1fr)_20rem] @min-[55rem]:grid-rows-[minmax(0,1fr)]"
-        : "grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(28rem,65dvh)_auto] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]"}>
-        <Panel>
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(21rem,1fr)] gap-3 @min-[55rem]:grid-cols-[minmax(0,1fr)_20rem] @min-[55rem]:grid-rows-[minmax(0,1fr)]">
+        <ResumenConsulta>
           <Card>
             <CardHeader className="flex-row items-center gap-2 space-y-0 py-3">
-              <ContactRound className="size-4 text-primary" /><CardTitle className="mr-auto text-sm">{tablero ? "Contacto" : "Datos del lead"}</CardTitle>
+              <ContactRound className="size-4 text-primary" /><CardTitle className="mr-auto text-sm">Contacto</CardTitle>
               {gestion && <LeadEditarDatos leadId={id} nombre={lead.nombre} email={lead.email} />}
             </CardHeader>
             <CardContent className="space-y-3 text-sm [overflow-wrap:anywhere]">
@@ -155,7 +145,7 @@ export default async function ConsultaPage({ params, searchParams }: {
                 {lead.tomado_origen === "whatsapp_business_app" ? "WhatsApp Business" : "Tomada por " + (lead.tomado_por_nombre ?? "el equipo")}
                 {" · "}{formatDateTime(lead.tomado_at)}
               </p>}
-              {tablero && lead.etapa === "recontacto" && lead.recontactoVenceAt && <p className="rounded-md bg-muted p-2 text-sm">
+              {lead.etapa === "recontacto" && lead.recontactoVenceAt && <p className="rounded-md bg-muted p-2 text-sm">
                 Vencimiento del recontacto · {formatDateTime(lead.recontactoVenceAt)}
               </p>}
               {admin && <LeadClients leadId={id} />}
@@ -169,7 +159,7 @@ export default async function ConsultaPage({ params, searchParams }: {
               </div>}
             </CardContent>
           </Card>
-          {tablero && gestion && <TareasConsulta lead={lead} admin={admin} />}
+          {gestion && <TareasConsulta lead={lead} admin={admin} />}
           {lead.propiedad && <Card>
             <Link href={"/propiedades/" + lead.propiedad.id} prefetch={false} className="block space-y-2 p-4 text-sm hover:text-primary">
               <span className="flex items-center gap-2 font-semibold"><Building2 className="size-4 text-primary" />
@@ -187,7 +177,7 @@ export default async function ConsultaPage({ params, searchParams }: {
           </>}
           <Historial lead={lead} />
           {admin && <LeadEliminar leadId={id} />}
-        </Panel>
+        </ResumenConsulta>
         <LeadConversation key={clave} leadId={id} nombre={lead.nombre} hilo={hilo} abierta={abierta}
           externa={lead.tomado_origen === "whatsapp_business_app"} puedeTomar={tomar} responsable={responsable}
           venceAt={lead.derivacion?.vence_at}

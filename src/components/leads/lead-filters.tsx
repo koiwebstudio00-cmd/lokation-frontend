@@ -13,12 +13,12 @@ const vistas = [
   ["tabla", "Tabla", Table2], ["cards", "Tarjetas", LayoutGrid], ["pipeline", "Pipeline", Columns3],
 ] as const;
 
-export function VistaConsultasToggle({ vista, tablero }: { vista: VistaConsultas; tablero: boolean }) {
+export function VistaConsultasToggle({ vista }: { vista: VistaConsultas }) {
   const router = useRouter();
   const params = useSearchParams();
   const [pending, start] = useTransition();
   return <div role="group" aria-label="Vista de consultas" className="flex max-w-full rounded-lg bg-muted p-1">
-    {vistas.map(([key, titulo, Icon]) => (key !== "pipeline" || tablero) && (
+    {vistas.map(([key, titulo, Icon]) => (
       <button key={key} type="button" disabled={pending} aria-pressed={vista === key}
         className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium outline-offset-2",
           vista === key ? "bg-background text-foreground shadow-sm" : "text-foreground/65 hover:text-foreground")}
@@ -34,8 +34,7 @@ export function VistaConsultasToggle({ vista, tablero }: { vista: VistaConsultas
 
 type Opcion = { value: string; label: string };
 
-export function LeadFilters({ vendedores, propiedades, pipeline, diasCierres, mostrarEtapa }: {
-  mostrarEtapa: boolean;
+export function LeadFilters({ vendedores, propiedades, pipeline, diasCierres }: {
   diasCierres: number;
   vendedores: { id: string; nombre: string }[];
   propiedades: { id: string; titulo: string }[];
@@ -68,7 +67,6 @@ export function LeadFilters({ vendedores, propiedades, pipeline, diasCierres, mo
     ["sin_tomar", "Toma", [{ value: "true", label: "Sin tomar" }, { value: "false", label: "Tomadas" }]],
   ];
   if (vendedores.length) filtros.splice(2, 0, ["asignado", "Responsable", vendedores.map(v => ({ value: v.id, label: v.nombre }))]);
-  if (!mostrarEtapa) filtros.splice(filtros.findIndex(([k]) => k === "etapa"), 1);
   const activos = filtros.filter(([k]) => params.get(k));
 
   return <div className="space-y-2">

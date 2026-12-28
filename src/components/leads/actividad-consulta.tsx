@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Bot, CalendarCheck, GitPullRequest, LockKeyhole, Paperclip, StickyNote, UserCheck, UserRoundCog } from "lucide-react";
+import { ArrowUp, Bot, CalendarCheck, GitPullRequest, LockKeyhole, Megaphone, Paperclip, StickyNote, UserCheck, UserRoundCog } from "lucide-react";
 import { actividadAnterior } from "@/actions/conversations";
+import { RequestAttachment } from "@/components/rentals/request-attachment";
 import { Button } from "@/components/ui/button";
 import { ETAPAS, MOTIVOS_DERIVACION, type EstadoEnvio, type EventoConsulta, type HiloConsulta } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -29,8 +30,10 @@ function Evento({ evento, nombre }: { evento: EventoConsulta; nombre: string }) 
         <p className="mb-1 flex items-center gap-1 text-xs font-semibold">
           {d.rol === "agente_ia" && <Bot className="size-3.5" />}{remitente}
         </p>
+        {d.anuncio && <p className="mb-1 flex items-start gap-1 text-xs opacity-75"><Megaphone className="mt-0.5 size-3.5 shrink-0" />Llegó por el aviso: {d.anuncio}</p>}
+        {d.archivos?.map((archivo) => <div key={archivo.id} className="mb-1.5"><RequestAttachment file={archivo} chat /></div>)}
         {d.contenido && <p className="whitespace-pre-wrap">{d.contenido}</p>}
-        {d.media_url && /^https?:\/\//i.test(d.media_url) &&
+        {!d.archivos && d.media_url && /^https?:\/\//i.test(d.media_url) &&
           <a href={d.media_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">
             <Paperclip className="size-3.5" />Ver adjunto ({d.formato})
           </a>}

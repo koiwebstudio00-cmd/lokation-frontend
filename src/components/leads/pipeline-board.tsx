@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ChevronDown, LockKeyhole, PanelLeftClose, PanelLeftOpen, LoaderCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { moverConsulta, paginaPipeline, type ControlCRM } from "@/actions/leads";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { CierreConsulta } from "./lead-estado-select";
 import { destinos, TarjetaPipeline } from "./tarjeta-pipeline";
 
 type Props = {
-  data: Pipeline; filtros: LeadFilters; editable: boolean; retorno: string; instante: number;
+  data: Pipeline; filtros: LeadFilters; retorno: string; instante: number;
 };
 type Movimiento = { t: TarjetaCRM; etapa: Etapa; control: ControlCRM };
 
@@ -82,7 +82,7 @@ type Acciones = {
   activa: Etapa; ahora: number; procesando: string | null;
 };
 
-function Columna({ inicial, filtros, editable, retorno, acciones, unica }: Pick<Props, "filtros" | "editable" | "retorno"> & {
+function Columna({ inicial, filtros, retorno, acciones, unica }: Pick<Props, "filtros" | "retorno"> & {
   inicial: ColumnaCRM; acciones: Acciones; unica: boolean;
 }) {
   const [plegada, plegar] = useState(false);
@@ -119,7 +119,7 @@ function Columna({ inicial, filtros, editable, retorno, acciones, unica }: Pick<
     </div>
     <div className={cn("min-h-0 flex-1 space-y-2.5 @min-[52rem]:mt-2 @min-[52rem]:overflow-y-auto @min-[52rem]:overscroll-contain [scrollbar-width:thin]",
       plegada && "@min-[52rem]:hidden")}>
-      {tarjetas.map(t => <TarjetaPipeline key={t.id} t={t} editable={editable} retorno={retorno}
+      {tarjetas.map(t => <TarjetaPipeline key={t.id} t={t} retorno={retorno}
         mover={mover} arrastrar={arrastrar} ahora={ahora} ocupada={procesando === t.id} />)}
       {!tarjetas.length && <div className="rounded-lg border border-dashed border-foreground/15 p-6 text-center text-xs text-foreground/65">
         {admite ? "Soltá la consulta acá" : "Sin consultas"}
@@ -131,7 +131,7 @@ function Columna({ inicial, filtros, editable, retorno, acciones, unica }: Pick<
   </section>;
 }
 
-export function PipelineBoard({ data, filtros, retorno, editable, instante }: Props) {
+export function PipelineBoard({ data, filtros, retorno, instante }: Props) {
   const { columnas } = data;
   const router = useRouter();
   const [activa, elegir] = useState<Etapa>(() => columnas.find(c => c.etapa === "para_contactar" && c.total)?.etapa
@@ -185,7 +185,7 @@ export function PipelineBoard({ data, filtros, retorno, editable, instante }: Pr
     });
   }
   function mover(t: TarjetaCRM, etapa: Etapa) {
-    if (pendiente || !editable || !t.puedeMover || !destinos(t.etapa).includes(etapa)) return;
+    if (pendiente || !t.puedeMover || !destinos(t.etapa).includes(etapa)) return;
     const m = { t, etapa, control: { version: t.etapaVersion, operacion_id: crypto.randomUUID() } };
     if (["ganada", "perdida", "recontacto", "para_contactar"].includes(etapa)) setDialogo(m);
     else confirmar(m);
@@ -205,7 +205,6 @@ export function PipelineBoard({ data, filtros, retorno, editable, instante }: Pr
             {opciones}
           </Select>
         </div>
-        {!editable && <span className="flex items-center gap-1 text-xs text-muted-foreground"><LockKeyhole className="size-3.5" />Solo lectura</span>}
       </div>
       {columnas.length > 1 && <div className="hidden gap-1 @min-[52rem]:flex">
         {([-1, 1] as const).map(signo => <Button key={signo} variant="outline" size="icon-sm"
@@ -224,7 +223,7 @@ export function PipelineBoard({ data, filtros, retorno, editable, instante }: Pr
         if (e.clientX > right - 44) el.scrollBy(40, 0);
       }}>
       {columnas.map(c => <Columna key={c.etapa} inicial={c} filtros={filtros} retorno={retorno}
-        editable={editable} unica={columnas.length === 1}
+        unica={columnas.length === 1}
         acciones={{ origen, destino, marcar, activa, ahora, mover, arrastrar, procesando: ocupada }} />)}
     </div>
 

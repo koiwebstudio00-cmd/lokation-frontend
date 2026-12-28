@@ -72,7 +72,7 @@ export const tipoSolicitudTone: Record<string, BadgeVariant> = {
 export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
   urgente: ["Urgente", "destructive"],
   alta: ["Alta", "warning"],
-  normal: ["Normal", "neutral"],
+  normal: ["Media", "neutral"],
   baja: ["Baja", "outline"],
 };
 export const estadoSolicitudBadge: Record<string, [string, BadgeVariant]> = {

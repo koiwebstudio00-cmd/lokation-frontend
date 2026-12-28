@@ -42,7 +42,7 @@ export function BusquedasMartina({ lead, datos, ficha }: { lead: string; datos: 
             ? "Respuesta en cola. Podés ver el estado en el chat."
             : "Cambio guardado."),
       );
-      if (!error && data.get("accion")==="hito" && ficha.puede_mover) {
+      if (!error && data.get("accion")==="hito") {
         const paso = data.get("etapa");
         const destino = paso==="reserva" ? "negociacion" : paso==="contacto" ? "en_seguimiento" : "visita";
         const orden:Etapa[]=["para_contactar","en_seguimiento","visita","negociacion"];

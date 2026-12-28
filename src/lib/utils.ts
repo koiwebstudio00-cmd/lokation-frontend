@@ -51,6 +51,7 @@ export function waLink(telefono: string) {
 }
 
 export function formatDateTime(iso: string) {
+  // El espacio de "a. m." cambia entre el servidor y el navegador: se unifica.
   return new Intl.DateTimeFormat("es-AR", {
     timeZone: "America/Argentina/Tucuman",
     day: "2-digit",
@@ -58,7 +59,7 @@ export function formatDateTime(iso: string) {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(iso));
+  }).format(new Date(iso)).replace(/\s/g, " ");
 }
 
 /** "hace 5 min", "hace 3 h", "ayer" y, después, la fecha. */

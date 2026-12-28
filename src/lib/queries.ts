@@ -44,7 +44,7 @@ import type {
   Usuario,
 } from "@/lib/types";
 import { MOTIVOS_DERIVACION } from "@/lib/types";
-import type { DerivacionLead, MotivoDerivacion } from "@/lib/types";
+import type { AgentConfig, DerivacionLead, MotivoDerivacion } from "@/lib/types";
 
 export const PAGE_SIZE = 24;
 
@@ -323,7 +323,8 @@ export function getProperties(filters: PropertyFilters) {
 
 export interface CupoPropiedades {
   usadas: number;
-  limite: number;
+  /** `null`: el plan no tiene límite. */
+  limite: number | null;
 }
 
 /**
@@ -567,11 +568,11 @@ function filtrosConsulta(f: LeadFilters) {
 }
 
 export async function getOpcionesConsultas() {
-  const [permisos, props] = await Promise.all([
-    apiFetch<{ crmLectura: boolean; crmEscritura: boolean; diasCierres: number }>("/v1/leads/capacidades"),
+  const [opciones, props] = await Promise.all([
+    apiFetch<{ diasCierres: number }>("/v1/leads/opciones"),
     apiFetch<{ data: {id: string; titulo: string}[] }>("/v1/leads/propiedades"),
   ]);
-  return { ...permisos, propiedades: props.data };
+  return { ...opciones, propiedades: props.data };
 }
 
 export async function getPipeline(filters: LeadFilters, cursor?: string) {
@@ -754,7 +755,7 @@ export type ValorFicha = string | number | string[] | null;
 export type ReaccionPropiedad = "consulta" | "interes" | "descarte" | "solicitud_visita" | "reconsideracion";
 
 export interface FichaRapida {
-  version:number; editable:boolean; puede_mover:boolean; etapa:Etapa; etapa_version:number;
+  version:number; editable:boolean; etapa:Etapa; etapa_version:number;
   conversacion_id:string|null; busqueda_id:string|null;
   busquedas:{id:string;nombre:string;principal:boolean;activa:boolean}[];
   compromiso:string|null; fecha:string|null; paso:string|null; falta:string[];
@@ -882,25 +883,32 @@ export async function getApiKeyScopes(): Promise<ScopeOption[]> {
   return data;
 }
 
+type Cupo = { usado: number; limite: number | null };
 export interface FollowupSettings {
+  /** La habilita Cubiko; `agentEnabled` es la pausa de la inmobiliaria. */
+  martinaHabilitada: boolean;
+  consumo: { mensajes_ia: Cupo; seguimientos: Cupo };
   agentEnabled: boolean;
-  agentConfig: { model: string; instructions: string; plantilla_novedades?: string; idioma_plantilla?: string; tono?:string; faq?:string; reglas_catalogo?:string } | null;
+  agentConfig: AgentConfig | null;
   enabled: boolean;
   firstMessage: string;
   secondMessage: string;
 }
 
 export async function getFollowupSettings(): Promise<FollowupSettings> {
-  const { tenant } = await apiFetch<{
+  const [{ tenant }, consumo] = await Promise.all([apiFetch<{
     tenant: {
+      martinaHabilitada: boolean;
       agentEnabled: boolean;
-      agentConfig: { model: string; instructions: string; plantilla_novedades?: string; idioma_plantilla?: string; tono?:string; faq?:string; reglas_catalogo?:string } | null;
+      agentConfig: AgentConfig | null;
       followupEnabled: boolean;
       followupFirstMessage: string;
       followupSecondMessage: string;
     };
-  }>("/v1/tenants/current");
+  }>("/v1/tenants/current"), apiFetch<FollowupSettings["consumo"]>("/v1/tenants/current/consumo")]);
   return {
+    martinaHabilitada: tenant.martinaHabilitada,
+    consumo,
     agentEnabled: tenant.agentEnabled,
     agentConfig: tenant.agentConfig,
     enabled: tenant.followupEnabled,

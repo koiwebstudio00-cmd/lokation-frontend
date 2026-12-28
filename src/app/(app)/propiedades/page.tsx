@@ -50,7 +50,7 @@ export default async function PropiedadesPage({
           <h1 className="text-2xl font-semibold">Propiedades</h1>
           <p className="text-sm text-muted-foreground">
             Todo lo que tiene cargado la inmobiliaria. {count} en total.
-            {cupo && ` Cupo usado: ${cupo.usadas} de ${cupo.limite}.`}
+            {cupo?.limite != null && ` Cupo usado: ${cupo.usadas} de ${cupo.limite}.`}
           </p>
         </div>
         <VistaToggle vista={vista} />

@@ -19,7 +19,7 @@ export default async function NuevaPropiedadPage() {
     getPropertyQuota(),
   ]);
   // Con el límite lleno se avisa antes de completar un formulario que la API va a rechazar.
-  if (cupo && cupo.usadas >= cupo.limite) {
+  if (cupo?.limite != null && cupo.usadas >= cupo.limite) {
     return (
       <div className="mx-auto max-w-6xl space-y-4">
         <h1 className="text-2xl font-semibold">Nueva propiedad</h1>

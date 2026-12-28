@@ -104,7 +104,7 @@ export async function RequestDetail({id,slug}: {id:string;slug?:string}) {
         <Separator />
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Quién lo solicitó</dt><dd className="font-medium">{item.requester}</dd></div>
-          {!slug && <div><dt className="text-muted-foreground">Registro de la solicitud</dt><dd className="font-medium">{item.registered_by || (original?.role ? "Ingresó por el portal" : "Autor sin identificar")}</dd>
+          {!slug && <div><dt className="text-muted-foreground">Registro de la solicitud</dt><dd className="font-medium">{item.registered_by || (original?.role ? "Ingresó por el portal" : original?.author === "Martina" ? "Martina, desde el chat" : "Autor sin identificar")}</dd>
             {item.created_at && <dd>{formatDayTime(item.created_at)}</dd>}</div>}
         </dl>
       </Panel>

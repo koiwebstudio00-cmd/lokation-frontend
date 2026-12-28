@@ -1,3 +1,4 @@
+import type { ArchivoSolicitud } from "@/lib/rental-requests";
 // Modelo que consumen los componentes del panel, en snake_case.
 // La API (backend de Cubiko AI) habla camelCase: la traducción vive en src/lib/queries.ts
 // y ningún componente conoce el formato de la API.
@@ -621,7 +622,7 @@ export type EventoConsulta = {
   fecha: string;
   autor: string | null;
   datos:
-    | { tipo: "mensaje"; rol: RolMensaje; formato: TipoMensaje; contenido: string; media_url: string | null; estado_envio: EstadoEnvio | null }
+    | { tipo: "mensaje"; rol: RolMensaje; formato: TipoMensaje; contenido: string; media_url: string | null; estado_envio: EstadoEnvio | null; anuncio?: string; archivos?: ArchivoSolicitud[] }
     | { tipo: "nota"; contenido: string; origen: OrigenNota }
     | { tipo: "toma"; origen: Lead["tomado_origen"] }
     | { tipo: "pase"; motivo: MotivoDerivacion; resultado: string }
@@ -630,7 +631,7 @@ export type EventoConsulta = {
     | { tipo: "etapa"; anterior: Etapa | null; etapa: Etapa; contenido: string | null };
 };
 
-export type HiloConsulta = { tablero: boolean; ambito: string; conversacion: Conversacion | null; data: EventoConsulta[]; siguiente: string | null };
+export type HiloConsulta = { ambito: string; conversacion: Conversacion | null; data: EventoConsulta[]; siguiente: string | null };
 
 export const ESTADOS_CONVERSACION: { value: EstadoConversacion; label: string }[] = [
   { value: "bot", label: "Atiende el bot" },
@@ -730,7 +731,8 @@ export type MotivoDerivacion =
   | "reserva"
   | "tasacion"
   | "pedido_humano"
-  | "fuera_de_alcance";
+  | "fuera_de_alcance"
+  | "limite_mensual";
 
 export const MOTIVOS_DERIVACION: Record<MotivoDerivacion, string> = {
   otro: "Requiere atención",
@@ -739,6 +741,7 @@ export const MOTIVOS_DERIVACION: Record<MotivoDerivacion, string> = {
   tasacion: "Tasación / quiere vender",
   pedido_humano: "Pidió hablar con alguien",
   fuera_de_alcance: "Fuera de alcance",
+  limite_mensual: "Martina completó su cupo del mes",
 };
 
 /** Última derivación del lead; `pendiente` = nadie la tomó todavía. */
@@ -824,3 +827,7 @@ export const ESTADOS_FEEDBACK: { value: FeedbackEstado; label: string }[] = [
   { value: "resuelta", label: "Resuelta" },
   { value: "descartada", label: "Descartada" },
 ];
+
+/** Lo que cada inmobiliaria ajusta de Martina. Todo es opcional: la guía de atención es común. */
+export type AgentConfig = Partial<Record<"nombre" | "presentacion" | "quien_atiende" | "ciudad" | "tono" |
+  "faq" | "reglas_catalogo" | "instructions" | "model" | "plantilla_novedades" | "idioma_plantilla", string>>;

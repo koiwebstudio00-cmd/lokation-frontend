@@ -62,8 +62,10 @@ export async function ticketSolicitud(
     meta,
   );
 }
-export async function descargarAdjunto(ctx: Contexto, id: string) {
+/** `chat`: el archivo llegó por WhatsApp o Instagram, no por una solicitud. */
+export async function descargarAdjunto(ctx: Contexto & { chat?: boolean }, id: string) {
   idValido.parse(id);
+  if (ctx.chat) return apiFetch<{ url: string }>("/v1/conversations/archivos/" + id + "/ticket");
   return enviar<{ url: string }>(ctx, "/archivos/" + id + "/ticket", "GET");
 }
 

@@ -41,12 +41,12 @@ function antiguedad(fecha: string, ahora: number) {
   return dias === 1 ? "1 día" : dias + " días";
 }
 
-export function TarjetaPipeline({ t, editable, retorno, mover, arrastrar, ahora, ocupada }: {
-  t: TarjetaCRM; editable: boolean; retorno: string; ocupada: boolean; ahora: number;
+export function TarjetaPipeline({ t, retorno, mover, arrastrar, ahora, ocupada }: {
+  t: TarjetaCRM; retorno: string; ocupada: boolean; ahora: number;
   mover: (t: TarjetaCRM, etapa: Etapa) => void;
   arrastrar: (t: TarjetaCRM | null) => void;
 }) {
-  const opciones = editable && t.puedeMover ? destinos(t.etapa) : [];
+  const opciones = t.puedeMover ? destinos(t.etapa) : [];
   const movible = opciones.length > 0 && !ocupada;
   const { que, monto } = busqueda(t);
   const [Termometro, tono] = temperaturas[t.temperatura ?? "fria"];

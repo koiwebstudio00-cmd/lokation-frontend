@@ -7,8 +7,6 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { TaskEditor, type Task, type TeamMember } from "./task-manager";
 
 export async function TareasConsulta({ lead, admin }: { lead: LeadDetalle; admin: boolean }) {
-  const { crmLectura } = await apiFetch<{crmLectura: boolean}>("/v1/leads/capacidades");
-  if (!crmLectura) return null;
   const [tareas, equipo] = await Promise.all([
     apiFetch<{data: Task[]; meta: {total: number}}>("/v1/tasks", { query: { leadId: lead.id, sort: "due" } }),
     admin ? apiFetch<{data: TeamMember[]}>("/v1/users", { query: { estado: "activo" } }) : { data: [] }

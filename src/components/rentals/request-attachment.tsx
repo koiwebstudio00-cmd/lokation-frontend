@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Archivo de una solicitud (plan 2 §3.4): imagen en miniatura que se abre en un
+ * Archivo de una solicitud (plan 2 §3.4) o de un chat (`chat`): imagen en miniatura que se abre en un
  * visor, video y audio con su reproductor y documentos como enlace de descarga.
  * La dirección se pide al abrir (ticket de un solo uso).
  */
@@ -18,21 +18,21 @@ import type { ArchivoSolicitud } from "@/lib/rental-requests";
 
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.ceil(bytes / 1024)} KB`);
 
-function useUrl(id: string, slug: string | undefined, enabled: boolean) {
+function useUrl(id: string, slug: string | undefined, chat: boolean, enabled: boolean) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    descargarAdjunto({ slug }, id).then((r) => active && setUrl(r.url)).catch(() => undefined);
+    descargarAdjunto({ slug, chat }, id).then((r) => active && setUrl(r.url)).catch(() => undefined);
     return () => { active = false; };
-  }, [id, slug, enabled]);
+  }, [id, slug, chat, enabled]);
   return url;
 }
 
-export function RequestAttachment({ file, slug, compact = false }: { file: ArchivoSolicitud; slug?: string; compact?: boolean }) {
+export function RequestAttachment({ file, slug, compact = false, chat = false }: { file: ArchivoSolicitud; slug?: string; compact?: boolean; chat?: boolean }) {
   const kind = file.mime.startsWith("image/") ? "imagen" : file.mime.startsWith("video/") ? "video"
     : file.mime.startsWith("audio/") ? "audio" : "documento";
-  const url = useUrl(file.id, slug, kind !== "documento");
+  const url = useUrl(file.id, slug, chat, kind !== "documento");
 
   if (kind === "audio") {
     return url ? <audio controls preload="metadata" src={url} className="h-10 w-full min-w-56 max-w-72" aria-label={file.nombre} />
@@ -70,7 +70,7 @@ export function RequestAttachment({ file, slug, compact = false }: { file: Archi
   return (
     <Button variant="outline" className="h-auto max-w-full justify-start gap-2 py-2 text-left" onClick={async () => {
       try {
-        const r = await descargarAdjunto({ slug }, file.id);
+        const r = await descargarAdjunto({ slug, chat }, file.id);
         window.open(r.url, "_blank", "noopener");
       } catch {
         toast.error("No se pudo abrir el archivo.");

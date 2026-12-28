@@ -21,8 +21,10 @@ export function FollowupSettingsForm({ settings }: { settings: FollowupSettings 
         <div className="space-y-0.5">
           <Label htmlFor="followup-enabled">Activar seguimiento automático</Label>
           <p id="followup-enabled-description" className="text-muted-foreground">
-            El agente vuelve a escribir a las 2 y 4 horas. Si no hay respuesta, a las
-            6 horas marca el lead como fantasma y lo asigna a un vendedor.
+            Si queda una pregunta sin responder, Martina vuelve a escribir a las 2 y 4 horas.
+            Sin respuesta, a las 6 horas la consulta pasa a Dormida con un responsable y, si la
+            persona escribe de nuevo, la retoma Martina. A quien ya contó qué busca le escribe
+            una sola vez, y nunca a quien se despidió o pidió que no le escriban.
           </p>
         </div>
         <Switch

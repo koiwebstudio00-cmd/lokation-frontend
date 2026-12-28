@@ -4,7 +4,7 @@ import type { CupoPropiedades } from "@/lib/queries";
 
 /** Avisa cuando queda un 10 % del límite de propiedades, o nada. */
 export function AvisoCupo({ cupo }: { cupo: CupoPropiedades | null }) {
-  if (!cupo) return null;
+  if (cupo?.limite == null) return null;
   const quedan = cupo.limite - cupo.usadas;
   if (quedan > cupo.limite / 10) return null;
   return (

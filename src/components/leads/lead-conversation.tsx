@@ -106,7 +106,7 @@ export function LeadConversation({ hilo, leadId, nombre, puedeTomar, responsable
         {espera && !cerrada && venceAt && <p className="text-xs">Vence el {formatDateTime(venceAt)}</p>}
         {chat?.canal_conectado && !chat.salida_activa && !cerrada && <p className="text-xs">Canal sin conexión</p>}
       </div>
-      {puedeTomar && (bot || espera) && <Button size="sm" disabled={pending} onClick={() => atender(true)}>
+      {puedeTomar && (bot || espera || (humano && chat?.canal_conectado && !responsable)) && <Button size="sm" disabled={pending} onClick={() => atender(true)}>
         <UserCheck />Tomar el chat
       </Button>}
       {chat?.martina_habilitada && !cerrada && humano && !chat.canal_conectado && puedeTomar &&

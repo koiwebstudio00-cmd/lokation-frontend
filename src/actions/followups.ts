@@ -79,13 +79,14 @@ export async function saveAgentConfig(
   formData: FormData
 ): Promise<FollowupSettingsState> {
   if (!(await onlyAdmin())) return { error: "No tenés permiso para hacer esto." };
+  const texto = (max: number) => z.string().trim().max(max, `Usá hasta ${max} caracteres.`).optional();
   const parsed = z.object({
-    model: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/, "Ingresá un identificador de modelo OpenAI válido."),
-    instructions: z.string().trim().min(20, "Escribí al menos 20 caracteres de instrucciones.").max(6000),
-    tono:z.string().trim().max(300).optional(), faq:z.string().trim().max(4000).optional(), reglas_catalogo:z.string().trim().max(2000).optional(),
+    nombre: texto(40), presentacion: texto(160), quien_atiende: texto(60), ciudad: texto(100), tono: texto(300),
+    faq: texto(4000), reglas_catalogo: texto(2000), instructions: texto(6000),
+    model: z.string().trim().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/, "Ingresá un identificador de modelo OpenAI válido.").optional(),
     plantilla_novedades: z.string().regex(/^[a-z0-9_]{1,128}$/, "Nombre de plantilla inválido.").optional(),
     idioma_plantilla: z.string().regex(/^[a-z]{2,3}(?:_[A-Z]{2})?$/, "Código de idioma inválido.").optional()
-  }).safeParse({tono:formData.get("tono") || undefined,faq:formData.get("faq") || undefined,reglas_catalogo:formData.get("reglas_catalogo") || undefined, plantilla_novedades: formData.get("plantilla_novedades") || undefined, idioma_plantilla: formData.get("idioma_plantilla") || undefined, model: formData.get("model"), instructions: formData.get("instructions") });
+  }).safeParse(Object.fromEntries([...formData].filter(([, valor]) => typeof valor === "string" && valor.trim())));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   try {
     await apiFetch("/v1/tenants/current", {

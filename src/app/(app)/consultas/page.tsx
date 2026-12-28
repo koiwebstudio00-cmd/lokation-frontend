@@ -18,22 +18,16 @@ export default async function ConsultasPage({ searchParams }: {
 }) {
   const params = Object.fromEntries(Object.entries(await searchParams).flatMap(([k,v]) =>
     typeof v === "string" ? [[k,v] as const] : []));
-  const [me, opciones, preferida] = await Promise.all([
+  const [me, opciones, vista] = await Promise.all([
     getCurrentUser(), getOpcionesConsultas(), getVistaConsultas(params.vista),
   ]);
   const esAdmin = me?.rol === "admin" || me?.rol === "super_admin";
-  const vista = preferida === "pipeline" && !opciones.crmLectura ? "tabla" : preferida;
   const tablero = vista === "pipeline";
-  if (!opciones.crmLectura) {
-    delete params.etapa;
-    delete params.cierres;
-  }
   const filtros = { ...params, pagina: Number(params.pagina) || 1 };
   const [lista, pipeline, vendedores, stats] = await Promise.all([
     tablero ? null : getLeads(filtros), tablero ? getPipeline(filtros) : null,
     esAdmin ? getVendedores() : [], esAdmin && !tablero ? getLeadStats() : null,
   ]);
-  const filas = opciones.crmLectura ? lista?.leads : lista?.leads.map(l => ({ ...l, etapa: undefined }));
   const total = lista?.count ?? pipeline?.columnas.reduce((s, c) => s + c.total, 0) ?? 0;
   const retorno = "?volver=" + encodeURIComponent(new URLSearchParams({ ...params, vista }).toString());
   const clasif = stats?.por_clasificacion;
@@ -44,7 +38,7 @@ export default async function ConsultasPage({ searchParams }: {
         <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm tabular-nums tracking-normal">{total}</span>
       </h1>
       <div className="order-last w-full @min-[44rem]:order-none @min-[44rem]:w-auto">
-        <VistaConsultasToggle vista={vista} tablero={opciones.crmLectura} />
+        <VistaConsultasToggle vista={vista} />
       </div>
       <div className="flex items-center gap-2">
         <RefreshButton label="Actualizar consultas" />
@@ -60,13 +54,13 @@ export default async function ConsultasPage({ searchParams }: {
           <p className="text-xs text-muted-foreground">{label}</p>
         </div>)}
     </div>}
-    <LeadFilters mostrarEtapa={opciones.crmLectura} diasCierres={opciones.diasCierres} vendedores={vendedores} propiedades={opciones.propiedades} pipeline={tablero} />
-    {pipeline && <PipelineBoard instante={pipeline.instante} key={retorno} data={pipeline} filtros={filtros} retorno={retorno} editable={opciones.crmEscritura} />}
-    {lista && filas && <>
-      {!filas.length ? <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
+    <LeadFilters diasCierres={opciones.diasCierres} vendedores={vendedores} propiedades={opciones.propiedades} pipeline={tablero} />
+    {pipeline && <PipelineBoard instante={pipeline.instante} key={retorno} data={pipeline} filtros={filtros} retorno={retorno} />}
+    {lista && <>
+      {!lista.leads.length ? <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
         <Inbox className="size-8 text-muted-foreground" /><p>No hay consultas para mostrar</p>
-      </div> : vista === "tabla" ? <LeadTable leads={filas} retorno={retorno} /> :
-        <ul className="space-y-2">{filas.map(lead => <LeadRow key={lead.id} lead={lead} retorno={retorno} />)}</ul>}
+      </div> : vista === "tabla" ? <LeadTable leads={lista.leads} retorno={retorno} /> :
+        <ul className="space-y-2">{lista.leads.map(lead => <LeadRow key={lead.id} lead={lead} retorno={retorno} />)}</ul>}
       <Pagination page={lista.page} count={lista.count} basePath="/consultas" searchParams={params} />
     </>}
   </div>;

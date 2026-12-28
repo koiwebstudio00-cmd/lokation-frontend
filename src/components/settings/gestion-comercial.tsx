@@ -52,12 +52,11 @@ export function GestionComercial({ config }: { config: Gestion }) {
             <Input className="w-24" type="number" min={1} max={365} required value={reglas.diasCierres || ""}
               onChange={e => editar({ diasCierres: Number(e.target.value) })} /> días
           </Label>
-          <Label className="flex items-center gap-2"><Switch checked={reglas.automatizaciones} disabled={!config.escritura}
+          <Label className="flex items-center gap-2"><Switch checked={reglas.automatizaciones}
             onCheckedChange={v => editar({ automatizaciones: v, avisos: v && reglas.avisos })} /> Seguimiento automático</Label>
-          <Label className="flex items-center gap-2"><Switch checked={reglas.avisos} disabled={!config.escritura || !reglas.automatizaciones}
+          <Label className="flex items-center gap-2"><Switch checked={reglas.avisos} disabled={!reglas.automatizaciones}
             onCheckedChange={avisos => editar({ avisos })} /> Avisos de seguimiento</Label>
           <p className="text-sm text-muted-foreground">
-            {!config.escritura && "El seguimiento requiere habilitar la edición del tablero. "}
             La reasignación es independiente. Los cierres siempre son manuales.
           </p>
         </Card>
