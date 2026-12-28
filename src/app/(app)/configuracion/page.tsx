@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, Building2, FolderLock, ListTodo, Plug, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import { ArrowUpRight, Building2, FolderLock, ListTodo, Plug, ReceiptText, SlidersHorizontal, Sparkles, Users } from "lucide-react";
 import { Integrations } from "@/components/settings/integrations";
 import { Card, CardDescription } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/api";
@@ -19,6 +19,9 @@ const tools = [
   { title: "Gestión comercial", href: "/configuracion/gestion-comercial", icon: SlidersHorizontal,
     color: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
     description: "Definí horarios, plazos y avisos del tablero de consultas.", adminOnly: true },
+  { title: "Recibos de alquiler", href: "/configuracion/recibos", icon: ReceiptText,
+    color: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
+    description: "Cargá la razón social y el CUIT que salen en los recibos.", adminOnly: true },
   { title: "Equipo", href: "/equipo", icon: Users, color: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
     description: "Invitá personas y administrá sus roles y permisos.", adminOnly: true },
   { title: "Archivos", href: "/archivos", icon: FolderLock, color: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
@@ -57,7 +60,7 @@ export default async function SettingsPage({
       ) : <h2 className="text-lg font-semibold">Mi inmobiliaria</h2>}
       {agency ? (
         <>
-          <div className="grid gap-4 @lg:grid-cols-2 @5xl:grid-cols-4">
+          <div className="grid gap-4 @lg:grid-cols-2 @5xl:grid-cols-3">
             {tools.filter(tool => admin || !tool.adminOnly).map(({ title, href, icon: Icon, color, description }) => (
               <Link key={href} href={href} prefetch={false} className="group rounded-xl focus-visible:ring-2 focus-visible:ring-ring">
                 <Card className="h-full space-y-3 p-5 transition-colors group-hover:border-primary/60">

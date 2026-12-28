@@ -94,7 +94,7 @@ function TodoAction({ item }: { item: Todo }) {
     case "cobro":
       return <CollectDialog contractId={item.contractId!} chargeId={item.id} label="Cobrar" variant="outline" size="sm" />;
     case "ajuste":
-      return link(`${contract}?ajustar=1`, "Actualizar alquiler");
+      return link("/alquileres/ajustes", "Revisar ajuste");
     case "vencimiento":
       return link(`${contract}?accion=renovar`, "Renovar");
     case "pago_propietario":
@@ -162,12 +162,17 @@ export default async function SummaryPage() {
               <Home />
             </EmptyMedia>
             <EmptyTitle>Todavía no cargaste alquileres</EmptyTitle>
-            <EmptyDescription>Cargá el primero para ver acá la cartera, los cobros y los vencimientos.</EmptyDescription>
+            <EmptyDescription>Cargá el primero, o subí el PDF de un contrato que ya tenés.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button asChild>
-              <Link href="/alquileres/contratos/nuevo">Nuevo alquiler</Link>
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link href="/alquileres/contratos/nuevo">Nuevo alquiler</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/alquileres/contratos/importar">Importar un contrato en PDF</Link>
+              </Button>
+            </div>
           </EmptyContent>
         </Empty>
       </section>

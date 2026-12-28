@@ -170,7 +170,7 @@ export function ContractPayments({ contractId, status, currency, charges, batche
       <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="space-y-1.5">
           <CardTitle>Períodos y cobros</CardTitle>
-          <CardDescription>Desplegá un período para ver sus cobros. No se emiten recibos: el respaldo es el comprobante.</CardDescription>
+          <CardDescription>Desplegá un período para ver sus cobros y descargar los recibos.</CardDescription>
         </div>
         <div className="flex flex-wrap gap-2">
           {expensesAction}

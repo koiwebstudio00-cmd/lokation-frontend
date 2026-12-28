@@ -61,6 +61,19 @@ export async function propertyInfo(id: string): Promise<PropertyInfo | { error: 
   }
 }
 
+export type PersonMatch = { id: string; nombre: string; roles: string[]; dni: string | null; cuit: string | null; telefono: string | null; email: string | null;
+  reason: "documento" | "telefono" | "nombre" };
+export type PropertyMatch = WizardProperty & { exact: boolean; ocupada: boolean; elegible: boolean;
+  contrato: { id: string; inicio: string; fin: string; alquiler: string; moneda: string; inquilino: string | null } | null };
+/** Fichas y propiedades ya cargadas que coinciden. Si falla, no avisa: el alta igual rechaza duplicados. */
+export async function findMatches(query: { personas?: { nombre?: string; dni?: string; cuit?: string; telefono?: string }[]; direccion?: string; ciudad?: string }) {
+  try {
+    return await apiFetch<{ personas: PersonMatch[][]; propiedades: PropertyMatch[] }>("/v1/rental-matches", { method: "POST", body: query });
+  } catch {
+    return { personas: [], propiedades: [] };
+  }
+}
+
 /** Crea el alquiler en una sola operación (borrador o activo) y abre su ficha. */
 export async function createRental(payload: Record<string, unknown>): Promise<{ error?: string }> {
   let id: string;

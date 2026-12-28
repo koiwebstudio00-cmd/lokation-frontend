@@ -49,12 +49,15 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { formatDay, formatMoney, parseAmount, todayAR } from "@/lib/rental-labels";
-import { Combobox, type ComboboxOption } from "./combobox";
+import { PROPERTY_TYPES, formatDay, formatMoney, onlyPercent, parseAmount, propertyType, todayAR } from "@/lib/rental-labels";
+import { Combobox } from "./combobox";
 import { DatePicker } from "./date-picker";
+import { PersonMatches, PropertyMatches } from "./matches";
 import { formatMonth, MonthPicker } from "./month-picker";
+import { emptyOpening, openingErrors, OpeningFields, openingPayload, owedMonths, type Opening } from "./opening-fields";
 import { PrimaryActionBar } from "./primary-action-bar";
 import { PropertyListPicker } from "./property-list-picker";
+import { useRemoteOptions } from "./use-remote-options";
 
 /* ── Tipos y utilidades ─────────────────────────────────────────────── */
 
@@ -71,11 +74,6 @@ const STEPS = [
   { label: "Condiciones", icon: Banknote, tone: "bg-status-success-bg text-status-success-fg" },
   { label: "Revisar", icon: ClipboardCheck, tone: "bg-primary/10 text-primary" },
 ] as const;
-const TIPOS: [string, string][] = [
-  ["departamento", "Departamento"], ["casa", "Casa"], ["duplex", "Dúplex"], ["quinta", "Quinta / Country"],
-  ["local_comercial", "Local comercial"], ["oficina", "Oficina"], ["galpon", "Galpón"], ["estacionamiento", "Cochera"],
-  ["terreno", "Terreno"], ["otro", "Otro"],
-];
 const METHODS: [string, string][] = [
   ["IPC", "IPC"], ["ICL", "ICL"], ["fijo", "Porcentaje fijo"], ["manual", "Acuerdo manual"],
   ["otro", "Otro índice o acuerdo"], ["sin_actualizacion", "Sin actualización"],
@@ -91,46 +89,14 @@ function addMonths(date: Date, months: number) {
   return next;
 }
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
-/** Solo números y una coma decimal (hasta 2 decimales), para porcentajes. */
-function onlyPercent(value: string) {
-  const [int = "", ...rest] = value.replace(/\./g, ",").replace(/[^\d,]/g, "").split(",");
-  return rest.length ? `${int.slice(0, 3)},${rest.join("").slice(0, 2)}` : int.slice(0, 3);
-}
 const digits = (value: string) => value.replace(/\D/g, "");
-
-/** Opciones remotas para un combobox (primera página al abrir, búsqueda con espera). */
-function useRemoteOptions(kind: OptionKind) {
-  const [options, setOptions] = useState<ComboboxOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const load = useCallback((q: string) => {
-    clearTimeout(timer.current);
-    setLoading(true);
-    timer.current = setTimeout(async () => {
-      const result = await wizardOptions(kind, q);
-      setOptions(result.options);
-      setLoading(false);
-    }, q ? 300 : 0);
-  }, [kind]);
-  useEffect(() => {
-    let active = true;
-    wizardOptions(kind, "").then((result) => {
-      if (!active) return;
-      setOptions(result.options);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-      clearTimeout(timer.current);
-    };
-  }, [kind]);
-  return { options, loading, search: load };
-}
 
 /* ── Piezas de formulario ───────────────────────────────────────────── */
 
-function PersonFields({ prefix, value, onChange, errors, cuitRequired = false }: {
+function PersonFields({ prefix, value, onChange, onUse, errors, cuitRequired = false }: {
   prefix: string; value: PersonDraft; onChange: (v: PersonDraft) => void; errors: Record<string, string>; cuitRequired?: boolean;
+  /** Elegir una ficha que ya existe en lugar de cargarla de nuevo. */
+  onUse: (person: Pick) => void;
 }) {
   const set = (field: keyof PersonDraft) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [field]: e.target.value });
   return (
@@ -158,6 +124,7 @@ function PersonFields({ prefix, value, onChange, errors, cuitRequired = false }:
         <Input id={`${prefix}-email`} className="h-11 md:h-9" type="email" placeholder="nombre@correo.com" value={value.email} onChange={set("email")} />
         {errors[`${prefix}.email`] && <FieldError>{errors[`${prefix}.email`]}</FieldError>}
       </Field>
+      <div className="empty:hidden md:col-span-2"><PersonMatches person={value} onUse={onUse} /></div>
     </FieldGroup>
   );
 }
@@ -170,7 +137,7 @@ function PersonModeToggle({ value, onChange, label, newLabel }: {
     <ToggleGroup type="single" variant="outline" size="sm" aria-label={label} value={value}
       onValueChange={(v) => v && onChange(v as "existente" | "nueva")} className="w-full sm:w-auto">
       <ToggleGroupItem value="existente" className="h-11 flex-1 px-3 md:h-8">Ya registrado</ToggleGroupItem>
-      <ToggleGroupItem value="nueva" className="h-11 flex-1 px-3 md:h-8"><UserPlus /> {newLabel}</ToggleGroupItem>
+      <ToggleGroupItem value="nueva" className="h-11 flex-1 px-3 md:h-8"><UserPlus className="max-sm:hidden" /> {newLabel}</ToggleGroupItem>
     </ToggleGroup>
   );
 }
@@ -178,7 +145,8 @@ function PersonModeToggle({ value, onChange, label, newLabel }: {
 function PersonPicker({ id, kind, title, value, onPick, invalid }: {
   id: string; kind: OptionKind; title: string; value: Pick | null; onPick: (p: Pick | null) => void; invalid?: boolean;
 }) {
-  const remote = useRemoteOptions(kind);
+  const load = useCallback(async (q: string) => (await wizardOptions(kind, q)).options, [kind]);
+  const remote = useRemoteOptions(load);
   const options = value && !remote.options.some((o) => o.value === value.id)
     ? [{ value: value.id, label: value.label }, ...remote.options] : remote.options;
   return (
@@ -251,7 +219,7 @@ function ReviewRow({ icon: Icon, label, children }: { icon: LucideIcon; label: s
 export function RentalWizard({ initialProperty }: { initialProperty?: WizardProperty }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [found, setErrors] = useState<Record<string, string>>({});
   const [submitting, startSubmit] = useTransition();
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const today = todayAR();
@@ -299,6 +267,11 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
   const [firstAdjustment, setFirstAdjustment] = useState("");
   const [fixedPercent, setFixedPercent] = useState("");
   const [commission, setCommission] = useState("");
+  // Alquiler que ya empezó: qué está pago y qué se debe.
+  const [opening, setOpening] = useState<Opening>(emptyOpening);
+  // Contrato que no arranca el día 1 o no termina a fin de mes.
+  const [partialMonths, setPartialMonths] = useState<"proporcional" | "completo">("proporcional");
+  const [firstAmount, setFirstAmount] = useState("");
 
   const dirty = Boolean(property || newProperty.titulo || tenant || newTenant.nombre || rent);
 
@@ -341,13 +314,32 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
   const proposedFirst = useMemo(() => {
     const f = Number(frequency);
     if (!start || !f) return "";
-    // El próximo ajuste desde el mes actual: en un alquiler en curso, los anteriores ya pasaron.
+    // En un alquiler en curso el importe cargado es el de hoy: los ajustes que pasaron,
+    // incluido el de este mes, ya están adentro.
     const current = today.slice(0, 7);
     let d = new Date(start.getFullYear(), start.getMonth() + f, 1);
-    while (format(d, "yyyy-MM") < current) d = new Date(d.getFullYear(), d.getMonth() + f, 1);
+    while (format(d, "yyyy-MM") <= current) d = new Date(d.getFullYear(), d.getMonth() + f, 1);
     return format(d, "yyyy-MM");
   }, [start, frequency, today]);
   const firstAdj = firstAdjustment || proposedFirst;
+  const startMonth = start ? format(start, "yyyy-MM") : "";
+  const inProgress = Boolean(startMonth) && startMonth < today.slice(0, 7);
+  /** Este mes le toca ajuste: puede que el alquiler cargado todavía no lo incluya. */
+  const adjustsNow = (() => {
+    const f = Number(frequency);
+    if (!inProgress || !f || !/^\d{4}-\d{2}$/.test(proposedFirst)) return false;
+    const [y, m] = proposedFirst.split("-").map(Number) as [number, number];
+    return format(new Date(y, m - 1 - f, 1), "yyyy-MM") === today.slice(0, 7);
+  })();
+  const lastOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  const partial = Boolean(start && endDate && (start.getDate() !== 1 || endDate.getDate() !== lastOfMonth(endDate)));
+  /** Lo que se cobra el primer mes si no se pactó otro importe. */
+  const firstProposed = (() => {
+    const value = toDecimal(rent);
+    if (!start || !value || value === "invalid") return "";
+    const days = lastOfMonth(start);
+    return partialMonths === "completo" ? value : (Number(value) * (days - start.getDate() + 1) / days).toFixed(2);
+  })();
 
   const hasOwners = propertyMode === "existente" && Boolean(info?.owners.length) && !editOwners;
   /** Pasa la titularidad vigente a filas editables para cambiar o sumar propietarios. */
@@ -439,15 +431,19 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
         const f = Number(frequency);
         if (!Number.isInteger(f) || f < 1 || f > 36) e.frequency = "La frecuencia va de 1 a 36 meses.";
         if (!/^\d{4}-\d{2}$/.test(firstAdj)) e.firstAdjustment = "Elegí el mes del primer ajuste.";
-        else if (firstAdj < today.slice(0, 7)) e.firstAdjustment = "El primer ajuste no puede ser anterior al mes actual.";
+        else if (firstAdj < today.slice(0, 7)) e.firstAdjustment = "El próximo ajuste no puede ser anterior al mes actual.";
         if (method === "fijo" && !(Number(fixedPercent.replace(",", ".")) > 0)) e.fixedPercent = "Ingresá el porcentaje de ajuste.";
       }
+      if (inProgress) Object.assign(e, openingErrors(opening, startMonth, rent));
+      if (partial && !inProgress && firstAmount.trim() && !(Number(toDecimal(firstAmount)) > 0)) e.firstAmount = "Revisá el importe del primer mes.";
       const rate = Number(commission.replace(",", "."));
       if (commission.trim() === "" || Number.isNaN(rate) || rate < 0 || rate > 100) e.commission = "Ingresá la comisión, de 0 a 100 %.";
     }
     return e;
   }
   const currentErrors = validate(step);
+  // Un error deja de mostrarse apenas se corrige el dato.
+  const errors = Object.fromEntries(Object.entries(found).filter(([field]) => field in currentErrors));
   const canContinue = Object.keys(currentErrors).length === 0;
 
   function next() {
@@ -512,6 +508,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
       start_date: ymd(start!), end_date: ymd(endDate!),
       monthly_rent: toDecimal(rent), currency, due_day: Number(dueDay),
       ...(deposit.trim() ? { deposito: toDecimal(deposit), deposito_moneda: depositCurrency } : {}),
+      ...(partial ? { meses_incompletos: partialMonths, ...(!inProgress && firstAmount.trim() ? { primer_importe: toDecimal(firstAmount) } : {}) } : {}),
+      ...(inProgress ? { situacion: openingPayload(opening, startMonth, rent) } : {}),
       condiciones: {
         effective_period: format(start!, "yyyy-MM"),
         commission_rate: String(Number(commission.replace(",", "."))),
@@ -541,6 +539,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
   const payerLabel = payerMode === "inquilino" ? "El inquilino" : payerKind === "existente" ? payer?.label : newPayer.nombre;
   const methodLabel = METHODS.find(([v]) => v === method)?.[1] ?? method;
   const amount = toDecimal(rent);
+  const debt = inProgress ? owedMonths(opening, startMonth).reduce((sum, m) => sum + (Number(toDecimal(opening.pending[m] ?? rent)) || 0), 0) : 0;
+  const credit = toDecimal(opening.credit);
 
   /* ── Pasos ── */
 
@@ -561,7 +561,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
         <Field data-invalid={Boolean(errors.property) || undefined}>
           <FieldLabel htmlFor="wizard-propiedad">Propiedad</FieldLabel>
           <PropertyListPicker value={property} onPick={pickProperty} invalid={Boolean(errors.property)}
-            typeLabel={(tipo) => TIPOS.find(([v]) => v === tipo)?.[1] ?? tipo} />
+            typeLabel={propertyType} />
           {infoLoading && <FieldDescription className="flex items-center gap-2"><Spinner /> Leyendo la titularidad…</FieldDescription>}
           {info?.activeContractId ? (
             <FieldDescription>Esta propiedad ya tiene un alquiler activo.{" "}
@@ -598,10 +598,14 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
             <Input id="nueva-zona" className="h-11 md:h-9" placeholder="Barrio Norte" value={newProperty.zona}
               onChange={(e) => setNewProperty({ ...newProperty, zona: e.target.value })} />
           </Field>
+          <div className="empty:hidden md:col-span-2">
+            <PropertyMatches direccion={[newProperty.direccion.trim(), newProperty.unidad.trim()].filter(Boolean).join(", ")} ciudad={newProperty.ciudad}
+              onUse={(found) => { setPropertyMode("existente"); pickProperty(found); }} />
+          </div>
           <Field>
             <FieldLabel htmlFor="nueva-tipo">Tipo</FieldLabel>
             <NativeSelect id="nueva-tipo" className="h-11 md:h-9" value={newProperty.tipo} onChange={(e) => setNewProperty({ ...newProperty, tipo: e.target.value })}>
-              {TIPOS.map(([v, l]) => <NativeSelectOption key={v} value={v}>{l}</NativeSelectOption>)}
+              {PROPERTY_TYPES.map(([v, l]) => <NativeSelectOption key={v} value={v}>{l}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
           <Field orientation="horizontal" className="md:col-span-2">
@@ -651,6 +655,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
                       ? { ...x, nueva: mode === "nueva" ? (x.nueva ?? emptyPerson()) : null, existing: mode === "nueva" ? null : x.existing } : x)))} />
                   {o.nueva ? (
                     <PersonFields prefix={`owner${i}`} value={o.nueva} errors={errors}
+                      onUse={(p) => setOwners(owners.map((x) => (x.key === o.key ? { ...x, existing: p, nueva: null } : x)))}
                       onChange={(v) => setOwners(owners.map((x) => (x.key === o.key ? { ...x, nueva: v } : x)))} />
                   ) : (
                     <Field data-invalid={Boolean(errors[`owner${i}`]) || undefined}>
@@ -707,7 +712,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
             {errors.tenant && <FieldError>{errors.tenant}</FieldError>}
           </Field>
         ) : (
-          <PersonFields prefix="tenant" value={newTenant} onChange={setNewTenant} errors={errors} />
+          <PersonFields prefix="tenant" value={newTenant} onChange={setNewTenant} errors={errors}
+            onUse={(p) => { setTenant(p); setTenantMode("existente"); setErrors({}); }} />
         )}
       </FieldSet>
 
@@ -723,6 +729,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
                   ? { ...x, nueva: mode === "nueva" ? (x.nueva ?? emptyPerson()) : null, existing: mode === "nueva" ? null : x.existing } : x)))} />
               {g.nueva ? (
                 <PersonFields prefix={`guarantor${i}`} value={g.nueva} errors={errors}
+                  onUse={(p) => setGuarantors(guarantors.map((x) => (x.key === g.key ? { ...x, existing: p, nueva: null } : x)))}
                   onChange={(v) => setGuarantors(guarantors.map((x) => (x.key === g.key ? { ...x, nueva: v } : x)))} />
               ) : (
                 <Field data-invalid={Boolean(errors[`guarantor${i}`]) || undefined}>
@@ -767,7 +774,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
               </Field>
             ) : (
               <>
-                <PersonFields prefix="payer" value={newPayer} onChange={setNewPayer} errors={errors} cuitRequired />
+                <PersonFields prefix="payer" value={newPayer} onChange={setNewPayer} errors={errors} cuitRequired
+                  onUse={(p) => { setPayer(p); setPayerKind("existente"); setErrors({}); }} />
                 <Field className="md:w-1/2">
                   <FieldLabel htmlFor="pagador-relacion">Relación con el inquilino</FieldLabel>
                   <NativeSelect id="pagador-relacion" className="h-11 md:h-9" value={payerRelation} onChange={(e) => setPayerRelation(e.target.value)}>
@@ -791,7 +799,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
         <FieldLegend className="inline-flex items-center gap-2"><Banknote aria-hidden className="size-4 text-status-success-fg" />Importe</FieldLegend>
         <div className="grid gap-4 md:grid-cols-2">
           <Field data-invalid={Boolean(errors.rent) || undefined}>
-            <FieldLabel htmlFor="wizard-alquiler">Alquiler mensual</FieldLabel>
+            <FieldLabel htmlFor="wizard-alquiler">{inProgress ? "Alquiler actual" : "Alquiler mensual"}</FieldLabel>
             <InputGroup className="h-11 md:h-9">
               <InputGroupAddon className="pl-1">
                 <ToggleGroup type="single" size="sm" aria-label="Moneda" value={currency}
@@ -802,7 +810,8 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
               </InputGroupAddon>
               <InputGroupInput id="wizard-alquiler" inputMode="decimal" placeholder="420.000,00" className="text-right tabular-nums" value={rent} onChange={(e) => setRent(e.target.value)} />
             </InputGroup>
-            {errors.rent && <FieldError>{errors.rent}</FieldError>}
+            {errors.rent ? <FieldError>{errors.rent}</FieldError>
+              : inProgress && <FieldDescription>Lo que paga hoy, con los ajustes anteriores ya aplicados.</FieldDescription>}
           </Field>
           <Field data-invalid={Boolean(errors.dueDay) || undefined}>
             <FieldLabel htmlFor="wizard-vencimiento">Día de vencimiento</FieldLabel>
@@ -853,7 +862,44 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
             <FieldDescription>La fecha de fin se calcula con la duración; también podés elegirla a mano.</FieldDescription>
           </Field>
         </div>
+        {partial && start && endDate && (
+          <FieldSet>
+            <FieldLegend variant="label">Meses que el contrato no cubre enteros</FieldLegend>
+            <RadioGroup value={partialMonths} onValueChange={(v) => setPartialMonths(v as typeof partialMonths)} className="grid gap-3 md:grid-cols-2">
+              <Field orientation="horizontal">
+                <RadioGroupItem value="proporcional" id="meses-proporcional" />
+                <FieldLabel htmlFor="meses-proporcional" className="font-normal">Cobrar solo los días que corresponden</FieldLabel>
+              </Field>
+              <Field orientation="horizontal">
+                <RadioGroupItem value="completo" id="meses-completo" />
+                <FieldLabel htmlFor="meses-completo" className="font-normal">Cobrar el mes entero desde el inicio</FieldLabel>
+              </Field>
+            </RadioGroup>
+            {!inProgress && (
+              <Field data-invalid={Boolean(errors.firstAmount) || undefined} className="md:max-w-sm">
+                <FieldLabel htmlFor="wizard-primer-mes">Primer mes: importe acordado (opcional)</FieldLabel>
+                <InputGroup className="h-11 md:h-9">
+                  <InputGroupAddon><InputGroupText>{currency}</InputGroupText></InputGroupAddon>
+                  <InputGroupInput id="wizard-primer-mes" inputMode="decimal" className="text-right tabular-nums" value={firstAmount}
+                    placeholder={firstProposed ? Number(firstProposed).toLocaleString("es-AR", { minimumFractionDigits: 2 }) : "0,00"} onChange={(e) => setFirstAmount(e.target.value)} />
+                </InputGroup>
+                {errors.firstAmount ? <FieldError>{errors.firstAmount}</FieldError>
+                  : <FieldDescription>{firstProposed ? `Si lo dejás vacío se cobran ${formatMoney(currency, firstProposed)}.` : "Si lo dejás vacío se calcula solo."}</FieldDescription>}
+              </Field>
+            )}
+          </FieldSet>
+        )}
       </FieldSet>
+      {inProgress && endDate && (
+        <>
+          <FieldSeparator />
+          <FieldSet>
+            <FieldLegend className="inline-flex items-center gap-2"><HandCoins aria-hidden className="size-4 text-status-warning-fg" />Situación actual</FieldLegend>
+            <FieldDescription>El contrato ya empezó. Indicá cómo están los pagos para arrancar con la cuenta al día.</FieldDescription>
+            <OpeningFields value={opening} onChange={setOpening} startMonth={startMonth} endMonth={format(endDate, "yyyy-MM")} currency={currency} rent={rent} errors={errors} />
+          </FieldSet>
+        </>
+      )}
       <FieldSeparator />
       <FieldSet>
         <FieldLegend className="inline-flex items-center gap-2"><TrendingUp aria-hidden className="size-4 text-status-success-fg" />Actualización y comisión</FieldLegend>
@@ -876,10 +922,11 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
           )}
           {method !== "sin_actualizacion" && (
             <Field data-invalid={Boolean(errors.firstAdjustment) || undefined}>
-              <FieldLabel htmlFor="wizard-primer-ajuste">Primer ajuste</FieldLabel>
+              <FieldLabel htmlFor="wizard-primer-ajuste">{inProgress ? "Próximo ajuste" : "Primer ajuste"}</FieldLabel>
               <MonthPicker id="wizard-primer-ajuste" value={firstAdj} onValueChange={setFirstAdjustment}
                 minMonth={today.slice(0, 7)} aria-invalid={Boolean(errors.firstAdjustment)} />
-              <FieldDescription>Propuesto según el inicio y la frecuencia.</FieldDescription>
+              <FieldDescription>{adjustsNow && !firstAdjustment ? `En ${formatMonth(today.slice(0, 7))} le toca ajuste. Si el alquiler que cargaste todavía no lo incluye, elegí ese mes.`
+                : "Propuesto según el inicio y la frecuencia."}</FieldDescription>
               {errors.firstAdjustment && <FieldError>{errors.firstAdjustment}</FieldError>}
             </Field>
           )}
@@ -960,8 +1007,11 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
       </ReviewSection>
       <Separator />
       <ReviewSection icon={Banknote} title="Condiciones" onChange={() => setStep(2)}>
-        <ReviewItem icon={Banknote} label="Alquiler mensual">
+        <ReviewItem icon={Banknote} label={inProgress ? "Alquiler actual" : "Alquiler mensual"}>
           <span className="tabular-nums">{amount && amount !== "invalid" ? formatMoney(currency, amount) : "—"}</span>
+          {partial && !inProgress && (firstAmount.trim() || firstProposed) && (
+            <span className="block font-normal text-muted-foreground tabular-nums">Primer mes: {formatMoney(currency, firstAmount.trim() ? toDecimal(firstAmount) : firstProposed)}</span>
+          )}
         </ReviewItem>
         <ReviewItem icon={CalendarClock} label="Vencimiento">Día {dueDay} de cada mes</ReviewItem>
         <ReviewItem icon={CalendarRange} label="Vigencia">
@@ -977,7 +1027,7 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
           {methodLabel}
           {method !== "sin_actualizacion" && (
             <span className="block font-normal text-muted-foreground">
-              Cada {frequency} {Number(frequency) === 1 ? "mes" : "meses"} · primer ajuste en <span className="lowercase">{formatMonth(firstAdj)}</span>
+              Cada {frequency} {Number(frequency) === 1 ? "mes" : "meses"} · {inProgress ? "próximo" : "primer"} ajuste en <span className="lowercase">{formatMonth(firstAdj)}</span>
               {method === "fijo" && fixedPercent ? ` · ${fixedPercent} %` : ""}
             </span>
           )}
@@ -986,6 +1036,14 @@ export function RentalWizard({ initialProperty }: { initialProperty?: WizardProp
           <span className="tabular-nums">{commission || "—"} %</span>
           <span className="block font-normal text-muted-foreground">Sobre el alquiler del mes</span>
         </ReviewItem>
+        {inProgress && opening.paidUntil && (
+          <ReviewItem icon={HandCoins} label="Situación actual" wide>
+            {opening.paidUntil === "ninguno" ? "Todavía no pagó ningún mes" : <>Pagó hasta <span className="lowercase">{formatMonth(opening.paidUntil)}</span></>}
+            <span className="block font-normal text-muted-foreground tabular-nums">
+              {[debt > 0 ? `Debe ${formatMoney(currency, debt)}` : "Sin deuda anterior", Number(credit) > 0 ? `${formatMoney(currency, credit)} a favor` : ""].filter(Boolean).join(" · ")}
+            </span>
+          </ReviewItem>
+        )}
       </ReviewSection>
     </div>
   );

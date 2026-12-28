@@ -8,14 +8,14 @@
  * 2. Qué se cobra: períodos con saldo; vencidos y el del mes marcados.
  * 3. Datos precargados: importe total, hoy, último medio usado, pagador
  *    habitual; referencia y nota en «Más datos»; comprobante opcional.
- * 4. Guardar → toast y, en el mismo diálogo, Ver en Pagos y Registrar otro.
+ * 4. Guardar → toast y, en el mismo diálogo, Ver recibo, Ver en Pagos y Registrar otro.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { CheckCircle2, ChevronDown } from "lucide-react";
+import { CheckCircle2, ChevronDown, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { collectInfo, recordCollection, searchCollectContracts, type CollectInfo } from "@/actions/pagos";
 import { wizardOptions } from "@/actions/nuevo-alquiler";
@@ -31,7 +31,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { PAYMENT_METHODS, formatDay, formatMoney, parseAmount, periodo, todayAR, uploadReceipt } from "@/lib/rental-labels";
+import { PAYMENT_METHODS, formatDay, formatMoney, parseAmount, periodo, receiptUrl, todayAR, uploadReceipt } from "@/lib/rental-labels";
 import { Combobox, type ComboboxOption } from "./combobox";
 import { DatePicker } from "./date-picker";
 import {
@@ -235,8 +235,9 @@ function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: s
         <ResponsiveDialogFooter>
           <Button type="button" variant="outline" onClick={onAnother}>Registrar otro cobro</Button>
           <ResponsiveDialogClose asChild>
-            <Button asChild><Link href={`/alquileres/pagos?mes=${done.month}&cobro=${done.batchId}`}>Ver en Pagos</Link></Button>
+            <Button asChild variant="outline"><Link href={`/alquileres/pagos?mes=${done.month}&cobro=${done.batchId}`}>Ver en Pagos</Link></Button>
           </ResponsiveDialogClose>
+          <Button asChild><a href={receiptUrl(done.batchId)} target="_blank" rel="noopener"><ReceiptText /> Ver recibo</a></Button>
         </ResponsiveDialogFooter>
       </>
     );
@@ -372,7 +373,7 @@ function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: s
                   <FieldLabel htmlFor="cobro-comprobante">Comprobante (opcional)</FieldLabel>
                   <Input id="cobro-comprobante" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="h-11 md:h-9"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                  <FieldDescription>Imagen o PDF de hasta 10 MB. No se genera recibo: el comprobante es el respaldo del cobro.</FieldDescription>
+                  <FieldDescription>Lo que te mandó quien pagó: imagen o PDF de hasta 10 MB. El recibo se genera solo al guardar.</FieldDescription>
                   {errors.file && <FieldError>{errors.file}</FieldError>}
                 </Field>
               </>

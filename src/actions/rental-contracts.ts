@@ -44,7 +44,7 @@ export async function transitionRentalContract(id: string, transition: "activate
     .safeParse(formData.get("note"));
   if (!note.success) return { error: note.error.issues[0].message };
   try {
-    await apiFetch(`/v1/rental-contracts/${id}/${transition}`, { method: "POST", body: { note: note.data, ...(transition==="finish"?{effective_date:formData.get("effective_date")}:{}) } });
+    await apiFetch(`/v1/rental-contracts/${id}/${transition}`, { method: "POST", body: { note: note.data, ...(transition==="finish"?{effective_date:formData.get("effective_date")}:formData.has("situacion")?{situacion:JSON.parse(String(formData.get("situacion")))}:{}) } });
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos cambiar el estado del contrato." };
   }

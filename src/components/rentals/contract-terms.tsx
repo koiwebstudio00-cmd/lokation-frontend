@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { saveContractTerms, type FinancialState } from "@/actions/rental-financials";
 import { adjustmentLabels, commissionLabels, formatDayTime, formatMoney, periodo } from "@/lib/rental-labels";
+import type { AdjustmentProposal } from "./adjustments-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -18,7 +19,7 @@ export type ContractTerms = { id: string; effectivePeriod: string; commissionRat
   fixedPercent: string | null; note: string; createdAt: string };
 export type TermsOverview = { versions: ContractTerms[]; applicable: ContractTerms | null; nextAdjustmentPeriod: string | null;
   firstOpenRentMonth: string; nextScheduledAdjustment: { effectivePeriod: string; amount: string } | null;
-  suggestedAmount: string | null; currentPeriod: string; overdue: boolean; status: string };
+  suggestedAmount: string | null; proposals: AdjustmentProposal[]; waiting: string | null; currentPeriod: string; overdue: boolean; status: string };
 
 const percent = (value: string) => `${Number(value).toLocaleString("es-AR")} %`;
 const describe = (t: ContractTerms) =>
@@ -64,8 +65,9 @@ function TermsForm({ contractId, overview }: { contractId: string; overview: Ter
             <NativeSelect id="terms-method" name="adjustment_method" value={method} onChange={(e) => setMethod(e.target.value)} className="w-full">
               {Object.entries(adjustmentLabels).map(([key, label]) => <NativeSelectOption key={key} value={key}>{label}</NativeSelectOption>)}
             </NativeSelect>
-            {["ICL", "IPC", "otro"].includes(method) && (
-              <FieldDescription>Se agenda la revisión. El importe se calcula y se confirma al aplicar el ajuste; no se consultan índices externos.</FieldDescription>
+            {method !== "sin_actualizacion" && (
+              <FieldDescription>{["ICL", "IPC", "fijo"].includes(method) ? "Cubiko calcula el importe nuevo y te avisa para que lo confirmes."
+                : "Cuando toque, te avisamos para que cargues el importe acordado."}</FieldDescription>
             )}
           </Field>
           {method !== "sin_actualizacion" && (
@@ -131,7 +133,8 @@ export function ContractTermsPanel({ contractId, overview, currency }: {
               {overview.nextAdjustmentPeriod ? periodo(overview.nextAdjustmentPeriod) : "Sin revisión pendiente"}
               {overview.overdue && <Badge variant="warning">Revisar actualización</Badge>}
             </ItemTitle>
-            {overview.suggestedAmount && <ItemDescription>Importe sugerido: {formatMoney(currency, overview.suggestedAmount)}</ItemDescription>}
+            {overview.suggestedAmount && <ItemDescription className="line-clamp-none">Importe calculado: {formatMoney(currency, overview.suggestedAmount)} · {overview.proposals[0]!.detail}</ItemDescription>}
+            {overview.waiting && <ItemDescription className="line-clamp-none">{overview.waiting}</ItemDescription>}
           </ItemContent>
         </Item>
       </ItemGroup>

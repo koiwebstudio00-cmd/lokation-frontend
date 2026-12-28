@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatMoney, todayAR } from "@/lib/rental-labels";
 import { DeleteDraft, PurgeDraft, RescindContract, RestoreDraft } from "./contract-closure";
 import { DatePicker } from "./date-picker";
+import { emptyOpening, openingErrors, OpeningFields, openingPayload, type Opening } from "./opening-fields";
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -63,6 +64,8 @@ export type ContractActionsProps = {
   published: boolean;
   /** Diálogo que se abre al entrar (enlaces de «Para hacer» del Resumen). */
   initialDialog?: "renovar" | "finalizar";
+  /** El borrador ya empezó y todavía no se indicó hasta qué mes pagó el inquilino. */
+  opening?: { startMonth: string; endMonth: string; rent: string };
   /** Botón «Registrar cobro» (diálogo de cobro existente), para contratos vigentes. */
   collect?: React.ReactNode;
 };
@@ -171,7 +174,7 @@ function ContractDialogs(props: ContractActionsProps & { dialog: Dialog; setDial
   const close = (open: boolean) => !open && props.setDialog(null);
   return (
     <>
-      {props.dialog === "activar" && <ActivateDialog id={props.id} onClose={() => props.setDialog(null)} />}
+      {props.dialog === "activar" && <ActivateDialog id={props.id} currency={props.currency} opening={props.opening} onClose={() => props.setDialog(null)} />}
       {props.dialog === "renovar" && (
         <RenewDialog id={props.id} from={props.terminationDate ?? props.endDate} onClose={() => props.setDialog(null)} />
       )}
@@ -190,9 +193,18 @@ function useToastOnError(state: ContractFormState) {
   }, [state]);
 }
 
-function ActivateDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function ActivateDialog({ id, currency, opening: draft, onClose }: { id: string; currency: string; opening: ContractActionsProps["opening"]; onClose: () => void }) {
   const router = useRouter();
+  const [opening, setOpening] = useState<Opening>(emptyOpening);
+  const [checked, setChecked] = useState(false);
+  const rent = draft ? Number(draft.rent).toLocaleString("es-AR", { minimumFractionDigits: 2 }) : "";
+  const missing = draft ? openingErrors(opening, draft.startMonth, rent) : {};
   const [state, action, pending] = useActionState(async (previous: ContractFormState, data: FormData) => {
+    if (draft) {
+      setChecked(true);
+      if (Object.keys(missing).length) return {};
+      data.set("situacion", JSON.stringify(openingPayload(opening, draft.startMonth, rent)));
+    }
     const result = await transitionRentalContract(id, "activate", previous, data);
     if (!result.error) {
       toast.success("Contrato activado", { description: "La propiedad quedó alquilada." });
@@ -211,7 +223,8 @@ function ActivateDialog({ id, onClose }: { id: string; onClose: () => void }) {
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <form action={action} className="contents">
-          <ResponsiveDialogBody>
+          <ResponsiveDialogBody className="space-y-5">
+            {draft && <OpeningFields value={opening} onChange={setOpening} startMonth={draft.startMonth} endMonth={draft.endMonth} currency={currency} rent={rent} errors={checked ? missing : {}} />}
             <Field data-invalid={Boolean(state.error) || undefined}>
               <FieldLabel htmlFor="activar-nota">Nota</FieldLabel>
               <Textarea id="activar-nota" name="note" rows={3} maxLength={1000} required defaultValue="Contrato firmado." />

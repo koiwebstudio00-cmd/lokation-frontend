@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Download, FileText, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, Download, FileText, FileUp, MoreHorizontal, Plus } from "lucide-react";
 import { apiFetch, getCurrentUser } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -145,12 +145,20 @@ export default async function ContractsPage({
         title="Alquileres"
         description={`${counts.todos} ${counts.todos === 1 ? "contrato" : "contratos"}`}
         primary={
-          <Button asChild>
-            <Link href={q.propiedad ? `/alquileres/contratos/nuevo?propiedad=${q.propiedad}` : "/alquileres/contratos/nuevo"}>
-              <Plus />
-              Nuevo alquiler
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href="/alquileres/contratos/importar">
+                <FileUp />
+                Importar PDF
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href={q.propiedad ? `/alquileres/contratos/nuevo?propiedad=${q.propiedad}` : "/alquileres/contratos/nuevo"}>
+                <Plus />
+                Nuevo alquiler
+              </Link>
+            </Button>
+          </>
         }
       />
 
