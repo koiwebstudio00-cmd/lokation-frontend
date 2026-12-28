@@ -22,6 +22,8 @@ export interface PropertyCardData {
   dormitorios?: number | null;
   /** Lo que le falta para publicarse (vacío si está completa). */
   faltantes?: string[];
+  /** Dirección de la ficha en la web, o null si un visitante no la puede abrir. */
+  link_publico?: string | null;
   vendedor: string | null;
   portada: string | null;
   created_at?: string;

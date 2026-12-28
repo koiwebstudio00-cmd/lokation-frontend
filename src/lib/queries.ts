@@ -133,6 +133,7 @@ interface ApiProperty {
   /** Solo admin y vendedores (la API no se lo manda a community). */
   datosInternos?: { llaves: Llaves | null; visitas: string | null; garantiaDetalle: string | null } | null;
   faltantes?: string[];
+  linkPublico?: string | null;
   createdAt: string;
   updatedAt: string;
   images?: ApiImage[];
@@ -163,6 +164,7 @@ function toCard(p: ApiProperty): PropertyCardData {
     zona: p.zona,
     dormitorios: p.dormitorios,
     faltantes: p.faltantes ?? [],
+    link_publico: p.linkPublico ?? null,
     vendedor: p.user?.nombre ?? null,
     // En el listado la API manda solo la portada (o nada, si no hay fotos).
     portada: p.images?.[0]?.url ?? null,
@@ -232,6 +234,7 @@ function toProperty(p: ApiProperty): Property {
         }
       : null,
     faltantes: p.faltantes ?? [],
+    link_publico: p.linkPublico ?? null,
     created_at: p.createdAt,
     updated_at: p.updatedAt,
   };
@@ -316,6 +319,24 @@ async function list(path: string, filters: PropertyFilters) {
 /** Todas las propiedades de la inmobiliaria. */
 export function getProperties(filters: PropertyFilters) {
   return list("/v1/properties", filters);
+}
+
+export interface CupoPropiedades {
+  usadas: number;
+  limite: number;
+}
+
+/**
+ * Propiedades cargadas y límite de la inmobiliaria. Es informativo (la API corta
+ * igual al llegar), así que si falla no tira la pantalla: devuelve null.
+ */
+export async function getPropertyQuota(): Promise<CupoPropiedades | null> {
+  try {
+    return await apiFetch<CupoPropiedades>("/v1/properties/quota");
+  } catch (error) {
+    if (error instanceof ApiError && error.status !== 401) return null;
+    throw error;
+  }
 }
 
 /** Solo las del usuario logueado; el filtro lo aplica la API. */

@@ -298,6 +298,8 @@ export type Property = {
   datos_internos: DatosInternos | null;
   /** Lo que le falta para publicarse (lo calcula la API). Vacío si está completa. */
   faltantes: string[];
+  /** Dirección de la ficha en la web, o null si un visitante no la puede abrir. */
+  link_publico: string | null;
   created_at: string;
   updated_at: string;
 }

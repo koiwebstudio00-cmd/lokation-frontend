@@ -203,7 +203,7 @@ export default async function PropiedadPage({
                 : <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}><KeyRound /> Registrar alquiler</Link>}
             </Button>
           )}
-          {!property.administrationOnly && property.estado !== "borrador" && <SharePropertyButton propertyId={property.id} />}
+          {!property.administrationOnly && property.estado !== "borrador" && <SharePropertyButton url={property.link_publico} estado={property.estado} />}
           <EstadoCompletitud estado={property.estado} faltantes={faltan} />
         </div>
       </div>
