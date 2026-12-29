@@ -1,9 +1,9 @@
-import { Download, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { DateRangeFilter } from "@/components/rentals/date-range-filter";
+import { ExportButton } from "@/components/export-button";
 import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
@@ -46,7 +46,6 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       : "Sin movimientos con estos filtros"
     : `${settlements!.meta.total} ${settlements!.meta.total === 1 ? "pago a propietario" : "pagos a propietarios"}`;
   const filterQuery = { vista: vista === "realizados" ? "realizados" : undefined, ...common, estado };
-  const exportQuery = new URLSearchParams(Object.entries({ ...common, estado }).filter((e): e is [string, string] => Boolean(e[1])));
   const filtered = Boolean(q.q || q.desde || q.hasta || q.medio || estado);
 
   return (
@@ -57,11 +56,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           <StatusFilter className="min-w-0 flex-1" label="Vista" param="vista" value={vista} defaultValue="recibidos"
             options={[{ value: "recibidos", label: "Recibidos" }, { value: "realizados", label: "Realizados" }]} />
           {received && (
-            <Button asChild variant="outline" size="icon" className="size-11 shrink-0 md:size-9">
-              <a href={`/alquileres/pagos/exportar?${exportQuery}`} download aria-label="Exportar la lista en CSV" title="Exportar CSV">
-                <Download />
-              </a>
-            </Button>
+            <ExportButton href="/alquileres/pagos/exportar" query={{ ...common, estado }} />
           )}
         </div>
         <ListFilters

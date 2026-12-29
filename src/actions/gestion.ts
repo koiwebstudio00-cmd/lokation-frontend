@@ -28,7 +28,7 @@ export async function guardarCanales(body: Canales, usuario?: string) {
   try {
     const ruta = usuario ? "equipo/" + encodeURIComponent(usuario) : "mios";
     await apiFetch("/v1/crm/avisos/" + ruta, { method: "PUT", body });
-    revalidatePath(usuario ? "/equipo" : "/perfil");
+    revalidatePath(usuario ? "/equipo" : "/cuenta");
     return { ok: true };
   } catch (e) { return fallo(e); }
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Download, FileText, FileUp, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, FileText, FileUp, MoreHorizontal, Plus } from "lucide-react";
 import { apiFetch, getCurrentUser } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DeletedContractMenu } from "@/components/rentals/contract-closure";
+import { ExportButton } from "@/components/export-button";
 import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
@@ -134,9 +135,6 @@ export default async function ContractsPage({
   ]);
   const { data, counts, meta } = result;
   const query = { status: q.status, q: q.q, vence: q.vence, responsable: q.responsable, propiedad: q.propiedad };
-  const exportHref = `/alquileres/contratos/exportar?${new URLSearchParams(
-    Object.entries(query).filter((e): e is [string, string] => Boolean(e[1])),
-  )}`;
   const filtered = Boolean(q.q || q.vence || q.responsable || q.propiedad);
 
   return (
@@ -172,11 +170,7 @@ export default async function ContractsPage({
             defaultValue="vigente"
             options={ESTADOS.filter((e) => !e.admin || admin).map((e) => ({ value: e.value, label: e.label, count: counts[e.key] ?? 0, tone: e.tone }))}
           />
-          <Button asChild variant="outline" size="icon" className="size-11 shrink-0 md:size-9">
-            <a href={exportHref} download aria-label="Exportar la lista en CSV" title="Exportar CSV">
-              <Download />
-            </a>
-          </Button>
+          <ExportButton href="/alquileres/contratos/exportar" query={query} />
         </div>
         <ListFilters
           search={{ placeholder: "Propiedad, dirección, inquilino o propietario", label: "Buscar alquileres" }}

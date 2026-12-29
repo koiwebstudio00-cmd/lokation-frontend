@@ -4,6 +4,7 @@ import { SearchX } from "lucide-react";
 import { PropertyCard } from "@/components/properties/property-card";
 import { PropertyTable } from "@/components/properties/property-table";
 import { PropertyFilters } from "@/components/properties/filters";
+import { ExportButton } from "@/components/export-button";
 import { AvisoCupo } from "@/components/properties/aviso-cupo";
 import { Pagination } from "@/components/pagination";
 import { VistaToggle } from "@/components/vista-toggle";
@@ -20,7 +21,7 @@ export default async function PropiedadesPage({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
-  const community=(await getCurrentUser())?.rol === "community";
+  const rol = (await getCurrentUser())?.rol, community = rol === "community";
   const [{ properties, count, page }, vendedores, vista, cupo] = await Promise.all([
     getProperties({
       q: params.q,
@@ -53,7 +54,10 @@ export default async function PropiedadesPage({
             {cupo?.limite != null && ` Cupo usado: ${cupo.usadas} de ${cupo.limite}.`}
           </p>
         </div>
-        <VistaToggle vista={vista} />
+        <div className="flex items-center gap-2">
+          {rol === "admin" && count > 0 && <ExportButton href="/exportar/propiedades" query={params} className="[&>span]:inline" />}
+          <VistaToggle vista={vista} />
+        </div>
       </div>
 
       <AvisoCupo cupo={cupo} />

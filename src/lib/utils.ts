@@ -42,12 +42,20 @@ export function formatDate(iso: string) {
  * empieza en `54` y no tiene el `9` justo después, se lo inserta. Números de
  * otros países quedan tal cual (solo se limpian los no-dígitos).
  */
-export function waLink(telefono: string) {
-  let d = telefono.replace(/\D/g, "");
-  if (d.startsWith("54") && d[2] !== "9") {
-    d = "549" + d.slice(2);
+export function waLink(telefono: string, texto?: string) {
+  const numero = numeroWhatsapp(telefono) ?? telefono.replace(/\D/g, "");
+  return `https://wa.me/${numero}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
+}
+
+/** Número con país para WhatsApp. Un celular argentino vale sin prefijo: 381 555-1234 o 0381 15 555-1234. */
+export function numeroWhatsapp(telefono: string): string | null {
+  let d = telefono.replace(/\D/g, "").replace(/^00/, "");
+  if (!/^\s*(\+|00)/.test(telefono) && !d.startsWith("54")) {
+    const local = d.replace(/^0/, "").replace(/^(\d{2,4})15(\d{6,8})$/, (todo, area: string, resto: string) => area.length + resto.length === 10 ? area + resto : todo);
+    if (local.length === 10) d = "54" + local;
   }
-  return `https://wa.me/${d}`;
+  if (d.startsWith("54") && d[2] !== "9") d = "549" + d.slice(2);
+  return /^\d{8,15}$/.test(d) ? d : null;
 }
 
 export function formatDateTime(iso: string) {

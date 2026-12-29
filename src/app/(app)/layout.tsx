@@ -8,8 +8,8 @@ import { redirect } from "next/navigation";
 import { ThemeSwitcher } from "@/components/nav/theme-switcher";
 import { AppNav } from "@/components/nav/app-nav";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { apiFetch,getCurrentUser } from "@/lib/api";
-import { getConsultasSinTomarCount } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/api";
+import { getConsultasSinTomarCount, getSolicitudesAbiertasCount, getTareasImportantesCount } from "@/lib/queries";
 import { PwaInit } from "@/components/pwa/pwa-init";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,7 +17,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // access vencido entre medio y le da a la navegación el rol para filtrarse.
   const me = await getCurrentUser();
   if (!me) redirect("/ingresar");
-  const [consultasSinTomar, solicitudes]=await Promise.all([me.rol==="community"?0:getConsultasSinTomarCount(),["admin","agente"].includes(me.rol)?apiFetch<{meta:{total:number}}>("/v1/rental-requests?view=hoy&status=abiertas"):null]);
+  const [consultasSinTomar, tareasImportantes, solicitudesPendientes] = await Promise.all([
+    me.rol === "community" ? 0 : getConsultasSinTomarCount(),
+    ["admin", "agente", "community"].includes(me.rol) ? getTareasImportantesCount() : 0,
+    ["admin", "agente"].includes(me.rol) ? getSolicitudesAbiertasCount() : 0,
+  ]);
 
   // `sidebar_state` la escribe el propio SidebarProvider al abrir o cerrar la
   // barra. Leerla acá, en el server, evita que la primera pintura muestre la
@@ -33,8 +37,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         email={me.email}
         rol={me.rol}
         tenantNombre={me.tenant?.nombre ?? "Cubiko AI"}
-        solicitudesPendientes={solicitudes?.meta.total??0}
+        solicitudesPendientes={solicitudesPendientes}
         consultasSinTomar={consultasSinTomar}
+        tareasImportantes={tareasImportantes}
       />
       <SidebarInset className="min-w-0 bg-muted/50 md:bg-background">
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur-lg print:hidden">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Inbox, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/export-button";
 import { LeadFilters, VistaConsultasToggle } from "@/components/leads/lead-filters";
 import { LeadRow } from "@/components/leads/lead-row";
 import { LeadTable } from "@/components/leads/lead-table";
@@ -41,6 +42,7 @@ export default async function ConsultasPage({ searchParams }: {
         <VistaConsultasToggle vista={vista} />
       </div>
       <div className="flex items-center gap-2">
+        {me?.rol === "admin" && total > 0 && <ExportButton href="/exportar/consultas" query={params} className="h-8 md:h-8" />}
         <RefreshButton label="Actualizar consultas" />
         <Button asChild size="sm"><Link href="/consultas/nueva" prefetch={false}>
           <Plus /><span className="hidden @sm:inline">Cargar consulta</span><span className="@sm:hidden">Nueva</span>

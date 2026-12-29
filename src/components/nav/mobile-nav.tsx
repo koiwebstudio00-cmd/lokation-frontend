@@ -64,6 +64,7 @@ const ACCIONES = [
     icon: Inbox,
   },
 ];
+const NUEVA_TAREA = { href: "/tareas/nueva", label: "Nueva tarea", detalle: "Anotá un arreglo, una visita o un trámite", icon: ListTodo };
 
 export function MobileNav({ rol, count }: { rol: Rol; count: number }) {
   const pathname = usePathname();
@@ -74,7 +75,7 @@ export function MobileNav({ rol, count }: { rol: Rol; count: number }) {
 
   const community = rol === "community";
   const izquierda = community ? [IZQUIERDA[0], { href: "/tareas", label: "Tareas", icon: ListTodo, activo: (p: string) => p.startsWith("/tareas") }] : IZQUIERDA;
-  const acciones = community ? [{ href: "/feedback?publicar=sugerencia", label: "Enviar sugerencia", detalle: "Contale una idea al equipo de soporte", icon: MessageSquarePlus }] : ACCIONES;
+  const acciones = community ? [{ href: "/feedback?publicar=sugerencia", label: "Enviar sugerencia", detalle: "Contale una idea al equipo de soporte", icon: MessageSquarePlus }] : rol === "admin" ? [...ACCIONES, NUEVA_TAREA] : ACCIONES;
 
   const consultasActivo = pathname.startsWith("/consultas");
 

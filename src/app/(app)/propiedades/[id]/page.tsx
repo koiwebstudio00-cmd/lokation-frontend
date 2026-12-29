@@ -13,6 +13,7 @@ import { PhotoManager } from "@/components/properties/photo-manager";
 import { PropertyGallery } from "@/components/properties/property-gallery";
 import { PropertyMap } from "@/components/properties/property-map";
 import { SharePropertyButton } from "@/components/properties/share-property-button";
+import { TareasVinculadas } from "@/components/tasks/tareas-vinculadas";
 import { getCurrentUser } from "@/lib/api";
 import { propertyInfo } from "@/actions/nuevo-alquiler";
 import { getProperty } from "@/lib/queries";
@@ -410,6 +411,8 @@ export default async function PropiedadPage({
           {new Date(property.created_at).toLocaleDateString("es-AR")}
         </p>
       </div>
+
+      {me && verInterno && <TareasVinculadas property={{ id: property.id, titulo: property.titulo, direccion: property.direccion }} admin={me.rol === "admin"} me={me.id} />}
 
       {verInterno && <MensajeGrupo mensaje={mensajeGrupo(property, vendedor)} />}
     </div>

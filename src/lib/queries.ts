@@ -44,6 +44,7 @@ import type {
   Usuario,
 } from "@/lib/types";
 import { MOTIVOS_DERIVACION } from "@/lib/types";
+import type { RentalSummary } from "@/lib/rental-summary";
 import type { AgentConfig, DerivacionLead, MotivoDerivacion } from "@/lib/types";
 
 export const PAGE_SIZE = 24;
@@ -290,26 +291,22 @@ function oneOf<T extends string>(values: readonly T[], value?: string): T | unde
   return values.includes(value as T) ? (value as T) : undefined;
 }
 
+export function filtrosPropiedad(filters: PropertyFilters) {
+  return {
+    q: filters.q?.trim(),
+    operacion: oneOf(OPERACIONES, filters.operacion),
+    tipo: oneOf(TIPOS, filters.tipo),
+    estado: oneOf(ESTADOS, filters.estado),
+    vendedor: UUID.test(filters.vendedor ?? "") ? filters.vendedor : undefined,
+    // Ignoramos valores no numéricos (query string).
+    dormitorios: /^\d+$/.test(filters.dormitorios ?? "") ? Number(filters.dormitorios) : undefined,
+    zona_revisar: filters.zona_revisar === "true" ? "true" : undefined,
+  };
+}
+
 async function list(path: string, filters: PropertyFilters) {
   const page = Math.max(1, filters.pagina || 1);
-  // Dormitorios como mínimo. Ignoramos valores no numéricos (query string).
-  const dormitorios = /^\d+$/.test(filters.dormitorios ?? "")
-    ? Number(filters.dormitorios)
-    : undefined;
-
-  const { data, meta } = await apiFetch<ListResponse>(path, {
-    query: {
-      q: filters.q?.trim(),
-      operacion: oneOf(OPERACIONES, filters.operacion),
-      tipo: oneOf(TIPOS, filters.tipo),
-      estado: oneOf(ESTADOS, filters.estado),
-      vendedor: UUID.test(filters.vendedor ?? "") ? filters.vendedor : undefined,
-      dormitorios,
-      zona_revisar: filters.zona_revisar === "true" ? "true" : undefined,
-      page,
-      limit: PAGE_SIZE,
-    },
-  });
+  const { data, meta } = await apiFetch<ListResponse>(path, { query: { ...filtrosPropiedad(filters), page, limit: PAGE_SIZE } });
 
   return { properties: data.map(toCard), count: meta.total, page: meta.page };
 }
@@ -551,7 +548,7 @@ const ESTADOS_LEAD_VALUES = ["nueva", "en_contacto", "ganada", "perdida"] as con
 const CANALES_VALUES = ["web", "whatsapp", "instagram", "messenger", "manual"] as const;
 const CLASIF_VALUES = ["potencial", "fantasma"] as const;
 
-function filtrosConsulta(f: LeadFilters) {
+export function filtrosConsulta(f: LeadFilters) {
   return {
     q: f.q?.trim() || undefined,
     estado: oneOf(ESTADOS_LEAD_VALUES, f.estado),
@@ -594,22 +591,24 @@ export async function getLeads(filters: LeadFilters) {
   return { leads, count: meta.total, page: meta.page };
 }
 
-/** Cantidad de consultas pendientes visibles para el usuario actual. */
-export async function getConsultasSinTomarCount(): Promise<number> {
+/** Números del menú. Si uno falla no se muestra: el panel tiene que abrir igual. */
+async function contar(ruta: string, query: Record<string, string | boolean>): Promise<number> {
   try {
-    const { meta } = await apiFetch<{ meta: { total: number } }>("/v1/leads", {
-      query: {
-        sin_tomar: true,
-        excluir_agente_web: true,
-        page: 1,
-        limit: 1,
-      },
-    });
-    return meta.total;
-  } catch {
+    return (await apiFetch<{ meta: { total: number } }>(ruta, { query: { ...query, page: 1, limit: 1 } })).meta.total;
+  } catch (error) {
+    console.error(`No se pudo contar ${ruta}:`, error instanceof Error ? error.message : error);
     return 0;
   }
 }
+/** Resumen de alquileres para Inicio, que también tiene que abrir igual. */
+export const getResumenAlquileres = () => apiFetch<RentalSummary>("/v1/rental-summary").catch((error: unknown) => {
+  console.error("No se pudo cargar el resumen de alquileres:", error instanceof Error ? error.message : error);
+  return null;
+});
+/** Pendientes visibles para el usuario actual. */
+export const getConsultasSinTomarCount = () => contar("/v1/leads", { sin_tomar: true, excluir_agente_web: true });
+export const getTareasImportantesCount = () => contar("/v1/tasks", { status: "abierta", priority: "alta" });
+export const getSolicitudesAbiertasCount = () => contar("/v1/rental-requests", { view: "hoy", status: "abiertas" });
 
 export interface LeadStats {
   por_estado: Record<string, number>;

@@ -65,8 +65,8 @@ export function CanalesEquipo({ usuario, canales }: { usuario: { id: string; nom
 
 export function CanalesPerfil({ equipo, personal }: { equipo: Canales; personal: Canales }) {
   return (
-    <Card className="flex flex-col gap-3 p-5">
-      <CardTitle>Avisos de consultas</CardTitle>
+    <Card className="flex flex-col gap-3 rounded-2xl p-4">
+      <CardTitle className="text-lg">Avisos de consultas</CardTitle>
       <p className="text-sm text-muted-foreground">Elegí cómo recibir cada aviso. Las opciones bloqueadas dependen del administrador.</p>
       <Preferencias key={JSON.stringify(personal)} inicial={personal} permisos={equipo} />
     </Card>

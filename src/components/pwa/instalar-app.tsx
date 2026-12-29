@@ -93,7 +93,7 @@ export function InstalarApp({ className }: { className?: string }) {
                 <Smartphone className="mt-0.5 size-5 shrink-0 text-primary" />
                 <span>
                   Abrí <strong>Cubiko</strong> desde el ícono nuevo, entrá a{" "}
-                  <strong>Mi perfil</strong> y activá los avisos.
+                  <strong>Mi cuenta</strong> y activá los avisos.
                 </span>
               </li>
             </ol>
@@ -104,7 +104,7 @@ export function InstalarApp({ className }: { className?: string }) {
                 Desde el menú del navegador elegí <strong>Instalar app</strong> o{" "}
                 <strong>Agregar a la pantalla de inicio</strong>.
               </li>
-              <li>Abrí la app desde el ícono y activá los avisos en Mi perfil.</li>
+              <li>Abrí la app desde el ícono y activá los avisos en Mi cuenta.</li>
             </ol>
           )}
 

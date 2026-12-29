@@ -1,0 +1,119 @@
+import Link from "next/link";
+import { Banknote, Building2, CreditCard, FileText, Landmark, MessageCircle, MessagesSquare, ReceiptText, Repeat2, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { ESTADOS_CUENTA, fechaCorta, MEDIOS, mesDe, periodoDe, type Cuenta, type Pago } from "@/lib/cuenta";
+import { todayAR } from "@/lib/rental-labels";
+import { cn, formatPrice } from "@/lib/utils";
+import { UsageRing } from "./usage-ring";
+
+const CAPACIDAD = [{ clave: "propiedades", nombre: "Propiedades", icon: Building2 }, { clave: "usuarios", nombre: "Usuarios", icon: Users }, { clave: "canales", nombre: "Canales", icon: MessageCircle }];
+const CONSUMO = [{ clave: "mensajes_ia", nombre: "Mensajes de Martina", icon: MessagesSquare }, { clave: "seguimientos", nombre: "Seguimientos", icon: Repeat2 }, { clave: "contratos_ia", nombre: "Contratos leídos", icon: FileText }];
+const ICONO_MEDIO: Record<string, LucideIcon> = { transferencia: Landmark, efectivo: Banknote, tarjeta: CreditCard, otro: Wallet };
+
+/** El plan y el período que corre. Es la pieza principal de la pantalla. */
+function PlanPanel({ cuenta }: { cuenta: Cuenta }) {
+  const { plan, estado, desde, vence, ciclo } = cuenta, periodo = periodoDe(cuenta, todayAR()), vencida = estado === "vencida";
+  return (
+    <section aria-label="Tu plan" className={cn("relative isolate flex min-h-72 flex-col justify-between gap-10 overflow-hidden rounded-2xl p-5 text-white sm:p-7",
+      vencida ? "bg-[oklch(0.43_0.13_25)]" : "bg-[color-mix(in_oklch,var(--primary),black_18%)] dark:bg-[color-mix(in_oklch,var(--primary),black_28%)]")}>
+      <span aria-hidden className="absolute -right-14 -bottom-16 -z-10 sm:-right-10"><Logo className="size-72 text-white/10 sm:size-80" /></span>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-3xl font-semibold tracking-tight break-words">{plan ? `Plan ${plan.nombre}` : "Sin plan asignado"}</h2>
+          {plan?.precio != null && <p className="mt-1 text-white/90"><span className="tabular-nums">{formatPrice(plan.precio, plan.moneda)}</span> {ciclo === "anual" ? "por año" : "por mes"}</p>}
+        </div>
+        <span className={cn("rounded-full bg-white px-3 py-1 text-sm font-medium", vencida ? "text-[oklch(0.43_0.13_25)]" : "text-[color-mix(in_oklch,var(--primary),black_35%)]")}>{ESTADOS_CUENTA[estado]}</span>
+      </div>
+      {periodo && (
+        <div className="space-y-3">
+          <p className="text-xl font-medium text-balance">{periodo.texto}</p>
+          <div className="relative h-2.5 rounded-full bg-white/25">
+            <div className="h-full rounded-full bg-white" style={{ width: `${periodo.avance}%` }} />
+            {!vencida && <span aria-hidden className="absolute top-1/2 size-5 -translate-1/2 rounded-full border-4 border-white bg-primary" style={{ left: `clamp(0.625rem, ${periodo.avance}%, calc(100% - 0.625rem))` }} />}
+          </div>
+          <div className="flex justify-between gap-4 text-sm text-white/90"><span>{fechaCorta(desde)}</span><span>{fechaCorta(vence!)}</span></div>
+          {vencida && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+              <Button asChild className="h-11 bg-white text-[oklch(0.43_0.13_25)] hover:bg-white/90 md:h-9"><Link href="/feedback" prefetch={false}>Avisar un pago</Link></Button>
+              <p className="text-sm text-white/90">Podés seguir usando Cubiko.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Payment({ pago }: { pago: Pago }) {
+  const Icon = ICONO_MEDIO[pago.medio] ?? Wallet;
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-status-success-bg text-status-success-fg"><Icon className="size-5" /></span>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium">{fechaCorta(pago.desde)} al {fechaCorta(pago.hasta)}</p>
+        <p className="text-muted-foreground">{MEDIOS[pago.medio] ?? pago.medio}, {fechaCorta(pago.fecha)}</p>
+      </div>
+      <p className="shrink-0 font-semibold tabular-nums">{formatPrice(Number(pago.importe), pago.moneda)}</p>
+    </li>
+  );
+}
+
+function Payments({ pagos, prueba }: { pagos: Pago[]; prueba: boolean }) {
+  const recientes = pagos.slice(0, 4), anteriores = pagos.slice(4);
+  return (
+    <Card className="flex flex-col rounded-2xl">
+      <CardHeader className="pb-1"><CardTitle className="text-lg">Pagos</CardTitle></CardHeader>
+      {pagos.length ? (
+        <CardContent>
+          <ul className="divide-y">{recientes.map((p) => <Payment key={p.id} pago={p} />)}</ul>
+          {anteriores.length > 0 && (
+            <details className="border-t pt-3">
+              <summary className="cursor-pointer text-sm font-medium text-primary">Ver {anteriores.length} {anteriores.length === 1 ? "anterior" : "anteriores"}</summary>
+              <ul className="divide-y">{anteriores.map((p) => <Payment key={p.id} pago={p} />)}</ul>
+            </details>
+          )}
+        </CardContent>
+      ) : (
+        <Empty className="p-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><ReceiptText /></EmptyMedia>
+            <EmptyTitle>Todavía no hay pagos</EmptyTitle>
+            <EmptyDescription>{prueba ? "Estás en la prueba gratis. Cuando acreditemos el primero, lo vas a ver acá." : "Cuando acreditemos uno, lo vas a ver acá."}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+    </Card>
+  );
+}
+
+/** Plan, pagos y uso de la inmobiliaria en Cubiko. */
+export function PlanSummary({ cuenta }: { cuenta: Cuenta }) {
+  const { uso, limites } = cuenta;
+  const hoy = todayAR();
+  const completos = CAPACIDAD.filter(({ clave }) => limites[clave] != null && (uso[clave] ?? 0) >= limites[clave]!).map((c) => c.nombre.toLowerCase());
+  const grupos = [
+    { titulo: "Lo que incluye tu plan", items: CAPACIDAD, detalle: completos.length ? <>Completaste {completos.join(" y ")}. <Link href="/feedback" prefetch={false} className="font-medium text-primary underline-offset-4 hover:underline">Pedir más lugar</Link></> : "Todavía tenés lugar para crecer." },
+    { titulo: `Consumo de ${mesDe(hoy)}`, items: CONSUMO, detalle: `Se renueva el 1 de ${mesDe(hoy, 1)}.` }
+  ];
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <PlanPanel cuenta={cuenta} />
+        <Payments pagos={cuenta.pagos} prueba={cuenta.estado === "prueba"} />
+      </div>
+      <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
+        {grupos.map(({ titulo, detalle, items }) => (
+          <Card key={titulo} className="rounded-2xl">
+            <CardHeader><CardTitle className="text-lg">{titulo}</CardTitle><CardDescription>{detalle}</CardDescription></CardHeader>
+            <CardContent className="grid gap-5 pt-1 @md:grid-cols-3">
+              {items.map(({ clave, nombre, icon }) => <UsageRing key={clave} nombre={nombre} icon={icon} usado={uso[clave] ?? 0} limite={limites[clave]} />)}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

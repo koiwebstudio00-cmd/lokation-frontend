@@ -1,124 +1,41 @@
 import Link from "next/link";
 import {
   AlertTriangle,
-  CalendarClock,
   CheckCircle2,
   ChevronRight,
   Clock,
   FileSignature,
-  HandCoins,
   History,
   Home,
-  MessageCircle,
   MessagesSquare,
   Plus,
-  TrendingUp,
   Wallet,
-  type LucideIcon,
 } from "lucide-react";
 import { apiFetch, getCurrentUser } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "@/components/ui/item";
+import { Item, ItemContent, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CollectDialog } from "@/components/rentals/collect-dialog";
 import { CollectionsChart } from "@/components/rentals/collections-chart";
 import { RentalPageHeader } from "@/components/rentals/page-header";
-import { PortfolioChart, type Portfolio } from "@/components/rentals/portfolio-chart";
+import { PortfolioChart } from "@/components/rentals/portfolio-chart";
 import { StatCard } from "@/components/rentals/stat-card";
+import { TODO_META, TodoList } from "@/components/rentals/todo-list";
 import { cn } from "@/lib/utils";
 import {
-  adjustmentLabels,
   estadoSolicitudBadge,
   formatDay,
   formatMoney,
-  periodo,
   tipoSolicitud,
   tipoSolicitudTone,
   toneSoft,
-  type Tone,
 } from "@/lib/rental-labels";
+import { since, type RentalSummary, type TodoKind } from "@/lib/rental-summary";
 
 export const metadata = { title: "Resumen de alquileres — Cubiko AI" };
-
-type TodoKind = "cobro" | "ajuste" | "vencimiento" | "pago_propietario" | "solicitud";
-type Todo = { kind: TodoKind; id: string; contractId: string | null; title: string; subtitle: string | null;
-  period: string | null; date: string; amount: string | null; currency: string | null };
-
-type Summary = {
-  date: string;
-  empty: boolean;
-  indicators: {
-    contracts: { vigentes: number; porComenzar: number; borradores: number; managed: number; rented: number };
-    collected: { currency: string; paid: string; expected: string }[];
-    receivable: { currency: string; balance: string; overdue: number; dueSoon: number }[];
-    requests: { open: number; urgent: number; awaiting: number };
-  };
-  requests: { id: string; number: number; type: string; title: string; property: string; priority: string; status: string;
-    awaitingTeam: boolean; createdAt: string }[];
-  series: { month: string; currency: string; expected: string; collected: string }[];
-  portfolio: Portfolio;
-  todo: { items: Todo[]; counts: Partial<Record<TodoKind, number>>; total: number };
-};
-
-const DAY = 86_400_000;
-const days = (from: string, to: string) => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / DAY);
-
-function since(date: string, today: string) {
-  const n = days(date, today);
-  return n <= 0 ? "hoy" : n === 1 ? "hace 1 día" : `hace ${n} días`;
-}
-function until(date: string, today: string) {
-  const n = days(today, date);
-  return n <= 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`;
-}
-
-const TODO_META: Record<TodoKind, { icon: LucideIcon; tone: Tone; label: string }> = {
-  cobro: { icon: Wallet, tone: "danger", label: "Cobros vencidos" },
-  ajuste: { icon: TrendingUp, tone: "info", label: "Ajustes" },
-  vencimiento: { icon: CalendarClock, tone: "warning", label: "Vencimientos" },
-  pago_propietario: { icon: HandCoins, tone: "success", label: "Pagos a propietarios" },
-  solicitud: { icon: MessageCircle, tone: "warning", label: "Seguimiento pendiente" },
-};
-
-function TodoAction({ item }: { item: Todo }) {
-  const contract = `/alquileres/contratos/${item.contractId}`;
-  const link = (href: string, label: string) => (
-    <Button asChild variant="outline" size="sm">
-      <Link href={href}>{label}</Link>
-    </Button>
-  );
-  switch (item.kind) {
-    case "cobro":
-      return <CollectDialog contractId={item.contractId!} chargeId={item.id} label="Cobrar" variant="outline" size="sm" />;
-    case "ajuste":
-      return link("/alquileres/ajustes", "Revisar ajuste");
-    case "vencimiento":
-      return link(`${contract}?accion=renovar`, "Renovar");
-    case "pago_propietario":
-      return link(`${contract}?tab=pagos`, "Pagar");
-    case "solicitud":
-      return link(`/alquileres/solicitudes/${item.id}`, "Ver solicitud");
-  }
-}
-
-function todoText(item: Todo, today: string) {
-  const money = item.amount && item.currency ? formatMoney(item.currency, item.amount) : null;
-  switch (item.kind) {
-    case "cobro":
-      return { title: item.title, detail: `${item.subtitle} · alquiler ${periodo(item.period!)} · venció ${since(item.date, today)}`, money };
-    case "ajuste":
-      return { title: item.title, detail: `Ajuste ${adjustmentLabels[item.subtitle ?? ""] ?? item.subtitle ?? ""} desde ${periodo(item.date)}`, money };
-    case "vencimiento":
-      return { title: item.title, detail: `${item.subtitle ? `${item.subtitle} · ` : ""}vence el ${formatDay(item.date)} (${until(item.date, today)})`, money };
-    case "pago_propietario":
-      return { title: item.title, detail: `${item.subtitle} · pago${item.period ? ` de ${periodo(item.period)}` : ""} listo para transferir`, money };
-    case "solicitud":
-      return { title: item.title, detail: `${tipoSolicitud[item.subtitle ?? ""] ?? "Solicitud"} · seguimiento del ${formatDay(item.date)}`, money };
-  }
-}
 
 function BlockHeader({ title, description, href, label }: { title: string; description?: string; href?: string; label?: string }) {
   return (
@@ -140,7 +57,7 @@ function BlockHeader({ title, description, href, label }: { title: string; descr
 }
 
 export default async function SummaryPage() {
-  const [summary, me] = await Promise.all([apiFetch<Summary>("/v1/rental-summary"), getCurrentUser()]);
+  const [summary, me] = await Promise.all([apiFetch<RentalSummary>("/v1/rental-summary"), getCurrentUser()]);
   const admin = me?.rol === "admin";
   const { indicators: ind } = summary;
   const newRental = (
@@ -222,30 +139,7 @@ export default async function SummaryPage() {
           </Empty>
         ) : (
           <ScrollArea className={cn(listaConScroll, "-mr-3 pr-3")}>
-          <ItemGroup>
-            {summary.todo.items.map((item, i) => {
-              const meta = TODO_META[item.kind];
-              const text = todoText(item, summary.date);
-              return (
-                <div key={`${item.kind}-${item.id}`}>
-                  {i > 0 && <ItemSeparator />}
-                  <Item size="sm" className="flex-wrap px-0 sm:flex-nowrap md:px-0">
-                    <ItemMedia variant="icon" className={cn("size-9 rounded-lg border-0", toneSoft[meta.tone])}>
-                      <meta.icon />
-                    </ItemMedia>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="w-full truncate">{text.title}</ItemTitle>
-                      <ItemDescription className="line-clamp-2">{text.detail}</ItemDescription>
-                    </ItemContent>
-                    <ItemActions className="ml-auto gap-3 max-sm:w-full max-sm:justify-between max-sm:pl-13">
-                      {text.money && <span className="text-sm font-medium whitespace-nowrap tabular-nums">{text.money}</span>}
-                      <TodoAction item={item} />
-                    </ItemActions>
-                  </Item>
-                </div>
-              );
-            })}
-          </ItemGroup>
+            <TodoList items={summary.todo.items} today={summary.date} />
           </ScrollArea>
         )}
       </CardContent>

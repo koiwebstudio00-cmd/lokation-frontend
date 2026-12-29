@@ -1,4 +1,6 @@
+import { HomeCard } from "@/components/home-card";
 import { HomeSummary } from "@/components/home-summary";
+import { HomeRentals } from "@/components/rentals/home-rentals";
 import { CommunityHome } from "@/components/community-home";
 import Link from "next/link";
 import Image from "next/image";
@@ -8,6 +10,7 @@ import {
   Home,
   ImageOff,
   Inbox,
+  ListTodo,
   Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,9 +25,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getCurrentUser } from "@/lib/api";
+import { apiFetch, getCurrentUser } from "@/lib/api";
+import { TaskList } from "@/components/tasks/task-list";
+import { todayAR } from "@/lib/rental-labels";
+import type { ListaTareas } from "@/lib/tareas";
 import { esAdmin } from "@/lib/permisos";
-import { getResumen } from "@/lib/queries";
+import { getResumen, getResumenAlquileres } from "@/lib/queries";
 import { formatDateTime, formatPrice, imageUrl } from "@/lib/utils";
 import type { PropertyCardData } from "@/components/properties/property-card";
 import type { Lead, Operacion } from "@/lib/types";
@@ -40,7 +46,7 @@ const OPERACION_LABEL: Record<Operacion, string> = {
 export default async function HomePage() {
   const me = await getCurrentUser();
   if(me?.rol === "community") return <CommunityHome nombre={me.nombre}/>;
-  const resumen = await getResumen();
+  const [resumen, tareas, alquileres] = await Promise.all([getResumen(), apiFetch<ListaTareas>("/v1/tasks", { query: { status: "abierta", limit: 20 } }), getResumenAlquileres()]);
   const admin = me ? esAdmin(me.rol) : false;
   const total = resumen.totalPropiedades;
 
@@ -86,6 +92,23 @@ export default async function HomePage() {
         { label: "Vendidas", value: resumen.propiedades.vendida, href: `${textos.verPropiedades}?estado=vendida`, description: "Operaciones cerradas" },
         { label: "Consultas nuevas", value: resumen.consultasNuevas, href: "/consultas?estado=nueva", description: "Pendientes de respuesta" },
       ]} />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <HomeCard icon={ListTodo} title={admin ? "Tareas" : "Tus tareas"} action={
+          <Button asChild variant="ghost" size="sm">
+            <Link href={tareas.meta.total || !admin ? "/tareas" : "/tareas/nueva"} prefetch={false}>
+              {tareas.meta.total || !admin ? <>Ver todas{tareas.meta.total > 0 && ` (${tareas.meta.total})`} <ArrowRight /></> : <><Plus /> Nueva tarea</>}
+            </Link>
+          </Button>
+        }>
+          {tareas.data.length === 0 ? (
+            <p className="m-auto p-6 text-center text-sm text-muted-foreground">No hay tareas pendientes.</p>
+          ) : (
+            <TaskList className="rounded-none border-0" tareas={tareas.data} hoy={todayAR()} equipo={tareas.data.some((t) => t.assignedToId !== me?.id)} totales={tareas.meta.prioridades} />
+          )}
+        </HomeCard>
+        <HomeRentals resumen={alquileres} />
+      </div>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

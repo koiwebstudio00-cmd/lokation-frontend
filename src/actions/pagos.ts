@@ -78,7 +78,7 @@ export async function recordCollection(input: CollectInput): Promise<{ batchId?:
         ...(input.note?.trim() ? { note: input.note.trim() } : {}),
       },
     });
-    revalidatePath("/alquileres", "layout");
+    // La pantalla la actualiza el diálogo al cerrarse.
     return { batchId: result.batch.id };
   } catch (error) {
     if (error instanceof ApiError) return { error: error.details?.[0]?.message ?? error.message };

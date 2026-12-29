@@ -1,4 +1,5 @@
-import { ApiError, apiFetch } from "@/lib/api";
+import { dia, importe } from "@/lib/csv";
+import { exportarLista } from "@/lib/exportar";
 import { estadoContratoBadge, pagoDelMesBadge } from "@/lib/rental-labels";
 
 type Row = {
@@ -14,44 +15,20 @@ type Row = {
   payment_status: string | null;
 };
 
-const cell = (value: string) => (/[";\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
-const day = (value: string) => value.slice(0, 10).split("-").reverse().join("/");
-const amount = (value: string) =>
-  new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
-
-/** Exportar CSV de Contratos (plan §6.2), con los mismos filtros de la pantalla. */
+/** Descarga de Contratos (plan §6.2), con los mismos filtros de la pantalla. */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const query = {
+  return exportarLista<Row>("alquileres", "/v1/rental-contracts", {
     status: params.get("status") ?? "vigente",
-    q: params.get("q") ?? undefined,
-    pago_del_mes: params.get("pago") ?? undefined,
-    vence_en_dias: params.get("vence") ?? undefined,
-    responsable: params.get("responsable") ?? undefined,
-    property_id: params.get("propiedad") ?? undefined,
-    limit: 100,
-  };
-  const rows: Row[] = [];
-  try {
-    for (let page = 1; page <= 50; page++) {
-      const result = await apiFetch<{ data: Row[]; meta: { total: number } }>("/v1/rental-contracts", { query: { ...query, page } });
-      rows.push(...result.data);
-      if (rows.length >= result.meta.total || !result.data.length) break;
-    }
-  } catch (error) {
-    return new Response(null, { status: error instanceof ApiError ? error.status : 502 });
-  }
-  const header = ["Propiedad", "Dirección", "Inquilino", "Propietarios", "Moneda", "Alquiler vigente", "Inicio", "Fin", "Estado", "Pago del mes"];
-  const lines = rows.map((r) =>
-    [r.property.titulo, r.property.direccion ?? "", r.tenantPerson.nombre, r.owners.join(", "), r.currency, amount(r.currentRent),
-      day(r.startDate), day(r.terminationDate ?? r.endDate), estadoContratoBadge[r.display_status]?.[0] ?? r.display_status,
-      r.payment_status ? (pagoDelMesBadge[r.payment_status]?.[0] ?? r.payment_status) : ""].map(cell).join(";"),
-  );
-  return new Response("﻿" + [header.join(";"), ...lines].join("\r\n"), {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="alquileres.csv"',
-      "Cache-Control": "no-store",
-    },
+    q: params.get("q"),
+    pago_del_mes: params.get("pago"),
+    vence_en_dias: params.get("vence"),
+    responsable: params.get("responsable"),
+    property_id: params.get("propiedad"),
+  }, {
+    Propiedad: (r) => r.property.titulo, Dirección: (r) => r.property.direccion, Inquilino: (r) => r.tenantPerson.nombre, Propietarios: (r) => r.owners.join(", "),
+    Moneda: (r) => r.currency, "Alquiler vigente": (r) => importe(r.currentRent), Inicio: (r) => dia(r.startDate), Fin: (r) => dia(r.terminationDate ?? r.endDate),
+    Estado: (r) => estadoContratoBadge[r.display_status]?.[0] ?? r.display_status,
+    "Pago del mes": (r) => r.payment_status && (pagoDelMesBadge[r.payment_status]?.[0] ?? r.payment_status),
   });
 }

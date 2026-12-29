@@ -9,11 +9,7 @@ export type PersonContact = { email: string | null; telefono: string | null; wha
 export function PersonContactActions({ name, contact }: { name: string; contact?: PersonContact }) {
   const dial = contact?.telefono?.replace(/[^\d+]/g, "");
   const phone = dial && /^\+?\d+$/.test(dial) ? dial : null;
-  const rawWhatsApp = contact?.whatsapp?.trim();
-  const digits = rawWhatsApp?.replace(/\D/g, "").replace(/^00/, "");
-  // La ficha también admite celulares argentinos con área y sin prefijo internacional.
-  const local = rawWhatsApp && !/^(\+|00)/.test(rawWhatsApp) && /^0?\d{10}$/.test(digits ?? "");
-  const whatsapp = digits ? waLink(local ? "54" + digits.replace(/^0/, "") : digits) : null;
+  const whatsapp = contact?.whatsapp && /\d/.test(contact.whatsapp) ? waLink(contact.whatsapp) : null;
   const email = contact?.email?.trim();
   if (!email && !phone && !whatsapp) return null;
 

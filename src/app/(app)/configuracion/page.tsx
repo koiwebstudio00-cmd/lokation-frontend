@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, Building2, FolderLock, ListTodo, Plug, ReceiptText, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import { ArrowUpRight, Building2, FolderLock, Plug, ReceiptText, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import { SectionTabs } from "@/components/nav/section-tabs";
 import { Integrations } from "@/components/settings/integrations";
 import { Card, CardDescription } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/api";
@@ -26,8 +27,6 @@ const tools = [
     description: "Invitá personas y administrá sus roles y permisos.", adminOnly: true },
   { title: "Archivos", href: "/archivos", icon: FolderLock, color: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
     description: "Consultá las carpetas y los documentos compartidos." },
-  { title: "Tareas", href: "/tareas", icon: ListTodo, color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-    description: "Revisá pendientes, responsables y vencimientos." },
 ];
 
 export default async function SettingsPage({
@@ -44,19 +43,7 @@ export default async function SettingsPage({
     <div className="@container space-y-6">
       <h1 className="text-2xl font-semibold">Configuración</h1>
       {admin ? (
-        <nav aria-label="Configuración" className="flex gap-4 border-b sm:gap-6">
-          {sections.map(({ agency: forAgency, title, href, icon: Icon }) => {
-            const active = agency === forAgency;
-            return (
-              <Link key={href} href={href} prefetch={false} aria-current={active ? "page" : undefined}
-                className={cn("flex items-center gap-2 border-b-2 pb-3 text-sm font-medium transition-colors",
-                  active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                <Icon aria-hidden className="hidden size-4 @sm:block" />
-                {title}
-              </Link>
-            );
-          })}
-        </nav>
+        <SectionTabs label="Configuración" items={sections.map(({ agency: forAgency, ...section }) => ({ ...section, active: agency === forAgency }))} />
       ) : <h2 className="text-lg font-semibold">Mi inmobiliaria</h2>}
       {agency ? (
         <>

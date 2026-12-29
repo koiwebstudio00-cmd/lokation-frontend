@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       { source: "/alquileres/propiedades", destination: "/alquileres/contratos", permanent: false },
       { source: "/alquileres/cobros", destination: "/alquileres/pagos?vista=por-cobrar", permanent: false },
       { source: "/alquileres/contratos/:id/pagadores", destination: "/alquileres/contratos/:id?tab=personas", permanent: true },
+      { source: "/perfil", destination: "/cuenta?seccion=perfil", permanent: true },
       { source: "/login/:path*", destination: "/ingresar/:path*", permanent: true },
       // Clientes se retiró: las personas se gestionan en Alquileres → Personas.
       { source: "/clientes", has: [{ type: "query", key: "role", value: "vendedor" }], destination: "/alquileres/personas?rol=propietario", permanent: true },

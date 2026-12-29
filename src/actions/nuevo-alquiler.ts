@@ -6,7 +6,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { searchRentalOptions } from "./rental-options";
 
 export type WizardOption = { value: string; label: string; description?: string };
-export type OptionKind = "property" | "propietario" | "inquilino" | "garante" | "client";
+export type OptionKind = "property" | "all-properties" | "propietario" | "inquilino" | "garante" | "client";
 
 /** Opciones de los combobox del asistente (búsqueda en el servidor). */
 export async function wizardOptions(kind: OptionKind, q: string): Promise<{ options: WizardOption[]; error?: string }> {

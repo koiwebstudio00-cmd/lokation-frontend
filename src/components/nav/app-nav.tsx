@@ -8,9 +8,9 @@ import {
   Building2,
   ChartNoAxesCombined,
   ChevronRight,
-
   Home,
   Inbox,
+  ListTodo,
   Settings,
   Globe2,
   FileText,
@@ -90,6 +90,7 @@ const ITEMS: Item[] = [
       { href: "/consultas/nueva", label: "Nueva consulta" },
     ],
   },
+  { href: "/tareas", label: "Tareas", icon: ListTodo, soloAdmin: false, subs: [] },
   {
     href: "/analiticas",
     label: "Analíticas",
@@ -141,13 +142,15 @@ export function AppNav({
   email,
   rol,
   tenantNombre,
-  consultasSinTomar,solicitudesPendientes,
+  consultasSinTomar,solicitudesPendientes,tareasImportantes,
 }: {
   nombre: string;
   email: string;
   rol: Rol;
   tenantNombre: string;
   consultasSinTomar: number; solicitudesPendientes:number;
+  /** Abiertas de prioridad alta. */
+  tareasImportantes: number;
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile, state } = useSidebar();
@@ -159,7 +162,7 @@ export function AppNav({
       if (item.label === "Propiedades") {
         return [{ ...item, subs: item.subs.filter(sub => sub.href === "/propiedades") }];
       }
-      return ["Inicio", "Configuración", "Feedback"].includes(item.label) ? [item] : [];
+      return ["Inicio", "Tareas", "Configuración", "Feedback"].includes(item.label) ? [item] : [];
     }
     return !item.soloAdmin || esAdmin(rol) ? [item] : [];
   });
@@ -199,12 +202,13 @@ export function AppNav({
               {items.map((item) => {
                 // Sección sin hijos: la fila es un link común.
                 if (item.subs.length === 0) {
-                  const agency = item.href === "/configuracion" && ["/equipo", "/archivos", "/tareas"].includes(pathname);
+                  const agency = item.href === "/configuracion" && ["/equipo", "/archivos"].includes(pathname);
                   const activo = agency || esActivo(pathname, item.href!) ||
                     (item.href === "/feedback" && esActivo(pathname, "/sugerencias-y-reportes"));
+                  const importantes = item.href === "/tareas" ? tareasImportantes : 0;
                   return (
                     <SidebarMenuItem key={item.label}>
-                      <SidebarMenuButton asChild isActive={activo} tooltip={item.label}>
+                      <SidebarMenuButton asChild isActive={activo} tooltip={importantes > 0 ? `${item.label} (${importantes} de prioridad alta)` : item.label}>
                         <Link
                           href={agency ? "/configuracion?seccion=mi-inmobiliaria" : item.href!}
                           prefetch={false}
@@ -215,6 +219,11 @@ export function AppNav({
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
+                      {importantes > 0 && (
+                        <SidebarMenuBadge className="bg-status-danger-bg text-status-danger-fg" aria-label={`${importantes} de prioridad alta`}>
+                          {importantes > 99 ? "99+" : importantes}
+                        </SidebarMenuBadge>
+                      )}
                     </SidebarMenuItem>
                   );
                 }

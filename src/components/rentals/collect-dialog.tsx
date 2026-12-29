@@ -76,8 +76,17 @@ export function CollectDialog({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [session, setSession] = useState(0);
+  const router = useRouter();
+  const collected = useRef(false);
+  /** La pantalla se actualiza al cerrar: si antes se fuera la fila que lo abrió, se llevaría el recibo. */
+  function change(next: boolean) {
+    setOpen(next);
+    if (next || !collected.current) return;
+    collected.current = false;
+    router.refresh();
+  }
   return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+    <ResponsiveDialog open={open} onOpenChange={change}>
       <ResponsiveDialogTrigger asChild>
         <Button variant={variant} size={size} className={className}>{label}</Button>
       </ResponsiveDialogTrigger>
@@ -88,6 +97,7 @@ export function CollectDialog({
             fixedContract={contractId}
             chargeId={chargeId}
             onAnother={() => setSession((n) => n + 1)}
+            onCollected={() => { collected.current = true; }}
           />
         )}
       </ResponsiveDialogContent>
@@ -95,8 +105,7 @@ export function CollectDialog({
   );
 }
 
-function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: string; chargeId?: string; onAnother: () => void }) {
-  const router = useRouter();
+function CollectForm({ fixedContract, chargeId, onAnother, onCollected }: { fixedContract?: string; chargeId?: string; onAnother: () => void; onCollected: () => void }) {
   const today = todayAR();
   const [contract, setContract] = useState<string>(fixedContract ?? "");
   const [contractOptions, setContractOptions] = useState<ComboboxOption[]>([]);
@@ -205,12 +214,12 @@ function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: s
         toast.error(result.error ?? "No pudimos registrar el cobro.");
         return;
       }
+      onCollected();
       try { localStorage.setItem(LAST_METHOD, method); } catch { /* preferencia opcional */ }
       const uploadError = file ? await uploadReceipt({ batchId: result.batchId }, file) : null;
       if (uploadError) toast.warning("Cobro registrado sin comprobante", { description: uploadError });
       else toast.success("Cobro registrado", { description: `${formatMoney(currency, Number(parseAmount(shownAmount)))}${file ? " · con comprobante" : ""}` });
       setDone({ batchId: result.batchId, month: format(paidAt!, "yyyy-MM"), uploadError });
-      router.refresh();
     });
   }
 

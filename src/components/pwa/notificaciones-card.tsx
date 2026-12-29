@@ -102,12 +102,12 @@ export function NotificacionesCard({ estado }: { estado: PushEstado }) {
   }
 
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
+    <Card className="rounded-2xl">
+      <CardContent className="space-y-4 pt-4">
         <div className="flex items-start gap-3">
-          <BellRing className="mt-0.5 size-5 shrink-0 text-primary" />
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><BellRing className="size-5" /></span>
           <div className="space-y-1">
-            <h2 className="font-semibold">Avisos en el celular y la computadora</h2>
+            <h2 className="text-lg leading-tight font-semibold tracking-tight">Avisos en el celular y la computadora</h2>
             <p className="text-sm text-muted-foreground">
               Los mismos avisos de la campana (consultas nuevas y asignadas, entre otros), como notificación del
               dispositivo. En la campana siguen apareciendo siempre.
