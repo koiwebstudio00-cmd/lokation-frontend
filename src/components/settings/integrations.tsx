@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { TikTokIcon } from "@/components/icons/tiktok-icon";
 import Link from "next/link";
 import { ArrowRight, Instagram, KeyRound } from "lucide-react";
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
@@ -29,9 +30,7 @@ function IntegrationLogo({ name }: { name: Integration["name"] }) {
     case "TikTok":
       return (
         <span className="grid size-11 place-items-center rounded-xl bg-black text-white">
-          <svg viewBox="0 0 24 24" className="size-7 drop-shadow-[-1.5px_-1px_0_#25f4ee] drop-shadow-[1.5px_1px_0_#fe2c55]" fill="currentColor">
-            <path d="M14 2h3a5.5 5.5 0 0 0 5 5v3.5a9 9 0 0 1-5-1.7v7a6.8 6.8 0 1 1-8-6.7v3.6a3.3 3.3 0 1 0 4.5 3.1V2Z" />
-          </svg>
+          <TikTokIcon className="size-7 drop-shadow-[-1.5px_-1px_0_#25f4ee] drop-shadow-[1.5px_1px_0_#fe2c55]" />
         </span>
       );
     case "Personalizada":

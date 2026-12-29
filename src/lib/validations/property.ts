@@ -98,7 +98,7 @@ export const propertySchema = z.object({
   // `destacada` NO está en este schema: este form nunca la toca. Se cambia
   // solo con el botón "Destacar" del detalle (admin-only) — ver [[destacadas]].
   descripcion: optionalText,
-  direccion: optionalText,
+  direccion: optionalText.refine(value=>!value||!/^https?:\/\//i.test(value),"Pegá la URL en Link de Google Maps."),
   zona: optionalText,
   // Referencia libre; no es la zona ni la dirección.
   punto_referencia: optionalText,
@@ -155,6 +155,8 @@ export const propertySchema = z.object({
   // Ubicación en el mapa
   lat: optionalCoord(-90, 90),
   lng: optionalCoord(-180, 180),
+  webLocation:optionalEnum(["exacta","aproximada","oculta"] as const),
+  webBranch:optionalText,webRequirements:optionalText,webCenter:optionalText,
   link_maps: z
     .union([z.literal(""), z.string().trim().url("Debe ser un link válido.")])
     .transform((v) => (v === "" ? null : v))

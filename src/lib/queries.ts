@@ -50,7 +50,7 @@ import type { AgentConfig, DerivacionLead, MotivoDerivacion } from "@/lib/types"
 export const PAGE_SIZE = 24;
 
 export function getPropertyLocations() {
-  return apiFetch<{ zonas: string[]; ciudades: string[] }>("/v1/properties/locations");
+  return apiFetch<{ branches?:{clave:string;nombre:string}[];zonas: string[]; ciudades: string[] }>("/v1/properties/locations");
 }
 
 export interface PropertyFilters {
@@ -115,6 +115,7 @@ interface ApiProperty {
   amoblado: Property["amoblado"];
   lat: string | null;
   lng: string | null;
+  webBranch?:string|null;webLocation?:string|null;webCenter?:string|null;webRequirements?:string|null;
   linkMaps: string | null;
   // Formulario único
   indiceOtro?: string | null;
@@ -213,6 +214,7 @@ function toProperty(p: ApiProperty): Property {
     amoblado: p.amoblado,
     lat: num(p.lat),
     lng: num(p.lng),
+    webLocation:p.webLocation,webBranch:p.webBranch,webCenter:p.webCenter,webRequirements:p.webRequirements,
     link_maps: p.linkMaps,
     indice_otro: p.indiceOtro ?? null,
     cochera: p.cochera ?? null,
@@ -447,6 +449,7 @@ export async function getPerfil(): Promise<Perfil | null> {
 // ── CRM: consultas ───────────────────────────────────────────────────────────
 
 interface ApiLead {
+  webContext?:LeadDetalle["webContext"];
   recontactoVenceAt?: string | null;
   etapa?: Etapa;
   id: string;
@@ -545,7 +548,7 @@ export interface LeadFilters {
 }
 
 const ESTADOS_LEAD_VALUES = ["nueva", "en_contacto", "ganada", "perdida"] as const;
-const CANALES_VALUES = ["web", "whatsapp", "instagram", "messenger", "manual"] as const;
+const CANALES_VALUES = ["web", "whatsapp", "instagram", "messenger", "tiktok", "manual"] as const;
 const CLASIF_VALUES = ["potencial", "fantasma"] as const;
 
 export function filtrosConsulta(f: LeadFilters) {
@@ -711,7 +714,7 @@ export async function getLead(id: string, sinNotas = false): Promise<LeadDetalle
   try {
     const { lead } = await apiFetch<{ lead: ApiLead }>(`/v1/leads/${id}`, { query: { sin_notas: sinNotas || undefined } });
     return {
-      ...toLead(lead),
+      ...toLead(lead),webContext:lead.webContext,
       recontactoVenceAt: lead.recontactoVenceAt,
       historial_estados: (lead.statusHistory ?? []).map((event): LeadStatusEvent => ({
         id: event.id,

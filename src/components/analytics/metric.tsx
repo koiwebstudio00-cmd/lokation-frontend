@@ -46,6 +46,7 @@ export function Breakdown({
     whatsapp: "bg-sky-600",
     manual: "bg-amber-500",
     instagram: "bg-fuchsia-600",
+    tiktok: "bg-zinc-800 dark:bg-zinc-300",
     messenger: "bg-blue-600",
     nueva: "bg-sky-600",
     en_contacto: "bg-amber-500",

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { getApiKeys } from "@/lib/queries";
-import { SiteForm, type SiteData } from "@/components/site/site-form";
+import { SiteForm, type SiteData, type SiteEditor } from "@/components/site/site-form";
 import { WebsiteMode } from "@/components/site/website-mode";
 import { ApiKeyForm } from "@/components/settings/api-key-form";
 import { RevokeApiKeyButton } from "@/components/settings/revoke-api-key-button";
@@ -13,16 +13,17 @@ export default async function MiSitioPage({ searchParams }: { searchParams: Prom
   const [{ tenant }, query] = await Promise.all([apiFetch<{ tenant: SiteData }>("/v1/tenants/current"), searchParams]);
   const mode = tenant.configSitio?.website_mode ?? (tenant.sitePublished ? "managed" : undefined);
   const choose = !mode || query.elegir === "1";
-  const base = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL ?? "http://localhost:3002";
+  const base = process.env.PUBLIC_SITE_URL ?? process.env.NEXT_PUBLIC_PUBLIC_SITE_URL ?? "http://localhost:3002";
   const api = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
   const url = `${base.replace(/\/$/, "")}/s/${tenant.slug}`;
+  const editor = !choose && mode === "managed" ? await apiFetch<SiteEditor>("/v1/tenants/current/site") : undefined;
   const keys = !choose && mode === "custom" ? (await getApiKeys()).filter(key => key.scopes.includes("export:read")) : [];
   return <div className="mx-auto max-w-5xl space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-semibold">Mi sitio web</h1><p className="text-sm text-muted-foreground">{choose ? "Elegí cómo querés presentar tu inmobiliaria en Internet." : mode === "custom" ? "Conectá tu web a los datos de tu inmobiliaria." : "Completá tu presentación y publicala cuando esté lista."}</p></div>{!choose && <Button variant="outline" asChild><Link href="/mi-sitio?elegir=1">Cambiar opción</Link></Button>}</div>
     <div className="rounded-xl border bg-muted/30 p-4 text-sm"><Link href="/mi-sitio/api" className="font-medium text-primary underline underline-offset-4">Guía de integración de la API de Cubiko AI</Link><p className="mt-1 text-muted-foreground">Ejemplos para mostrar propiedades en tu web y recibir consultas generales o por propiedad en el panel.</p></div>
     {choose ? <WebsiteMode /> : mode === "managed" ? <>
       <div className="rounded-xl border bg-muted/30 p-4 text-sm"><p>Estado: <strong>{tenant.sitePublished ? "Publicado" : "Borrador"}</strong></p><p className="mt-1 break-all">Dirección: {tenant.sitePublished ? <Link className="underline" href={url} target="_blank">{url}</Link> : url}</p>{tenant.sitePublished && <p className="mt-1"><a className="underline" href={`${api}/v1/public/sites/${tenant.slug}/export`}>Descargar catálogo JSON</a></p>}<p className="mt-2 text-muted-foreground">Tus propiedades disponibles aparecerán automáticamente.</p></div>
-      <SiteForm site={tenant} />
+      <SiteForm site={tenant} editor={editor} base={base} />
     </> : <>
       {tenant.sitePublished && <p className="rounded-xl border bg-muted p-4 text-sm">Tu sitio de Cubiko AI sigue publicado. Para retirarlo, cambiá a “Crear mi web con Cubiko AI” y seleccioná “Retirar sitio”.</p>}
       <div className="grid min-w-0 gap-5 lg:grid-cols-2">

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Bot, CalendarCheck, GitPullRequest, LockKeyhole, Megaphone, Paperclip, StickyNote, UserCheck, UserRoundCog } from "lucide-react";
+import { ArrowUp, Bot, UserRound, CalendarCheck, GitPullRequest, LockKeyhole, Megaphone, Paperclip, StickyNote, UserCheck, UserRoundCog } from "lucide-react";
 import { actividadAnterior } from "@/actions/conversations";
 import { RequestAttachment } from "@/components/rentals/request-attachment";
 import { Button } from "@/components/ui/button";
@@ -16,20 +16,26 @@ const ENVIO: Record<EstadoEnvio, string> = {
 const AVANCE = { contacto: "Contacto", visita_agendada: "Visita agendada", visita_realizada: "Visita realizada", reserva: "Reserva" };
 const ROLES = { vendedor: "Vendedor", agente_ia: "Martina", sistema: "Sistema" };
 
-function Evento({ evento, nombre }: { evento: EventoConsulta; nombre: string }) {
+const zona = "America/Argentina/Tucuman";
+const reloj = new Intl.DateTimeFormat("es-AR", {timeZone: zona, hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+const calendario = new Intl.DateTimeFormat("es-AR", {timeZone: zona, day: "numeric", month: "long", year: "numeric"});
+
+function Evento({ evento, nombre, agrupado }: { evento: EventoConsulta; nombre: string; agrupado?: boolean }) {
   const { datos: d, autor, fecha } = evento;
   const hora = formatDateTime(fecha);
   if (d.tipo === "mensaje" && d.rol !== "sistema") {
     const propio = d.rol !== "lead";
-    const remitente = d.rol === "lead" ? nombre : autor ?? ROLES[d.rol];
-    return <div className={cn("flex flex-col items-start gap-1", propio && "items-end")}>
-      <div className={cn("max-w-[88%] rounded-2xl border px-3.5 py-2.5 text-sm shadow-xs [overflow-wrap:anywhere]",
-        !propio ? "rounded-bl-sm bg-background" : "rounded-br-sm",
-        d.rol === "vendedor" && "border-primary/15 bg-primary/10",
-        d.rol === "agente_ia" && "border-violet-500/15 bg-violet-500/10")}>
-        <p className="mb-1 flex items-center gap-1 text-xs font-semibold">
-          {d.rol === "agente_ia" && <Bot className="size-3.5" />}{remitente}
-        </p>
+    const remitente = d.rol === "lead" ? nombre : d.rol === "agente_ia" ? "Martina (IA)" : autor ?? ROLES[d.rol];
+    const Icono = d.rol === "agente_ia" ? Bot : UserRound;
+    return <div className={cn("flex min-w-0 flex-col items-start gap-1", propio && "items-end")}>
+      {!agrupado && <p className={cn("flex items-center gap-1 px-1 text-xs font-medium",
+        propio ? "text-teal-800 dark:text-teal-300" : "text-muted-foreground")}>
+        <Icono className="size-3.5" />{remitente}
+      </p>}
+      <div data-burbuja className={cn("max-w-[88%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed shadow-xs ring-1 ring-black/5 [overflow-wrap:anywhere] sm:max-w-[78%] lg:max-w-[min(76%,38rem)] dark:ring-white/10",
+        !propio ? "rounded-tl-sm bg-card" : "rounded-tr-sm bg-[#daf1e9] text-[#193c35] dark:bg-[#16443c] dark:text-teal-50",
+        d.rol === "vendedor" && "bg-[#ffeadc] text-orange-950 dark:bg-[#593425] dark:text-orange-50")}>
+        {agrupado && <span className="sr-only">{remitente}</span>}
         {d.anuncio && <p className="mb-1 flex items-start gap-1 text-xs opacity-75"><Megaphone className="mt-0.5 size-3.5 shrink-0" />Llegó por el aviso: {d.anuncio}</p>}
         {d.archivos?.map((archivo) => <div key={archivo.id} className="mb-1.5"><RequestAttachment file={archivo} chat /></div>)}
         {d.contenido && <p className="whitespace-pre-wrap">{d.contenido}</p>}
@@ -37,10 +43,12 @@ function Evento({ evento, nombre }: { evento: EventoConsulta; nombre: string }) 
           <a href={d.media_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">
             <Paperclip className="size-3.5" />Ver adjunto ({d.formato})
           </a>}
+        <div className={cn("mt-0.5 text-right text-[11px] leading-tight tabular-nums opacity-75",
+          (d.estado_envio === "fallido" || d.estado_envio === "incierto") && "font-medium text-destructive opacity-100")}>
+          <time dateTime={fecha} title={hora}>{reloj.format(new Date(fecha))}</time>
+          {d.estado_envio && <span> · {ENVIO[d.estado_envio]}</span>}
+        </div>
       </div>
-      <span className={cn("text-xs text-muted-foreground", (d.estado_envio === "fallido" || d.estado_envio === "incierto") && "text-destructive")}>
-        {hora}{d.estado_envio && " · " + ENVIO[d.estado_envio]}
-      </span>
     </div>;
   }
   if (d.tipo === "nota") {
@@ -83,7 +91,8 @@ function unir(anteriores: EventoConsulta[], nuevos: EventoConsulta[]) {
 
 export type OrigenConsulta = { texto: string; vista: ReactNode };
 
-export function ActividadConsulta({ inicial, leadId, nombre, origen }: {
+export function ActividadConsulta({ inicial, leadId, nombre, origen, modo = "todo" }: {
+  modo?: "todo" | "chat" | "historial";
   inicial: HiloConsulta; leadId: string; nombre: string; origen?: OrigenConsulta;
 }) {
   const router = useRouter();
@@ -92,7 +101,8 @@ export function ActividadConsulta({ inicial, leadId, nombre, origen }: {
   const [cargando, iniciar] = useTransition();
   const panel = useRef<HTMLDivElement>(null);
   const ancla = useRef<{ nodo: Element; top: number } | null>(null);
-  const alFinal = useRef(true);
+  const historial = modo === "historial";
+  const alFinal = useRef(!historial);
 
   // El servidor envía la ventana más reciente. Conservar la historia leída
   // únicamente si se solapan las páginas y sigue siendo el mismo hilo.
@@ -133,7 +143,10 @@ export function ActividadConsulta({ inicial, leadId, nombre, origen }: {
       try {
         const pagina = await actividadAnterior(leadId, cursor);
         if (!pagina) { router.refresh(); return; }
-        const nodo = panel.current?.querySelector("[data-evento]");
+        // Al anteponer otra página puede desaparecer la fecha o el autor
+        // del primer grupo. Anclar la burbuja que el vendedor estaba leyendo.
+        const fila = panel.current?.querySelector("[data-evento]");
+        const nodo = fila?.querySelector("[data-burbuja]") ?? fila;
         if (nodo) ancla.current = { nodo, top: nodo.getBoundingClientRect().top };
         guardar(prev => prev.cursor !== cursor ? prev :
           { ...prev, data: unir(pagina.data, prev.data), cursor: pagina.siguiente });
@@ -148,18 +161,39 @@ export function ActividadConsulta({ inicial, leadId, nombre, origen }: {
     : undefined;
   const repetido = primero?.tipo === "mensaje" && primero.contenido.trim() === origen?.texto.trim();
 
-  return <div ref={panel} role="region" aria-label="Actividad de la consulta"
-    className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-muted/20 p-3 [overflow-anchor:none] sm:p-5"
+  const eventos = lista.data.filter(({datos}) => {
+    if (modo === "todo") return true;
+    const mensaje = datos.tipo === "mensaje" && datos.rol !== "sistema";
+    return historial ? !mensaje : mensaje;
+  });
+  return <div ref={panel} role="region" aria-label={historial ? "Historial de acciones" : "Actividad de la consulta"}
+    className={cn("relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 [overflow-anchor:none]",
+      historial ? "max-h-80" : "sm:p-5", modo === "chat" && "bg-[#f6f4ef] bg-[url('/fondo-chat.svg')] dark:bg-[#222623]",
+      modo === "todo" && "bg-muted/20")}
     onScroll={e => { const el = e.currentTarget; alFinal.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
     {lista.cursor && <div className="text-center">
       <Button size="sm" variant="outline" onClick={anteriores} disabled={cargando}>
-        <ArrowUp />{cargando ? "Cargando…" : error ? "Reintentar carga" : "Ver actividad anterior"}
+        <ArrowUp />{cargando ? "Cargando…" : error ? "Reintentar carga" : modo === "chat" ? "Ver mensajes anteriores" : "Ver actividad anterior"}
       </Button>
     </div>}
     {!lista.cursor && !repetido && origen?.vista}
-    {!lista.data.length && !origen && <p className="text-center text-sm text-muted-foreground">Todavía no hay actividad.</p>}
-    <ol className="space-y-4">
-      {lista.data.map(e => <li key={e.id} data-evento={e.id}><Evento evento={e} nombre={nombre} /></li>)}
+    {!eventos.length && !origen && !lista.cursor && <p className="text-center text-sm text-muted-foreground">
+      {historial ? "Sin acciones registradas." : "Todavía no hay actividad."}</p>}
+    <ol>
+      {eventos.map((e,i) => {
+        const anterior = eventos[i-1];
+        const dia = calendario.format(new Date(e.fecha));
+        const nuevoDia = !anterior || dia !== calendario.format(new Date(anterior.fecha));
+        const agrupado = !nuevoDia && anterior.datos.tipo === "mensaje" && e.datos.tipo === "mensaje" &&
+          anterior.datos.rol === e.datos.rol && anterior.autor === e.autor &&
+          Date.parse(e.fecha)-Date.parse(anterior.fecha) < 300000;
+        return <li key={e.id} data-evento={e.id} className={cn("first:mt-0", agrupado ? "mt-1" : "mt-3")}>
+          {nuevoDia && !historial && <div className="mb-4 text-center">
+            <time dateTime={e.fecha} className="inline-block rounded-full border bg-card/95 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs">{dia}</time>
+          </div>}
+          <Evento evento={e} nombre={nombre} agrupado={agrupado} />
+        </li>;
+      })}
     </ol>
   </div>;
 }

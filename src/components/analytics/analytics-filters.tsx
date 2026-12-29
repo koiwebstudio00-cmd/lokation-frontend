@@ -81,6 +81,7 @@ export function AnalyticsFilters({
               <option value="whatsapp">WhatsApp</option>
               <option value="manual">Carga manual</option>
               <option value="instagram">Instagram</option>
+              <option value="tiktok">TikTok</option>
               <option value="messenger">Messenger</option>
             </Select>
           </label>

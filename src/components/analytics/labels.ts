@@ -5,6 +5,7 @@ export const CHANNEL_LABELS: Record<string, string> = {
   whatsapp: "WhatsApp",
   manual: "Carga manual",
   instagram: "Instagram",
+  tiktok: "TikTok",
   messenger: "Messenger",
 };
 

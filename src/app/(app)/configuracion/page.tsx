@@ -17,6 +17,9 @@ const sections = [
 ];
 
 const tools = [
+  { title: "Datos de la inmobiliaria", href: "/configuracion/inmobiliaria", icon: Building2,
+    color: "bg-teal-500/10 text-teal-700 dark:text-teal-400",
+    description: "Editá el perfil público, los logos, las imágenes y los datos de contacto.", adminOnly: true },
   { title: "Gestión comercial", href: "/configuracion/gestion-comercial", icon: SlidersHorizontal,
     color: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
     description: "Definí horarios, plazos y avisos del tablero de consultas.", adminOnly: true },

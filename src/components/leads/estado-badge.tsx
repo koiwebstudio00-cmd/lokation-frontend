@@ -1,5 +1,6 @@
 import { Clock3, Ghost, Globe, Instagram, MessageSquare, PhoneCall, TriangleAlert } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
+import { TikTokIcon } from "@/components/icons/tiktok-icon";
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { cn } from "@/lib/utils";
 import { MOTIVOS_DERIVACION } from "@/lib/types";
@@ -81,6 +82,7 @@ const CANAL_LABELS: Record<CanalLead, string> = {
   web: "Web",
   whatsapp: "WhatsApp",
   instagram: "Instagram",
+  tiktok: "TikTok",
   messenger: "Messenger",
   manual: "Carga manual",
 };
@@ -89,6 +91,7 @@ const CANAL_ICONS: Record<CanalLead, ComponentType<SVGProps<SVGSVGElement>>> = {
   web: Globe,
   whatsapp: WhatsappIcon,
   instagram: Instagram,
+  tiktok: TikTokIcon,
   messenger: MessageSquare,
   manual: PhoneCall,
 };
@@ -97,6 +100,7 @@ const CANAL_STYLES: Record<CanalLead, string> = {
   web: "border-blue-200 bg-blue-50 text-blue-700",
   whatsapp: "border-emerald-200 bg-emerald-50 text-emerald-700",
   instagram: "border-pink-200 bg-pink-50 text-pink-700",
+  tiktok: "border-zinc-800 bg-zinc-900 text-white dark:border-zinc-600",
   messenger: "border-sky-200 bg-sky-50 text-sky-700",
   manual: "border-zinc-200 bg-zinc-100 text-zinc-700",
 };

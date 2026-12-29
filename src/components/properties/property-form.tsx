@@ -323,7 +323,7 @@ export function PropertyForm({
   /** Propiedad que se está editando. Sin esto, el form es un alta. */
   property?: Property;
   /** Zonas y localidades ya usadas en el tenant, para sugerir. */
-  locations: { zonas: string[]; ciudades: string[] };
+  locations: { branches?:{clave:string;nombre:string}[];zonas: string[]; ciudades: string[] };
   /** El admin puede cargar a nombre de otro (la API lo vuelve a validar). */
   esAdmin?: boolean;
   /** Admins y vendedores activos del tenant (select de responsable). */
@@ -697,6 +697,7 @@ export function PropertyForm({
 
         <Seccion {...propsSeccion("ubicacion")}>
           <Field label="Calle y altura" htmlFor="direccion" error={e.direccion} requerido>
+            <p className="text-xs text-muted-foreground">Ingresá la calle y el número. Pegá los enlaces en Link de Google Maps.</p>
             <Input
               id="direccion"
               name="direccion"
@@ -759,6 +760,24 @@ export function PropertyForm({
               </Label>
               <PropertyMap initialLat={property?.lat ?? null} initialLng={property?.lng ?? null} />
             </div>
+            <Field label="Ubicación pública" htmlFor="webLocation" error={e.webLocation}>
+              <Select id="webLocation" name="webLocation" defaultValue={property?.webLocation??""}>
+                <option value="">Usar configuración del sitio</option><option value="exacta">Exacta</option>
+                <option value="aproximada">Aproximada · solo zona y ciudad</option><option value="oculta">Oculta</option>
+              </Select>
+              <p className="text-xs text-muted-foreground">Revisá la dirección, fotos, descripción y expensas antes de publicar. Las ubicaciones restringidas ocultan fotos y textos libres. Verificá que los datos coincidan con las características y condiciones de alquiler.</p>
+            </Field>
+            <Field label="Centro público de la zona (latitud,longitud)" htmlFor="webCenter" error={e.webCenter}>
+              <Input id="webCenter" name="webCenter" defaultValue={property?.webCenter??""} placeholder="-26.82,-65.20"/>
+              <p className="text-xs text-muted-foreground">Solo para ubicación aproximada. Elegí un punto de la zona que no identifique la propiedad. Si queda vacío, se omite el mapa.</p>
+            </Field>
+            <Field label="Sucursal de contacto" htmlFor="webBranch" error={e.webBranch}>
+             <Select id="webBranch" name="webBranch" defaultValue={property?.webBranch??""}>
+              <option value="">Principal o contacto general</option>
+              {property?.webBranch&&!locations.branches?.some(b=>b.clave===property.webBranch)&&<option value={property.webBranch}>Sucursal sin publicar</option>}
+              {locations.branches?.map(b=><option key={b.clave} value={b.clave}>{b.nombre}</option>)}
+             </Select>
+            </Field>
             <Field label="Link de Google Maps" htmlFor="link_maps" error={e.link_maps}>
               <Input
                 id="link_maps"
@@ -1118,6 +1137,10 @@ export function PropertyForm({
                   </Field>
                 )}
               </div>
+              <Field label="Requisitos públicos revisados" htmlFor="webRequirements" error={e.webRequirements}>
+                <Textarea id="webRequirements" name="webRequirements" defaultValue={property?.webRequirements??""} maxLength={800}/>
+                <p className="text-xs text-muted-foreground">Para la ficha de alquiler y Martina. Omití llaves, visitas, datos personales y garantías privadas.</p>
+              </Field>
               <Field label="Otros requisitos" htmlFor="requisitos" error={e.requisitos}>
                 <Textarea
                   id="requisitos"

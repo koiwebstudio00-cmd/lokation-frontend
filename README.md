@@ -2,10 +2,23 @@
 
 Panel de gestión de cada inmobiliaria. Las referencias a Lokation en documentos anteriores corresponden al nombre histórico del proyecto.
 
+## Mi sitio web
+
+En **Configuración → Mi inmobiliaria → Datos de la inmobiliaria** (`/configuracion/inmobiliaria`), administración edita el nombre, la descripción, el contacto y la ubicación. Puede subir un solo logo y una foto de portada con vista previa. El sistema genera los textos alternativos a partir del nombre y la ciudad. **Mi sitio web** comparte el borrador y conserva las opciones avanzadas, como los horarios. Guardar mantiene intactos el nombre de cuenta, la web ya publicada y la integración personalizada. Para mostrar los cambios, revisar la vista previa y publicar desde **Mi sitio web**.
+
+El editor administra General, Apariencia, Inicio, Catálogo, Contacto, Martina y SEO. El origen de la vista previa se toma de `PUBLIC_SITE_URL` o `NEXT_PUBLIC_PUBLIC_SITE_URL`. El servidor web debe autorizar el origen exacto del dashboard en `DASHBOARD_URL`. Guardá el borrador antes de abrir la vista previa en móvil, tablet o escritorio. Restaurar una revisión solo crea un borrador. Revisá la visibilidad de los inmuebles y los medios antes de publicar.
+
+La sucursal se selecciona en Propiedades entre las publicadas. Las consultas incluyen origen y motivo. Un pedido de visita queda pendiente de confirmación y una tasación requiere revisión para convertirla en captación desde Consultas.
+
+
+Administración puede personalizar la marca pública, navegación y botón de contacto en `/mi-sitio`. Guardar crea una revisión privada. Publicar muestra los datos del formulario. Retirar oculta la web y mantiene el borrador. Ante edición simultánea se solicita actualizar la página. La configuración de una web propia permanece separada de las revisiones gestionadas.
+
+En **Secciones de inicio** se puede reordenar y mostrar u ocultar cada bloque. La portada acepta una imagen alternativa para celular. Además de la información institucional se pueden editar hasta seis servicios y seis sucursales. Si se oculta Contacto, configurar antes el botón de llamada o email. El backend conserva los campos ocultos en la revisión privada.
+
 ## Consultas y configuración
 
 - **Consultas** admite `vista=tabla`, `vista=cards` y, con lectura comercial habilitada, `vista=pipeline`. El enlace tiene prioridad sobre la vista guardada. Para incluir todos los cierres de Mirador, abrir `/consultas?vista=pipeline&cierres=todos`.
-- **Detalle** reúne conversación, actividad, notas, ficha y tareas según los permisos. Al desactivar el tablero, un enlace a Pipeline vuelve a Tabla y la consulta muestra el detalle clásico.
+- **Detalle** muestra el chat de WhatsApp, Instagram o TikTok con los datos de contacto en el encabezado. La columna derecha reúne la ficha de Martina, el resumen, la gestión del lead, las tareas y el historial con notas internas según los permisos. En pantallas chicas se abre con **Ficha y gestión**. TikTok solo tiene conversaciones de demostración. Al desactivar el tablero, un enlace a Pipeline vuelve a Tabla y la consulta muestra el detalle clásico.
 - **Configuración → Integraciones** permite a administración vincular WhatsApp e Instagram y gestionar las claves de API en Personalizada. TikTok, Tokko Broker, Mercado Libre, Argenprop y Zonaprop figuran como próximas integraciones.
 - **Configuración → Mi inmobiliaria** reúne Archivos y Tareas. Administración también accede a Equipo y Gestión comercial, donde configura reglas y plazos. Cada usuario ajusta sus avisos en Mi perfil.
 - **Feedback** se abre en `/feedback`. Las notificaciones antiguas que apuntan a `/sugerencias-y-reportes` siguen funcionando por una reescritura de Next.js.
@@ -43,7 +56,7 @@ Consultas distingue fantasmas y derivaciones pendientes; el filtro **Necesita at
 ## Preparación y comprobación local
 
 1. En `backend`, ejecutar `npm run db:generate` y `npm run db:migrate:deploy`; levantar el backend y PostgreSQL.
-2. En este repo, `npm install` y `npm run dev` (puerto 3000).
+2. En este repo, `npm install` y `npm run dev` en [localhost:3005](http://localhost:3005). Las variables locales `NEXT_PUBLIC_SITE_URL` y `BETTER_AUTH_URL` del panel y `FRONT_URL` y `ZERNIO_REDIRECT_BASE_URL` del backend deben usar el mismo origen.
 3. Revisar inicio, propiedades, consultas y analíticas; abrir el reporte mensual.
 4. Probar cuenta y tema con mouse, teclado y móvil; comprobar Escape, navegación al perfil y cierre de sesión.
 5. Ejecutar `npm run lint` y `npm run build`.

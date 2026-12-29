@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CircleHelp, ClipboardList, Flame, LockKeyhole, Pencil, Snowflake, Sun, CalendarClock } from "lucide-react";
+import { Bot, CircleHelp, ClipboardList, Flame, LockKeyhole, Pencil, Snowflake, Sun, CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -109,7 +109,7 @@ function Editor({ id, ficha }: { id:string; ficha:FichaRapida }) {
   </Dialog>;
 }
 
-export function LeadPerfil({ id, ficha, completa=false }: { id:string; ficha:FichaRapida; completa?:boolean }) {
+export function LeadPerfil({ id, ficha, completa=false, compacta=false }: { id:string; ficha:FichaRapida; completa?:boolean; compacta?:boolean }) {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
@@ -117,14 +117,19 @@ export function LeadPerfil({ id, ficha, completa=false }: { id:string; ficha:Fic
   const temp = (datos.temperatura ?? "sin_evaluar") as keyof typeof estados;
   const [Icono, tono] = estados[temp];
   const extras = ficha.busquedas.filter(b=>!b.principal);
+  const [ampliar, mostrar] = useState(false);
+  const campos = Object.keys(etiquetas).filter(k=>k in datos);
+  const principales = ["operacion","tipo_propiedad","zonas","presupuesto_max","dormitorios_min","temperatura"];
+  const breves = principales.filter(k=>k in datos && datos[k]!=null);
+  const resumida = compacta && !ampliar;
   return <Card className="min-w-0 [overflow-wrap:anywhere]">
     <CardHeader className="flex-row flex-wrap items-center gap-2 space-y-0 py-3">
-      <ClipboardList className="size-4 text-primary" />
-      <CardTitle className="mr-auto text-sm">{completa ? "Qué busca" : "Ficha rápida"}</CardTitle>
+      {compacta ? <Bot className="size-4 text-primary" /> : <ClipboardList className="size-4 text-primary" />}
+      <CardTitle className="mr-auto text-sm">{completa ? "Qué busca" : compacta ? "Ficha de Martina" : "Ficha rápida"}</CardTitle>
       {ficha.editable && <Editor id={id} ficha={ficha} key={(ficha.busqueda_id ?? id)+ficha.version} />}
     </CardHeader>
     <CardContent className="space-y-4 text-sm">
-      <p className="text-xs text-muted-foreground">Abrí un dato para ver su origen.</p>
+      {!resumida && <p className="text-xs text-muted-foreground">Abrí un dato para ver su origen.</p>}
       {extras.length>0 && <div className="space-y-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
         <label className="text-xs text-muted-foreground" htmlFor="busqueda-ficha">Principal y {extras.length} {extras.length===1?"búsqueda adicional":"búsquedas adicionales"}</label>
         <NativeSelect id="busqueda-ficha" value={ficha.busqueda_id ?? ""} onChange={event=>{
@@ -143,15 +148,16 @@ export function LeadPerfil({ id, ficha, completa=false }: { id:string; ficha:Fic
         <p className="font-medium">{ficha.paso}</p>
         {ficha.fecha && <p className="mt-1 text-xs">Fecha acordada · {ficha.fecha.split("-").reverse().join("/")}</p>}
       </div>}
+      {resumida && !breves.length && <p className="text-muted-foreground">Aún no hay criterios de búsqueda registrados.</p>}
       <div className={completa ? "grid gap-x-6 sm:grid-cols-2" : ""}>
-        {Object.keys(etiquetas).filter(k=>k in datos).map(k=>{
+        {(resumida ? breves : campos).map(k=>{
           const fuente = fuentes[k];
           return <details key={k} className="min-w-0 border-b py-2">
             <summary className="cursor-pointer text-xs text-muted-foreground">
               {etiquetas[k]} {fuente.version && <LockKeyhole className="inline size-3 text-primary" />}
               <span className="mt-1 block text-sm font-medium text-foreground first-letter:uppercase">
                 {k==="temperatura" ? <Badge className={tono}><Icono />{temp==="sin_evaluar"?"Sin evaluar":TEMPERATURAS[temp]}</Badge>
-                  : formato(datos[k])}
+                  : <>{resumida && k === "presupuesto_max" && datos.moneda && <span>{datos.moneda} </span>}{formato(datos[k])}</>}
               </span>
             </summary>
             <div className="mt-2 space-y-1 rounded-md bg-muted/60 p-2 text-xs">
@@ -162,15 +168,17 @@ export function LeadPerfil({ id, ficha, completa=false }: { id:string; ficha:Fic
           </details>;
         })}
       </div>
-      {ficha.falta.length>0 && <div><p className="mb-2 text-xs font-medium text-muted-foreground">Falta saber</p>
+      {!resumida && ficha.falta.length>0 && <div><p className="mb-2 text-xs font-medium text-muted-foreground">Falta saber</p>
         <div className="flex flex-wrap gap-1">{ficha.falta.map(k=><Badge key={k} variant="outline">{etiquetas[k]}</Badge>)}</div></div>}
       {completa && ficha.origen && <p>Propiedad de origen · {ficha.origen.titulo}</p>}
-      {!completa && ficha.compartidas.map(p=><p className="text-xs" key={p.mensaje_id+p.propiedad_id}>
+      {!resumida && !completa && ficha.compartidas.map(p=><p className="text-xs" key={p.mensaje_id+p.propiedad_id}>
         Recomendada · {p.titulo} · Mensaje #{p.mensaje_id}</p>)}
-      {!completa && ficha.reacciones.map(r=><details className="text-xs" key={r.id}>
+      {!resumida && !completa && ficha.reacciones.map(r=><details className="text-xs" key={r.id}>
         <summary className="cursor-pointer">{reacciones[r.tipo]} · {r.titulo}</summary>
         <p className="mt-1 text-muted-foreground">“{r.cita}” · Mensaje #{r.mensaje_id}</p>
       </details>)}
+      {compacta && <Button size="sm" variant="ghost" className="-ml-2 text-primary" aria-expanded={ampliar}
+        onClick={()=>mostrar(!ampliar)}>{ampliar ? "Mostrar menos" : "Ver todos los datos"}</Button>}
     </CardContent>
   </Card>;
 }

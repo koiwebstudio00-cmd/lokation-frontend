@@ -3,6 +3,7 @@ const COLORS: Record<string, string> = {
   whatsapp: "#1877f2",
   manual: "#d89b16",
   instagram: "#c13584",
+  tiktok: "#059fa3",
   messenger: "#6b7280",
 };
 
@@ -11,6 +12,7 @@ const LABELS: Record<string, string> = {
   whatsapp: "WhatsApp",
   manual: "Manual",
   instagram: "Instagram",
+  tiktok: "TikTok",
   messenger: "Messenger",
 };
 

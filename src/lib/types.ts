@@ -279,6 +279,7 @@ export type Property = {
   // Ubicación en el mapa
   lat: number | null;
   lng: number | null;
+  webBranch?:string|null;webLocation?:string|null;webCenter?:string|null;webRequirements?:string|null;
   link_maps: string | null;
   // Formulario único
   indice_otro: string | null;
@@ -483,7 +484,7 @@ export const SERVICIOS = [
 // ── CRM: consultas que entran por el sitio público o se cargan a mano ────────
 
 export type EstadoLead = "nueva" | "en_contacto" | "ganada" | "perdida";
-export type CanalLead = "web" | "whatsapp" | "instagram" | "messenger" | "manual";
+export type CanalLead = "web" | "whatsapp" | "instagram" | "messenger" | "tiktok" | "manual";
 /** Clasificación comercial: cliente potencial vs fantasma (curioso). */
 export type ClasificacionLead = "potencial" | "fantasma";
 
@@ -571,6 +572,8 @@ export const MOTIVOS_CIERRE: Record<string, string> = {
 };
 
 export type LeadDetalle = Lead & {
+  webContext?:{motivo:string;origen:string;sucursal?:string;propiedad?:string;
+   tasacion?:{tipo:string;operacion:string;direccion:string;ciudad:string;superficie:number}}|null;
   recontactoVenceAt?: string | null;
   /** Nombre del vendedor asignado, ya resuelto por la API. */
   asignado: string | null;
@@ -584,7 +587,7 @@ export type LeadDetalle = Lead & {
 // pero pasa por ahí igual para que ningún componente dependa del formato crudo.
 
 export type EstadoConversacion = "bot" | "esperando_humano" | "humano" | "cerrada";
-export type CanalConversacion = "whatsapp" | "instagram" | "web";
+export type CanalConversacion = "tiktok" | "whatsapp" | "instagram" | "web";
 export type RolMensaje = "lead" | "agente_ia" | "vendedor" | "sistema";
 export type TipoMensaje = "texto" | "audio" | "imagen" | "documento" | "plantilla";
 
@@ -611,6 +614,7 @@ export type Conversacion = {
   asignacion_id: string | null;
   id: string;
   canal: CanalConversacion;
+  resumen: { estado: string | null; detalles: string[]; siguiente: string | null; fecha: string | null } | null;
   estado: EstadoConversacion;
   bot_activo: boolean;
   vendedor_id: string | null;
@@ -764,6 +768,7 @@ export const CANALES: { value: CanalLead; label: string }[] = [
   { value: "whatsapp", label: "WhatsApp" },
   { value: "instagram", label: "Instagram" },
   { value: "messenger", label: "Messenger" },
+  { value: "tiktok", label: "TikTok" },
   { value: "manual", label: "Carga manual" },
 ];
 
