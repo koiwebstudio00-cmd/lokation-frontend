@@ -38,7 +38,7 @@ import type { ChannelAccount, ChannelEstado } from "@/lib/types";
 const ESTADO_LABEL: Record<ChannelEstado, string> = {
   activa: "Conectado",
   desconectada: "Desconectado",
-  error: "Con problemas",
+  error: "Se desconectó",
 };
 
 /**
@@ -46,7 +46,7 @@ const ESTADO_LABEL: Record<ChannelEstado, string> = {
  * variantes del badge base. `error` no tiene variante destructiva (el badge
  * del repo no la trae), así que se pinta con el color del texto.
  */
-function EstadoBadge({ estado }: { estado: ChannelEstado }) {
+export function EstadoBadge({ estado }: { estado: ChannelEstado }) {
   if (estado === "activa") return <Badge>{ESTADO_LABEL.activa}</Badge>;
   if (estado === "desconectada") return <Badge variant="secondary">{ESTADO_LABEL.desconectada}</Badge>;
   return (

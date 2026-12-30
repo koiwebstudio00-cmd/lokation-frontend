@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cambiarChatWeb } from "@/actions/channels";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
-import { AccionesCuenta, BotonConectar, ChannelManager } from "@/components/whatsapp/channel-manager";
+import { AccionesCuenta, BotonConectar, ChannelManager, EstadoBadge } from "@/components/whatsapp/channel-manager";
 import { getChannels } from "@/lib/queries";
 
 export const metadata = { title: "Canales de Martina — Cubiko AI" };
@@ -54,7 +54,7 @@ export default async function ConectarWhatsappPage({
           <h2 className="font-semibold">{channel ? "Cuentas de Instagram" : "Instagram"}</h2>
           {cuentas.filter(c => c.canal === "instagram").map(c => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span>{c.display_name ?? "Cuenta de Instagram"} · {c.estado}</span>
+              <span className="flex flex-wrap items-center gap-2">{c.display_name ?? "Cuenta de Instagram"}<EstadoBadge estado={c.estado} /></span>
               <AccionesCuenta cuenta={c} />
             </div>
           ))}
