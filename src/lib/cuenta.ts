@@ -4,10 +4,14 @@ export type Funcion = keyof typeof FUNCIONES;
 export type PlanOfrecido = { id: string; nombre: string; descripcion: string | null; moneda: string; precio_mensual: number | null; precio_anual: number | null;
   limites: Record<string, number | null>; funciones: Funcion[]; recomendado: boolean; actual: boolean };
 export type Planes = { planes: PlanOfrecido[]; pedido: { planId: string; createdAt: string } | null };
-export type Pago = { id: string; fecha: string; desde: string; hasta: string; moneda: string; importe: string; medio: string };
+export type Pago = { id: string; fecha: string; desde: string; hasta: string; moneda: string; importe: string; medio: string; /** Nombre del archivo. */ comprobante: string | null };
+export type Transferencia = { alias?: string; titular?: string; indicaciones?: string };
 export type Cuenta = {
   estado: EstadoCuenta; desde: string; vence: string | null; ciclo: "mensual" | "anual";
-  plan: { nombre: string; moneda: string; precio: number | null } | null;
+  plan: string | null;
+  /** Lo que paga por período. */
+  precio: { moneda: string; importe: number } | null;
+  transferencia: Transferencia | null;
   plan_siguiente: { nombre: string; desde: string } | null;
   /** Ausente o `null`: sin límite. */
   limites: Record<string, number | null>; uso: Record<string, number>;

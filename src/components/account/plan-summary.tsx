@@ -4,10 +4,11 @@ import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ESTADOS_CUENTA, fechaCorta, FUNCIONES, MEDIOS, mesDe, periodoDe, type Cuenta, type Funcion, type Pago, type Planes } from "@/lib/cuenta";
+import { ESTADOS_CUENTA, fechaCorta, FUNCIONES, MEDIOS, mesDe, periodoDe, type Cuenta, type Funcion, type Pago, type Planes, type Transferencia } from "@/lib/cuenta";
 import { todayAR } from "@/lib/rental-labels";
 import { cn, formatPrice } from "@/lib/utils";
 import { PlanOptions } from "./plan-options";
+import { TransferDetails } from "./transfer-details";
 import { UsageRing } from "./usage-ring";
 
 const CAPACIDAD = [{ clave: "propiedades", nombre: "Propiedades", icon: Building2 }, { clave: "usuarios", nombre: "Usuarios", icon: Users }, { clave: "canales", nombre: "Canales", icon: MessageCircle }, { clave: "espacio_mb", nombre: "Archivos, en MB", icon: HardDrive }];
@@ -16,15 +17,15 @@ const ICONO_MEDIO: Record<string, LucideIcon> = { transferencia: Landmark, efect
 
 /** El plan y el período que corre. Es la pieza principal de la pantalla. */
 function PlanPanel({ cuenta, funciones, otros }: { cuenta: Cuenta; funciones: Funcion[]; otros: boolean }) {
-  const { plan, estado, desde, vence, ciclo } = cuenta, periodo = periodoDe(cuenta, todayAR()), vencida = estado === "vencida";
+  const { plan, precio, estado, desde, vence, ciclo } = cuenta, periodo = periodoDe(cuenta, todayAR()), vencida = estado === "vencida";
   return (
     <section aria-label="Tu plan" className={cn("relative isolate flex min-h-72 flex-col justify-between gap-10 overflow-hidden rounded-2xl p-5 text-white sm:p-7",
       vencida ? "bg-[oklch(0.43_0.13_25)]" : "bg-[color-mix(in_oklch,var(--primary),black_18%)] dark:bg-[color-mix(in_oklch,var(--primary),black_28%)]")}>
       <span aria-hidden className="absolute -right-14 -bottom-16 -z-10 sm:-right-10"><Logo className="size-72 text-white/10 sm:size-80" /></span>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-3xl font-semibold tracking-tight break-words">{plan ? `Plan ${plan.nombre}` : "Sin plan asignado"}</h2>
-          {plan?.precio != null && <p className="mt-1 text-white/90"><span className="tabular-nums">{formatPrice(plan.precio, plan.moneda)}</span> {ciclo === "anual" ? "por año" : "por mes"}</p>}
+          <h2 className="text-3xl font-semibold tracking-tight break-words">{plan ? `Plan ${plan}` : "Sin plan asignado"}</h2>
+          {precio && <p className="mt-1 text-white/90">{precio.importe ? <><span className="tabular-nums">{formatPrice(precio.importe, precio.moneda)}</span> {ciclo === "anual" ? "por año" : "por mes"}</> : "Sin cargo"}</p>}
         </div>
         <span className={cn("rounded-full bg-white px-3 py-1 text-sm font-medium", vencida ? "text-[oklch(0.43_0.13_25)]" : "text-[color-mix(in_oklch,var(--primary),black_35%)]")}>{ESTADOS_CUENTA[estado]}</span>
       </div>
@@ -61,13 +62,14 @@ function Payment({ pago }: { pago: Pago }) {
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-medium">{fechaCorta(pago.desde)} al {fechaCorta(pago.hasta)}</p>
         <p className="text-muted-foreground">{MEDIOS[pago.medio] ?? pago.medio}, {fechaCorta(pago.fecha)}</p>
+        {pago.comprobante && <a href={`/api/pagos-cubiko/${pago.id}`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">Ver comprobante</a>}
       </div>
       <p className="shrink-0 font-semibold tabular-nums">{formatPrice(Number(pago.importe), pago.moneda)}</p>
     </li>
   );
 }
 
-function Payments({ pagos, prueba }: { pagos: Pago[]; prueba: boolean }) {
+function Payments({ pagos, prueba, transferencia }: { pagos: Pago[]; prueba: boolean; transferencia: Transferencia | null }) {
   const recientes = pagos.slice(0, 4), anteriores = pagos.slice(4);
   return (
     <Card className="flex flex-col rounded-2xl">
@@ -91,6 +93,7 @@ function Payments({ pagos, prueba }: { pagos: Pago[]; prueba: boolean }) {
           </EmptyHeader>
         </Empty>
       )}
+      {transferencia && <CardContent className="mt-auto"><TransferDetails {...transferencia} /></CardContent>}
     </Card>
   );
 }
@@ -108,7 +111,7 @@ export function PlanSummary({ cuenta, funciones, planes }: { cuenta: Cuenta; fun
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <PlanPanel cuenta={cuenta} funciones={funciones} otros={planes.planes.some((p) => !p.actual)} />
-        <Payments pagos={cuenta.pagos} prueba={cuenta.estado === "prueba"} />
+        <Payments pagos={cuenta.pagos} prueba={cuenta.estado === "prueba"} transferencia={cuenta.transferencia} />
       </div>
       <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
         {grupos.map(({ titulo, detalle, items }) => (
