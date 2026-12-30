@@ -8,14 +8,14 @@
  * 2. Qué se cobra: períodos con saldo; vencidos y el del mes marcados.
  * 3. Datos precargados: importe total, hoy, último medio usado, pagador
  *    habitual; referencia y nota en «Más datos»; comprobante opcional.
- * 4. Guardar → toast y, en el mismo diálogo, Ver en Pagos y Registrar otro.
+ * 4. Guardar → toast y, en el mismo diálogo, Ver recibo, Ver en Pagos y Registrar otro.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
-import { CheckCircle2, ChevronDown } from "lucide-react";
+import { CheckCircle2, ChevronDown, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { collectInfo, recordCollection, searchCollectContracts, type CollectInfo } from "@/actions/pagos";
 import { wizardOptions } from "@/actions/nuevo-alquiler";
@@ -31,7 +31,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { PAYMENT_METHODS, formatDay, formatMoney, parseAmount, periodo, todayAR, uploadReceipt } from "@/lib/rental-labels";
+import { PAYMENT_METHODS, formatDay, formatMoney, parseAmount, periodo, receiptUrl, todayAR, uploadReceipt } from "@/lib/rental-labels";
 import { Combobox, type ComboboxOption } from "./combobox";
 import { DatePicker } from "./date-picker";
 import {
@@ -76,8 +76,17 @@ export function CollectDialog({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [session, setSession] = useState(0);
+  const router = useRouter();
+  const collected = useRef(false);
+  /** La pantalla se actualiza al cerrar: si antes se fuera la fila que lo abrió, se llevaría el recibo. */
+  function change(next: boolean) {
+    setOpen(next);
+    if (next || !collected.current) return;
+    collected.current = false;
+    router.refresh();
+  }
   return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+    <ResponsiveDialog open={open} onOpenChange={change}>
       <ResponsiveDialogTrigger asChild>
         <Button variant={variant} size={size} className={className}>{label}</Button>
       </ResponsiveDialogTrigger>
@@ -88,6 +97,7 @@ export function CollectDialog({
             fixedContract={contractId}
             chargeId={chargeId}
             onAnother={() => setSession((n) => n + 1)}
+            onCollected={() => { collected.current = true; }}
           />
         )}
       </ResponsiveDialogContent>
@@ -95,8 +105,7 @@ export function CollectDialog({
   );
 }
 
-function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: string; chargeId?: string; onAnother: () => void }) {
-  const router = useRouter();
+function CollectForm({ fixedContract, chargeId, onAnother, onCollected }: { fixedContract?: string; chargeId?: string; onAnother: () => void; onCollected: () => void }) {
   const today = todayAR();
   const [contract, setContract] = useState<string>(fixedContract ?? "");
   const [contractOptions, setContractOptions] = useState<ComboboxOption[]>([]);
@@ -205,12 +214,12 @@ function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: s
         toast.error(result.error ?? "No pudimos registrar el cobro.");
         return;
       }
+      onCollected();
       try { localStorage.setItem(LAST_METHOD, method); } catch { /* preferencia opcional */ }
       const uploadError = file ? await uploadReceipt({ batchId: result.batchId }, file) : null;
       if (uploadError) toast.warning("Cobro registrado sin comprobante", { description: uploadError });
       else toast.success("Cobro registrado", { description: `${formatMoney(currency, Number(parseAmount(shownAmount)))}${file ? " · con comprobante" : ""}` });
       setDone({ batchId: result.batchId, month: format(paidAt!, "yyyy-MM"), uploadError });
-      router.refresh();
     });
   }
 
@@ -235,8 +244,9 @@ function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: s
         <ResponsiveDialogFooter>
           <Button type="button" variant="outline" onClick={onAnother}>Registrar otro cobro</Button>
           <ResponsiveDialogClose asChild>
-            <Button asChild><Link href={`/alquileres/pagos?mes=${done.month}&cobro=${done.batchId}`}>Ver en Pagos</Link></Button>
+            <Button asChild variant="outline"><Link href={`/alquileres/pagos?mes=${done.month}&cobro=${done.batchId}`}>Ver en Pagos</Link></Button>
           </ResponsiveDialogClose>
+          <Button asChild><a href={receiptUrl(done.batchId)} target="_blank" rel="noopener"><ReceiptText /> Ver recibo</a></Button>
         </ResponsiveDialogFooter>
       </>
     );
@@ -372,7 +382,7 @@ function CollectForm({ fixedContract, chargeId, onAnother }: { fixedContract?: s
                   <FieldLabel htmlFor="cobro-comprobante">Comprobante (opcional)</FieldLabel>
                   <Input id="cobro-comprobante" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="h-11 md:h-9"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                  <FieldDescription>Imagen o PDF de hasta 10 MB. No se genera recibo: el comprobante es el respaldo del cobro.</FieldDescription>
+                  <FieldDescription>Lo que te mandó quien pagó: imagen o PDF de hasta 10 MB. El recibo se genera solo al guardar.</FieldDescription>
                   {errors.file && <FieldError>{errors.file}</FieldError>}
                 </Field>
               </>

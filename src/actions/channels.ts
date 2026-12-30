@@ -26,7 +26,10 @@ async function soloAdmin(): Promise<string | null> {
   return null;
 }
 
-const RUTA = "/whatsapp/conectar";
+function refreshChannels() {
+  revalidatePath("/whatsapp/conectar");
+  revalidatePath("/configuracion");
+}
 
 /**
  * Paso 1: pedir la URL de autorización de Meta. Se devuelve en vez de redirigir
@@ -65,7 +68,7 @@ export async function completarConexion(
     await apiFetch(`/v1/integrations/channels/callback`, {
       query: { canal, account_id: accountId },
     });
-    revalidatePath(RUTA);
+    refreshChannels();
     return {};
   } catch (error) {
     if (error instanceof ApiError) return { error: error.message };
@@ -79,11 +82,11 @@ export async function desconectarCanal(id: string): Promise<string | null> {
 
   try {
     await apiFetch(`/v1/integrations/channels/${id}`, { method: "DELETE" });
-    revalidatePath(RUTA);
+    refreshChannels();
     return null;
   } catch (error) {
     if (error instanceof ApiError) return error.message;
-    return "No pudimos desconectar el número. Intentá de nuevo.";
+    return "No pudimos desconectar la cuenta. Intentá de nuevo.";
   }
 }
 
@@ -97,7 +100,7 @@ export async function verificarCanal(id: string): Promise<{ error?: string }> {
 
   try {
     await apiFetch(`/v1/integrations/channels/${id}/health`);
-    revalidatePath(RUTA);
+    refreshChannels();
     return {};
   } catch (error) {
     if (error instanceof ApiError) return { error: error.message };
@@ -108,5 +111,5 @@ export async function verificarCanal(id: string): Promise<{ error?: string }> {
 export async function cambiarChatWeb(form: FormData) {
   if(await soloAdmin()) throw new Error("Se requiere acceso de administrador.");
   await apiFetch("/v1/integrations/chat-web",{method:"POST",body:{activo:form.get("activar")==="si"}});
-  revalidatePath(RUTA);
+  refreshChannels();
 }

@@ -1,10 +1,14 @@
 import { cookies } from "next/headers";
 
 /**
- * Vista de las listas del panel. La preferencia vive en una cookie propia (no
- * en la URL) para que sea una decisión del usuario y no del link: elegís una
- * vez y te sigue por todas las secciones y en la próxima sesión.
+ * Consultas conserva su vista por separado de Propiedades. El enlace
+ * explícito tiene prioridad sobre la preferencia del navegador.
  */
+export async function getVistaConsultas(vista?: string) {
+  const valor = vista ?? (await cookies()).get("vista_consultas")?.value;
+  return valor === "pipeline" || esVista(valor) ? valor : "tabla";
+}
+
 export type Vista = "tabla" | "cards";
 
 export const VISTA_COOKIE = "vista";

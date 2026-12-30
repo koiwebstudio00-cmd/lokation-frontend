@@ -5,7 +5,7 @@
  * - `ReceivedFeed`: lista unificada de cobros y cargos con saldo.
  * - `PaymentDetail`: detalle del cobro en un modal centrado (drawer en
  *   celular) con importe, fecha, medio, moneda, quién pagó y quién lo
- *   registró, desglose, comprobante visible, datos del alquiler y las acciones
+ *   registró, desglose, recibo en PDF, comprobante visible, datos del alquiler y las acciones
  *   Ver contrato, Editar cobro y Revertir cobro.
  * - `CollectionDialog`: el mismo detalle a partir del id. Es UN solo diálogo
  *   desde el clic hasta el cierre: se abre al instante con lo que trae la fila
@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Download, Eye, FileText, Paperclip, Pencil } from "lucide-react";
+import { ChevronRight, Download, Eye, FileText, Paperclip, Pencil, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { editCollection, loadCollection, removeAttachment, voidCollection } from "@/actions/pagos";
 import {
@@ -52,6 +52,7 @@ import {
   formatMoney,
   methodLabel,
   periodo,
+  receiptUrl,
   uploadReceipt,
   type BadgeVariant,
 } from "@/lib/rental-labels";
@@ -72,6 +73,8 @@ export type Received = {
   owner?: string | null; payer: string | null; payerPersonId?: string | null; createdBy: string | null; voidedBy: string | null;
   periods: { charge_id: string; period: string; concept: string; amount: string }[];
   attachment: { id: string; name: string; mime: string; size: number } | null;
+  /** Número del recibo. Sin número, se emite al pedirlo. */
+  receipt?: number | null;
 };
 
 /** Fila de Pagos → Recibidos: un cobro o un cargo con saldo. */
@@ -139,7 +142,7 @@ function VoidCollection({ batch, onDone }: { batch: Received; onDone: () => void
           <AlertDialogHeader>
             <AlertDialogTitle>¿Revertir el cobro?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se revierte el cobro completo de {formatMoney(batch.currency, batch.amount)}: {batch.periods.length > 1 ? "los períodos vuelven" : "el período vuelve"} a tener saldo ({periodList(batch.periods)}). Queda en la actividad.
+              Se revierte el cobro completo de {formatMoney(batch.currency, batch.amount)}: {batch.periods.length > 1 ? "los períodos vuelven" : "el período vuelve"} a tener saldo ({periodList(batch.periods)}). El recibo queda anulado y la operación, en la actividad.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field data-invalid={Boolean(error) || undefined}>
@@ -189,7 +192,7 @@ function EditCollection({ batch, onDone }: { batch: Received; onDone: () => void
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Editar cobro</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            El importe ({formatMoney(batch.currency, batch.amount)}) y los períodos no cambian: para corregirlos, revertí el cobro y registralo de nuevo. Los cambios quedan en la actividad.
+            El importe ({formatMoney(batch.currency, batch.amount)}) y los períodos no cambian: para corregirlos, revertí el cobro y registralo de nuevo. El recibo se corrige con el mismo número y los cambios quedan en la actividad.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <form className="contents" onSubmit={(event) => {
@@ -224,7 +227,7 @@ function EditCollection({ batch, onDone }: { batch: Received; onDone: () => void
               <Field>
                 <FieldLabel htmlFor="editar-cobro-referencia">Referencia</FieldLabel>
                 <Input id="editar-cobro-referencia" maxLength={160} value={reference} onChange={(e) => setReference(e.target.value)} />
-                <FieldDescription>Número de operación o de recibo.</FieldDescription>
+                <FieldDescription>Número de operación. Sale en el recibo.</FieldDescription>
               </Field>
               <Field data-invalid={Boolean(error) || undefined}>
                 <FieldLabel htmlFor="editar-cobro-nota">Nota</FieldLabel>
@@ -297,6 +300,25 @@ function Receipt({ batch, onChanged }: { batch: Received; onChanged: () => void 
   );
 }
 
+/** Recibo en PDF que emite Cubiko (el comprobante es el archivo que manda quien paga). */
+function IssuedReceipt({ batch }: { batch: Received }) {
+  // Un cobro revertido antes de tener recibo no lo emite.
+  if (batch.voidedAt && !batch.receipt) return null;
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-medium">Recibo{batch.receipt ? ` N.º ${String(batch.receipt).padStart(6, "0")}` : ""}{batch.voidedAt ? " · anulado" : ""}</h3>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" className="h-11 md:h-9">
+          <a href={receiptUrl(batch.id)} target="_blank" rel="noopener"><ReceiptText /> Ver recibo</a>
+        </Button>
+        <Button asChild variant="ghost" className="h-11 md:h-9">
+          <a href={`${receiptUrl(batch.id)}?descargar=1`} download><Download /> Descargar</a>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** Encabezado, cuerpo y pie del detalle de un cobro (van dentro de un ResponsiveDialogContent). */
 function PaymentDetailSections({ batch, onClose, refresh }: { batch: Received; onClose: () => void; refresh: () => void }) {
   return (
@@ -346,6 +368,7 @@ function PaymentDetailSections({ batch, onClose, refresh }: { batch: Received; o
               </section>
             </div>
             <div className="space-y-5">
+              <IssuedReceipt batch={batch} />
               <Receipt batch={batch} onChanged={refresh} />
               <Separator />
               <section className="space-y-2">
@@ -364,7 +387,7 @@ function PaymentDetailSections({ batch, onClose, refresh }: { batch: Received; o
             <Link href={`/alquileres/contratos/${batch.contractId}?tab=pagos`}>Ver contrato <ChevronRight /></Link>
           </Button>
           {!batch.voidedAt && (
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <div className="flex h-auto! flex-col-reverse gap-2 sm:flex-row">
               <VoidCollection batch={batch} onDone={onClose} />
               <EditCollection key={[batch.paidAt, batch.method, batch.reference, batch.note, batch.payerPersonId].join("|")} batch={batch} onDone={refresh} />
             </div>
@@ -590,6 +613,11 @@ export function ReceivedFeed({ rows, initialOpen }: { rows: ReceivedRow[]; initi
                 <TableCell><StateBadge status={r.status} /></TableCell>
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                   {r.kind === "cargo" && <CollectDialog contractId={r.contractId} chargeId={r.id} label="Cobrar" variant="outline" size="sm" />}
+                  {r.kind === "cobro" && r.status !== "revertido" && (
+                    <Button asChild variant="ghost" size="icon">
+                      <a href={receiptUrl(r.id)} target="_blank" rel="noopener" aria-label={`Ver el recibo de ${who(r)}`} title="Ver recibo"><ReceiptText /></a>
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

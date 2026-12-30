@@ -28,7 +28,7 @@ export async function activarPushEnDispositivo(sub: SuscripcionInput): Promise<s
   } catch (error) {
     return mensaje(error, "No pudimos activar los avisos. Probá de nuevo.");
   }
-  revalidatePath("/perfil");
+  revalidatePath("/cuenta");
   return null;
 }
 
@@ -38,7 +38,7 @@ export async function cambiarAvisosPush(push: boolean): Promise<string | null> {
   } catch (error) {
     return mensaje(error, "No pudimos guardar el cambio.");
   }
-  revalidatePath("/perfil");
+  revalidatePath("/cuenta");
   return null;
 }
 
@@ -49,7 +49,7 @@ export async function quitarDispositivo(id: string): Promise<string | null> {
   } catch (error) {
     return mensaje(error, "No pudimos quitar el dispositivo.");
   }
-  revalidatePath("/perfil");
+  revalidatePath("/cuenta");
   return null;
 }
 

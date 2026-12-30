@@ -4,9 +4,11 @@ import { SearchX } from "lucide-react";
 import { PropertyCard } from "@/components/properties/property-card";
 import { PropertyTable } from "@/components/properties/property-table";
 import { PropertyFilters } from "@/components/properties/filters";
+import { ExportButton } from "@/components/export-button";
+import { AvisoCupo } from "@/components/properties/aviso-cupo";
 import { Pagination } from "@/components/pagination";
 import { VistaToggle } from "@/components/vista-toggle";
-import { getProperties, getVendedores } from "@/lib/queries";
+import { getProperties, getPropertyQuota, getVendedores } from "@/lib/queries";
 import { getVista } from "@/lib/vista";
 
 export const metadata = { title: "Propiedades — Cubiko AI" };
@@ -19,8 +21,8 @@ export default async function PropiedadesPage({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
-  const community=(await getCurrentUser())?.rol === "community";
-  const [{ properties, count, page }, vendedores, vista] = await Promise.all([
+  const rol = (await getCurrentUser())?.rol, community = rol === "community";
+  const [{ properties, count, page }, vendedores, vista, cupo] = await Promise.all([
     getProperties({
       q: params.q,
       operacion: params.operacion,
@@ -33,6 +35,7 @@ export default async function PropiedadesPage({
     }),
     community ? Promise.resolve([]) : getVendedores(),
     getVista(),
+    community ? Promise.resolve(null) : getPropertyQuota(),
   ]);
 
   // Filtro de operación activo: define qué precio se muestra en las "ambos".
@@ -48,10 +51,16 @@ export default async function PropiedadesPage({
           <h1 className="text-2xl font-semibold">Propiedades</h1>
           <p className="text-sm text-muted-foreground">
             Todo lo que tiene cargado la inmobiliaria. {count} en total.
+            {cupo?.limite != null && ` Cupo usado: ${cupo.usadas} de ${cupo.limite}.`}
           </p>
         </div>
-        <VistaToggle vista={vista} />
+        <div className="flex items-center gap-2">
+          {rol === "admin" && count > 0 && <ExportButton href="/exportar/propiedades" query={params} className="[&>span]:inline" />}
+          <VistaToggle vista={vista} />
+        </div>
       </div>
+
+      <AvisoCupo cupo={cupo} />
 
       <Suspense>
         <PropertyFilters vendedores={vendedores} />

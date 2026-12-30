@@ -6,18 +6,15 @@ import { usePathname } from "next/navigation";
 import { cerrarSesionPanel } from "@/components/pwa/cerrar-sesion";
 import {
   Building2,
-  FolderLock,
-  ListTodo,
   ChartNoAxesCombined,
   ChevronRight,
-
   Home,
   Inbox,
-  KeyRound,
+  ListTodo,
+  Settings,
   Globe2,
   FileText,
   Megaphone,
-  Users,
 } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
@@ -47,11 +44,14 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { rentalNavigation } from "@/lib/rental-navigation";
+import type { Funcion } from "@/lib/cuenta";
 import type { Rol } from "@/lib/types";
 
 type Sub = {
   href: string;
   label: string;
+  /** Se muestra si el plan de la inmobiliaria la incluye. */
+  funcion?: Funcion;
   /** Rutas hijas que también marcan activo a este sub (ej. el detalle). */
   incluye?: string[];
 };
@@ -61,6 +61,7 @@ type Item = {
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   soloAdmin: boolean;
+  funcion?: Funcion;
   subs: Sub[];
 };
 
@@ -93,6 +94,7 @@ const ITEMS: Item[] = [
       { href: "/consultas/nueva", label: "Nueva consulta" },
     ],
   },
+  { href: "/tareas", label: "Tareas", icon: ListTodo, soloAdmin: false, subs: [] },
   {
     href: "/analiticas",
     label: "Analíticas",
@@ -100,7 +102,7 @@ const ITEMS: Item[] = [
     soloAdmin: true,
     subs: [],
   },
-  {href:"/sugerencias-y-reportes",label:"Sugerencias y reportes",icon:Megaphone,soloAdmin:false,subs:[]},
+  { href: "/feedback", label: "Feedback", icon: Megaphone, soloAdmin: false, subs: [] },
   {
     label: "WhatsApp",
     icon: WhatsappIcon,
@@ -108,19 +110,17 @@ const ITEMS: Item[] = [
     subs: [
       { href: "/probar-agente", label: "Probar agente" },
       { href: "/whatsapp/ajustes-agente", label: "Ajustes del agente" },
-      { href: "/whatsapp/conectar", label: "Conectar número" },
+      { href: "/whatsapp/plantillas", label: "Plantillas", funcion: "plantillas", incluye: ["/whatsapp/plantillas/"] },
+      { href: "/whatsapp/conectar", label: "Canales de Martina" },
     ],
   },
-  { label: "Alquileres", icon: FileText, soloAdmin: true, subs: rentalNavigation },
-  { href: "/tareas", label: "Tareas", icon: ListTodo, soloAdmin: false, subs: [] },
-  { href: "/archivos", label: "Archivos", icon: FolderLock, soloAdmin: false, subs: [] },
-  { href: "/equipo", label: "Equipo", icon: Users, soloAdmin: true, subs: [] },
-  { href: "/mi-sitio", label: "Mi sitio web", icon: Globe2, soloAdmin: true, subs: [] },
+  { label: "Alquileres", icon: FileText, soloAdmin: true, funcion: "alquileres", subs: rentalNavigation },
+  { href: "/mi-sitio", label: "Mi sitio web", icon: Globe2, soloAdmin: true, funcion: "web", subs: [] },
   {
     href: "/configuracion",
     label: "Configuración",
-    icon: KeyRound,
-    soloAdmin: true,
+    icon: Settings,
+    soloAdmin: false,
     subs: [],
   },
 ];
@@ -145,27 +145,34 @@ export function AppNav({
   nombre,
   email,
   rol,
+  funciones,
   tenantNombre,
-  consultasSinTomar,solicitudesPendientes,
+  consultasSinTomar,solicitudesPendientes,tareasImportantes,
 }: {
   nombre: string;
   email: string;
   rol: Rol;
+  funciones: Funcion[];
   tenantNombre: string;
   consultasSinTomar: number; solicitudesPendientes:number;
+  /** Abiertas de prioridad alta. */
+  tareasImportantes: number;
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile, state } = useSidebar();
-  const items = ITEMS.flatMap((item) => {
+  const incluida = ({ funcion }: { funcion?: Funcion }) => !funcion || funciones.includes(funcion);
+  const items = ITEMS.filter(incluida).map((item) => ({ ...item, subs: item.subs.filter(incluida) })).flatMap((item) => {
     if (rol === "agente" && item.label === "Alquileres") return [item];
+    // La conexión y a Martina las maneja el administrador; las plantillas, todo el equipo.
+    if (rol === "agente" && item.label === "WhatsApp") return [{ ...item, subs: item.subs.filter(sub => sub.href === "/whatsapp/plantillas") }];
     if (rol === "community") {
       if (item.label === "Propiedades") {
         return [{ ...item, subs: item.subs.filter(sub => sub.href === "/propiedades") }];
       }
-      return ["Inicio", "Tareas", "Archivos", "Sugerencias y reportes"].includes(item.label) ? [item] : [];
+      return ["Inicio", "Tareas", "Configuración", "Feedback"].includes(item.label) ? [item] : [];
     }
     return !item.soloAdmin || esAdmin(rol) ? [item] : [];
-  });
+  }).filter((item) => item.href || item.subs.length);
 
   // En el celular el cajón tapa la pantalla: al tocar un link hay que cerrarlo.
   // En escritorio la barra es fija y no hay nada que cerrar.
@@ -202,12 +209,15 @@ export function AppNav({
               {items.map((item) => {
                 // Sección sin hijos: la fila es un link común.
                 if (item.subs.length === 0) {
-                  const activo = esActivo(pathname, item.href!);
+                  const agency = item.href === "/configuracion" && ["/equipo", "/archivos"].includes(pathname);
+                  const activo = agency || esActivo(pathname, item.href!) ||
+                    (item.href === "/feedback" && esActivo(pathname, "/sugerencias-y-reportes"));
+                  const importantes = item.href === "/tareas" ? tareasImportantes : 0;
                   return (
                     <SidebarMenuItem key={item.label}>
-                      <SidebarMenuButton asChild isActive={activo} tooltip={item.label}>
+                      <SidebarMenuButton asChild isActive={activo} tooltip={importantes > 0 ? `${item.label} (${importantes} de prioridad alta)` : item.label}>
                         <Link
-                          href={item.href!}
+                          href={agency ? "/configuracion?seccion=mi-inmobiliaria" : item.href!}
                           prefetch={false}
                           onClick={alNavegar}
                           aria-current={activo ? "page" : undefined}
@@ -216,6 +226,11 @@ export function AppNav({
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
+                      {importantes > 0 && (
+                        <SidebarMenuBadge className="bg-status-danger-bg text-status-danger-fg" aria-label={`${importantes} de prioridad alta`}>
+                          {importantes > 99 ? "99+" : importantes}
+                        </SidebarMenuBadge>
+                      )}
                     </SidebarMenuItem>
                   );
                 }

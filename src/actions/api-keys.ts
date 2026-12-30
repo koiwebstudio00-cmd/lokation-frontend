@@ -68,7 +68,7 @@ export async function createApiKey(
       method: "POST",
       body: { nombre: nombre.data, scopes: scopes.data as ApiKeyScope[] },
     });
-    revalidatePath("/configuracion");
+    revalidatePath("/configuracion/personalizada");
   revalidatePath("/mi-sitio");
     return { key, nombre: nombre.data, scopes: scopes.data as ApiKeyScope[] };
   } catch (error) {
@@ -90,7 +90,7 @@ export async function revokeApiKey(id: string): Promise<string | null> {
   } catch (error) {
     return error instanceof ApiError ? error.message : "No pudimos revocar la key.";
   }
-  revalidatePath("/configuracion");
+  revalidatePath("/configuracion/personalizada");
   revalidatePath("/mi-sitio");
   return null;
 }

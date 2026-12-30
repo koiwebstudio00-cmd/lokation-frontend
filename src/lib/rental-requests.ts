@@ -8,7 +8,7 @@ export const estados = {
 export const prioridades = {
   urgente: "Urgente",
   alta: "Alta",
-  normal: "Normal",
+  normal: "Media",
   baja: "Baja",
 };
 export const tipos = {

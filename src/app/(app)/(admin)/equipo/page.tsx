@@ -4,7 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { InviteForm } from "@/components/team/invite-form";
 import { RevokeInvitationButton } from "@/components/team/revoke-invitation-button";
 import { UserActions } from "@/components/team/user-actions";
-import { getCurrentUser } from "@/lib/api";
+import { CanalesEquipo } from "@/components/settings/canales";
+import type { Canales } from "@/lib/gestion";
+import { apiFetch, getCurrentUser } from "@/lib/api";
 import { getInvitaciones, getUsuarios } from "@/lib/queries";
 import { formatDate } from "@/lib/utils";
 import type { Rol } from "@/lib/types";
@@ -22,10 +24,11 @@ export default async function EquipoPage() {
   // El rol ya lo verificó el layout de (admin); acá `me` es solo para no
   // ofrecerte acciones sobre vos mismo. Va sin request extra: getCurrentUser
   // está cacheado y el layout ya lo resolvió en este render.
-  const [usuarios, invitaciones, me] = await Promise.all([
+  const [usuarios, invitaciones, me, canales] = await Promise.all([
     getUsuarios(),
     getInvitaciones(),
     getCurrentUser(),
+    apiFetch<Record<string, Canales>>("/v1/crm/avisos/equipo"),
   ]);
 
   return (
@@ -93,7 +96,10 @@ export default async function EquipoPage() {
                 </p>
                 <p className="truncate text-xs text-muted-foreground">{u.email}</p>
               </div>
-              <UserActions usuario={u} esYo={u.id === me?.id} />
+              <div className="flex flex-wrap items-center gap-2">
+                {canales[u.id] && <CanalesEquipo usuario={u} canales={canales[u.id]} />}
+                <UserActions usuario={u} esYo={u.id === me?.id} />
+              </div>
             </div>
           ))}
         </CardContent>

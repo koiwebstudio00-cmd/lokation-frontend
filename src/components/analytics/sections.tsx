@@ -37,6 +37,7 @@ import { AnalyticsMetric, Breakdown } from "@/components/analytics/metric";
 import { TimeDistribution } from "@/components/analytics/time-distribution";
 import { TopProperties } from "@/components/analytics/top-properties";
 import { ZoneDemand } from "@/components/analytics/zone-demand";
+import { ETAPAS } from "@/lib/types";
 import type {
   AnalyticsLeads,
   AnalyticsOverview,
@@ -164,6 +165,44 @@ export function OverviewSections({ data }: { data: AnalyticsOverview }) {
   );
 }
 
+function Comercial({ datos }: { datos: AnalyticsLeads["comercial"] }) {
+  const porcentaje = (n: number | null) => n === null ? "Sin datos" : n.toLocaleString("es-AR") + "%";
+  return (
+    <AnalyticsSection title="Gestión comercial"
+      description={`Seguimiento de ${datos.consultas} consultas ingresadas en el período. Se excluyen importaciones, pruebas y fechas estimadas.`}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <AnalyticsMetric label="Para contactar" icon={Inbox} value={datos.pendientes} detail="Pendientes de primer contacto" />
+        <AnalyticsMetric label="Visitas confirmadas" icon={House} value={datos.visitas} detail="Una por consulta" />
+        <AnalyticsMetric label="Recuperación" icon={MessageCircleReply} value={porcentaje(datos.recuperacion)}
+          detail={datos.resueltos ? `Con respuesta · ${datos.recuperados} de ${datos.resueltos}` : "Sin recontactos resueltos"} />
+        <AnalyticsMetric label="Éxito comercial" icon={Percent} value={porcentaje(datos.exito)}
+          detail={datos.total ? `Ganadas · ${datos.ganadas} de ${datos.total}` : "Sin cierres en el período"} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-sm font-medium">Tiempo mediano por etapa completada</h3>
+          {datos.etapas.map(e => <div key={e.etapa} className="flex justify-between border-b py-2 text-sm">
+            <span>{ETAPAS[e.etapa]}</span><span>{e.minutos < 1 ? Math.round(e.minutos * 60) + " s" : minutes(Math.round(e.minutos))}</span>
+          </div>)}
+          {!datos.etapas.length && <p className="text-sm text-muted-foreground">Sin datos</p>}
+        </div>
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-sm font-medium">Cierres del período por canal y vendedor</h3>
+          <p className="text-xs text-muted-foreground">Se usa la fecha del primer cierre y el resultado actualizado, sin importar cuándo ingresó la consulta.</p>
+          {datos.cierres.length ? <Table>
+            <TableHeader><TableRow><TableHead>Canal</TableHead><TableHead>Vendedor</TableHead>
+              <TableHead>Ganadas</TableHead><TableHead>Perdidas</TableHead></TableRow></TableHeader>
+            <TableBody>{datos.cierres.map(c => <TableRow key={c.canal + c.vendedor_id}>
+              <TableCell>{CHANNEL_LABELS[c.canal] ?? c.canal}</TableCell><TableCell>{c.vendedor ?? "Sin asignar"}</TableCell>
+              <TableCell>{c.ganadas}</TableCell><TableCell>{c.total - c.ganadas}</TableCell>
+            </TableRow>)}</TableBody>
+          </Table> : <p className="text-sm text-muted-foreground">Sin datos</p>}
+        </div>
+      </div>
+    </AnalyticsSection>
+  );
+}
+
 export function LeadsSections({ data, readOnly = false }: { data: AnalyticsLeads; readOnly?: boolean }) {
   const delayed = data.pending_by_age.over_24h ?? 0;
   const prev = data.previous_summary;
@@ -205,6 +244,8 @@ export function LeadsSections({ data, readOnly = false }: { data: AnalyticsLeads
           }}
         />
       </div>
+
+      <Comercial datos={data.comercial} />
 
       <AnalyticsSection
         title="Entrada de consultas"

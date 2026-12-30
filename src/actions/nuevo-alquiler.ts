@@ -6,7 +6,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { searchRentalOptions } from "./rental-options";
 
 export type WizardOption = { value: string; label: string; description?: string };
-export type OptionKind = "property" | "propietario" | "inquilino" | "garante" | "client";
+export type OptionKind = "property" | "all-properties" | "propietario" | "inquilino" | "garante" | "client";
 
 /** Opciones de los combobox del asistente (búsqueda en el servidor). */
 export async function wizardOptions(kind: OptionKind, q: string): Promise<{ options: WizardOption[]; error?: string }> {
@@ -58,6 +58,19 @@ export async function propertyInfo(id: string): Promise<PropertyInfo | { error: 
     return { owners: data.owners, fee: data.fee, activeContractId: active?.id ?? null };
   } catch (error) {
     return { error: error instanceof ApiError ? error.message : "No pudimos leer la propiedad." };
+  }
+}
+
+export type PersonMatch = { id: string; nombre: string; roles: string[]; dni: string | null; cuit: string | null; telefono: string | null; email: string | null;
+  reason: "documento" | "telefono" | "nombre" };
+export type PropertyMatch = WizardProperty & { exact: boolean; ocupada: boolean; elegible: boolean;
+  contrato: { id: string; inicio: string; fin: string; alquiler: string; moneda: string; inquilino: string | null } | null };
+/** Fichas y propiedades ya cargadas que coinciden. Si falla, no avisa: el alta igual rechaza duplicados. */
+export async function findMatches(query: { personas?: { nombre?: string; dni?: string; cuit?: string; telefono?: string }[]; direccion?: string; ciudad?: string }) {
+  try {
+    return await apiFetch<{ personas: PersonMatch[][]; propiedades: PropertyMatch[] }>("/v1/rental-matches", { method: "POST", body: query });
+  } catch {
+    return { personas: [], propiedades: [] };
   }
 }
 

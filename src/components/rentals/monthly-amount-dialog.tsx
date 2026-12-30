@@ -19,7 +19,7 @@ type Props = {
   contractId: string; currency: string; minMonth: string; maxMonth: string;
   defaultOpen?: boolean;
 } & (
-  | { kind: "rent"; current: string; suggestedMonth?: string; suggestedAmount?: string | null }
+  | { kind: "rent"; current: string; suggestedMonth?: string; suggestedAmount?: string | null; detail?: string | null }
   | { kind: "expenses"; entries: BuildingExpense[] }
 );
 
@@ -45,7 +45,8 @@ function MonthlyAmountForm({ settings, onDone }: { settings: Props; onDone: () =
     let result: FinancialState;
     if (settings.kind === "rent") {
       form.set("effective_period", month);
-      if (!String(form.get("reason") ?? "").trim()) form.set("reason", "Actualización del alquiler mensual");
+      if (!String(form.get("reason") ?? "").trim()) form.set("reason", month === suggested && settings.suggestedAmount && Number(settings.suggestedAmount) === Number(normalized) && settings.detail
+        ? settings.detail : "Actualización del alquiler mensual");
       result = await createAdjustment(contractId, prev, form);
     } else {
       form.set("period", month);
@@ -89,7 +90,7 @@ function MonthlyAmountForm({ settings, onDone }: { settings: Props; onDone: () =
             </InputGroup>
             {invalid ? <FieldError id={id + "-help"}>Ingresá un importe mayor que cero con hasta dos decimales. Usá coma para los centavos.</FieldError>
               : <FieldDescription id={id + "-help"}>{settings.kind === "rent"
-                ? (month === suggested && settings.suggestedAmount ? "Importe sugerido según el ajuste pactado. Podés modificarlo."
+                ? (month === suggested && settings.detail ? `${settings.suggestedAmount ? "Importe calculado: " : ""}${settings.detail}`
                   : "Ingresá el total mensual. Para los centavos, usá coma.")
                 : entry?.locked ? "Este período tiene movimientos o varios cargos históricos. Podés consultarlos en Pagos."
                 : entry ? `Importe registrado · ${formatMoney(currency, entry.amount)}` : "Ingresá el total que informó el edificio para este mes."}</FieldDescription>}

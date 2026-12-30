@@ -22,7 +22,7 @@ export function LeadAssignSelect({
 
   return (
     <Select
-      defaultValue={assignedTo ?? ""}
+      value={assignedTo ?? ""}
       disabled={pending}
       aria-label="Vendedor asignado"
       className="h-9 text-sm"

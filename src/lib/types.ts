@@ -1,3 +1,5 @@
+import type { Funcion } from "@/lib/cuenta";
+import type { ArchivoSolicitud } from "@/lib/rental-requests";
 // Modelo que consumen los componentes del panel, en snake_case.
 // La API (backend de Cubiko AI) habla camelCase: la traducción vive en src/lib/queries.ts
 // y ningún componente conoce el formato de la API.
@@ -55,6 +57,9 @@ export type DatosInternos = {
 export type Rol = "super_admin" | "admin" | "agente" | "community";
 
 /** GET /v1/push: avisos de la campana también en el celular (PWA). */
+/** Aviso de Cubiko que queda arriba en el panel. */
+export type AvisoFijo = { id: string; clase: "novedad" | "mantenimiento" | "importante"; titulo: string; texto: string };
+
 export type PushEstado = {
   /** null = el servidor no tiene claves VAPID: no se ofrece activar. */
   vapid_public_key: string | null;
@@ -109,6 +114,12 @@ export type AnalyticsOverview = {
 };
 
 export type AnalyticsLeads = {
+  comercial: {
+    consultas: number; pendientes: number; visitas: number; recuperados: number; resueltos: number;
+    recuperacion: number | null; exito: number | null; ganadas: number; total: number;
+    etapas: { etapa: Etapa; minutos: number }[];
+    cierres: { canal: string; vendedor_id: string | null; vendedor: string | null; total: number; ganadas: number }[];
+  };
   period: AnalyticsPeriod;
   summary: {
     total: number;
@@ -220,6 +231,10 @@ export type SessionUser = {
   rol: Rol;
   tenantId: string;
   tenant: Tenant | null;
+  /** Las que incluye el plan de su inmobiliaria. */
+  funciones: Funcion[];
+  /** Es soporte de Cubiko mirando el panel, sin poder guardar. */
+  soporte?: boolean;
 }
 
 export type UserProfile = {
@@ -272,6 +287,7 @@ export type Property = {
   // Ubicación en el mapa
   lat: number | null;
   lng: number | null;
+  webBranch?:string|null;webLocation?:string|null;webCenter?:string|null;webRequirements?:string|null;
   link_maps: string | null;
   // Formulario único
   indice_otro: string | null;
@@ -292,6 +308,8 @@ export type Property = {
   datos_internos: DatosInternos | null;
   /** Lo que le falta para publicarse (lo calcula la API). Vacío si está completa. */
   faltantes: string[];
+  /** Dirección de la ficha en la web, o null si un visitante no la puede abrir. */
+  link_publico: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -474,7 +492,7 @@ export const SERVICIOS = [
 // ── CRM: consultas que entran por el sitio público o se cargan a mano ────────
 
 export type EstadoLead = "nueva" | "en_contacto" | "ganada" | "perdida";
-export type CanalLead = "web" | "whatsapp" | "instagram" | "messenger" | "manual";
+export type CanalLead = "web" | "whatsapp" | "instagram" | "messenger" | "tiktok" | "manual";
 /** Clasificación comercial: cliente potencial vs fantasma (curioso). */
 export type ClasificacionLead = "potencial" | "fantasma";
 
@@ -486,7 +504,28 @@ export type LeadPropiedad = {
   precio?: number;
 };
 
+export const ETAPAS = {
+  con_agente: "Con Martina", para_contactar: "Para contactar", en_seguimiento: "En seguimiento",
+  visita: "Visita", negociacion: "Negociación", dormida: "Dormida", recontacto: "Recontacto",
+  ganada: "Ganada", perdida: "Perdida",
+} as const;
+export type Etapa = keyof typeof ETAPAS;
+export const TEMPERATURAS = { fria: "Fría", tibia: "Tibia", caliente: "Caliente" } as const;
+export type TarjetaCRM = {
+  id: string; nombre: string; canal: CanalLead; etapa: Etapa; etapaVersion: number;
+  etapaDesde: string; etapaEstimada: boolean; puedeMover: boolean; tomadoAt: string | null;
+  assignee: { id: string; nombre: string } | null; property: { id: string; titulo: string } | null;
+  atencion: boolean; venceAt: string | null; temperatura: keyof typeof TEMPERATURAS | null;
+  operacion: string | null; tipos: string[]; zonas: string[]; ciudad: string | null;
+  moneda: string | null; presupuestoMin: number | null; presupuestoMax: number | null;
+  otrasBusquedas:number; pasoSugerido:boolean; siguientePaso: string | null; fechaPaso: string | null;
+};
+export type ColumnaCRM = { etapa: Etapa; total: number; tarjetas: TarjetaCRM[]; siguiente: string | null };
+export type Pipeline = { columnas: ColumnaCRM[]; cierres_desde: string | null };
+export type VistaConsultas = "tabla" | "cards" | "pipeline";
+
 export type Lead = {
+  etapa?: Etapa;
   id: string;
   nombre: string;
   email: string | null;
@@ -541,6 +580,9 @@ export const MOTIVOS_CIERRE: Record<string, string> = {
 };
 
 export type LeadDetalle = Lead & {
+  webContext?:{motivo:string;origen:string;sucursal?:string;propiedad?:string;
+   tasacion?:{tipo:string;operacion:string;direccion:string;ciudad:string;superficie:number}}|null;
+  recontactoVenceAt?: string | null;
   /** Nombre del vendedor asignado, ya resuelto por la API. */
   asignado: string | null;
   notas: LeadNota[];
@@ -553,7 +595,7 @@ export type LeadDetalle = Lead & {
 // pero pasa por ahí igual para que ningún componente dependa del formato crudo.
 
 export type EstadoConversacion = "bot" | "esperando_humano" | "humano" | "cerrada";
-export type CanalConversacion = "whatsapp" | "instagram" | "web";
+export type CanalConversacion = "tiktok" | "whatsapp" | "instagram" | "web";
 export type RolMensaje = "lead" | "agente_ia" | "vendedor" | "sistema";
 export type TipoMensaje = "texto" | "audio" | "imagen" | "documento" | "plantilla";
 
@@ -573,30 +615,37 @@ export type PerfilConversacion = {
 
 export type Conversacion = {
   canal_conectado: boolean;
+  salida_activa: boolean;
+  /** En WhatsApp, falso si pasaron 24 horas del último mensaje: solo se puede enviar una plantilla. */
+  ventana_abierta: boolean;
+  martina_habilitada: boolean;
   asignacion_id: string | null;
   id: string;
-  lead_id: string;
   canal: CanalConversacion;
-  canal_ref: string;
+  resumen: { estado: string | null; detalles: string[]; siguiente: string | null; fecha: string | null } | null;
   estado: EstadoConversacion;
   bot_activo: boolean;
   vendedor_id: string | null;
   perfil: PerfilConversacion;
-  resumen_at: string | null;
-  creada_at: string;
 };
 
 export type EstadoEnvio = "pendiente" | "enviando" | "aceptado" | "entregado" | "leido" | "fallido" | "incierto";
 
-export type ConversacionMensaje = {
-  estado_envio?: EstadoEnvio | null;
+export type EventoConsulta = {
   id: string;
-  rol: RolMensaje;
-  tipo: TipoMensaje;
-  contenido: string;
-  media_url: string | null;
-  creado_at: string;
+  fecha: string;
+  autor: string | null;
+  datos:
+    | { tipo: "mensaje"; rol: RolMensaje; formato: TipoMensaje; contenido: string; media_url: string | null; estado_envio: EstadoEnvio | null; anuncio?: string; archivos?: ArchivoSolicitud[] }
+    | { tipo: "nota"; contenido: string; origen: OrigenNota }
+    | { tipo: "toma"; origen: Lead["tomado_origen"] }
+    | { tipo: "pase"; motivo: MotivoDerivacion; resultado: string }
+    | { tipo: "asignacion"; anterior: string | null; responsable: string | null; asignada: boolean }
+    | { tipo: "avance"; avance: "contacto" | "visita_agendada" | "visita_realizada" | "reserva"; contenido: string | null }
+    | { tipo: "etapa"; anterior: Etapa | null; etapa: Etapa; contenido: string | null };
 };
+
+export type HiloConsulta = { ambito: string; conversacion: Conversacion | null; data: EventoConsulta[]; siguiente: string | null };
 
 export const ESTADOS_CONVERSACION: { value: EstadoConversacion; label: string }[] = [
   { value: "bot", label: "Atiende el bot" },
@@ -691,18 +740,22 @@ export const ESTADOS_LEAD: { value: EstadoLead; label: string }[] = [
 
 /** Motivos con los que Agente IA deriva a un humano (contrato del agente). */
 export type MotivoDerivacion =
+  | "otro"
   | "visita"
   | "reserva"
   | "tasacion"
   | "pedido_humano"
-  | "fuera_de_alcance";
+  | "fuera_de_alcance"
+  | "limite_mensual";
 
 export const MOTIVOS_DERIVACION: Record<MotivoDerivacion, string> = {
+  otro: "Requiere atención",
   visita: "Quiere visitar",
   reserva: "Quiere reservar",
   tasacion: "Tasación / quiere vender",
   pedido_humano: "Pidió hablar con alguien",
   fuera_de_alcance: "Fuera de alcance",
+  limite_mensual: "Martina completó su cupo del mes",
 };
 
 /** Última derivación del lead; `pendiente` = nadie la tomó todavía. */
@@ -723,6 +776,7 @@ export const CANALES: { value: CanalLead; label: string }[] = [
   { value: "whatsapp", label: "WhatsApp" },
   { value: "instagram", label: "Instagram" },
   { value: "messenger", label: "Messenger" },
+  { value: "tiktok", label: "TikTok" },
   { value: "manual", label: "Carga manual" },
 ];
 
@@ -788,3 +842,7 @@ export const ESTADOS_FEEDBACK: { value: FeedbackEstado; label: string }[] = [
   { value: "resuelta", label: "Resuelta" },
   { value: "descartada", label: "Descartada" },
 ];
+
+/** Lo que cada inmobiliaria ajusta de Martina. Todo es opcional: la guía de atención es común. */
+export type AgentConfig = Partial<Record<"nombre" | "presentacion" | "quien_atiende" | "ciudad" | "tono" |
+  "faq" | "reglas_catalogo" | "instructions" | "model", string>>;

@@ -38,7 +38,7 @@ import type { ChannelAccount, ChannelEstado } from "@/lib/types";
 const ESTADO_LABEL: Record<ChannelEstado, string> = {
   activa: "Conectado",
   desconectada: "Desconectado",
-  error: "Con problemas",
+  error: "Se desconectó",
 };
 
 /**
@@ -46,7 +46,7 @@ const ESTADO_LABEL: Record<ChannelEstado, string> = {
  * variantes del badge base. `error` no tiene variante destructiva (el badge
  * del repo no la trae), así que se pinta con el color del texto.
  */
-function EstadoBadge({ estado }: { estado: ChannelEstado }) {
+export function EstadoBadge({ estado }: { estado: ChannelEstado }) {
   if (estado === "activa") return <Badge>{ESTADO_LABEL.activa}</Badge>;
   if (estado === "desconectada") return <Badge variant="secondary">{ESTADO_LABEL.desconectada}</Badge>;
   return (
@@ -74,7 +74,7 @@ export function BotonConectar({canal="whatsapp"}:{canal?:"whatsapp"|"instagram"}
 
   return (
     <Button onClick={conectar} disabled={pendiente}>
-      <PlugZap />
+      {canal === "whatsapp" ? <WhatsappIcon /> : <PlugZap />}
       {pendiente ? "Abriendo…" : (canal === "instagram" ? "Conectar Instagram" : "Conectar WhatsApp")}
     </Button>
   );
@@ -88,7 +88,7 @@ export function AccionesCuenta({ cuenta }: { cuenta: ChannelAccount }) {
     startTransition(async () => {
       const { error } = await verificarCanal(cuenta.id);
       if (error) toast.error(error);
-      else toast.success("El número responde bien.");
+      else toast.success("La cuenta responde bien.");
     });
   }
 
@@ -96,7 +96,7 @@ export function AccionesCuenta({ cuenta }: { cuenta: ChannelAccount }) {
     startTransition(async () => {
       const error = await desconectarCanal(cuenta.id);
       if (error) toast.error(error);
-      else toast.success("Número desconectado.");
+      else toast.success("Cuenta desconectada.");
       setConfirmando(false);
     });
   }
@@ -119,10 +119,10 @@ export function AccionesCuenta({ cuenta }: { cuenta: ChannelAccount }) {
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Desconectar este número?</AlertDialogTitle>
+            <AlertDialogTitle>¿Desconectar esta cuenta?</AlertDialogTitle>
             <AlertDialogDescription>
               El agente deja de recibir y de contestar los mensajes que lleguen a{" "}
-              {cuenta.display_phone ?? "este número"}. Las conversaciones ya
+              {cuenta.display_phone ?? cuenta.display_name ?? "esta cuenta"}. Las conversaciones ya
               guardadas no se borran. Para volver a activarlo hay que rehacer la
               autorización con Meta.
             </AlertDialogDescription>

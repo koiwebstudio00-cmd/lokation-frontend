@@ -370,12 +370,12 @@ La API y el panel se probaron con las inmobiliarias `demo-a` y `demo-b`. El recu
 ## 8. Datos y despliegue
 
 - La base local tiene datos de prueba creados durante el análisis, con el prefijo «PRUEBA»: tres clientes, una propiedad, un contrato finalizado y un pedido de mantenimiento. Además, la consulta del seed «Consulta de alquiler demo A» quedó respondida y en estado «En gestión». El seed no los borra.
-- Orden de despliegue por etapa: migraciones, backend y luego panel. El worker de cargos se activa con una variable `RENTAL_CHARGES_WORKER=true`, para encenderlo por entorno después de verificar los contratos existentes.
+- Orden de despliegue por etapa: migraciones, backend y luego panel. Los cargos mensuales se emiten para todas las inmobiliarias, sin variable que los active (diciembre de 2026).
 - Antes de la Etapa 2, respaldar `maintenance_requests`, `maintenance_events` y `rental_inquiries`.
 
 ## 9. Fuera de alcance
 
-- Cobros bancarios, recibos fiscales o transferencias reales al propietario.
+- Cobros bancarios, facturas o transferencias reales al propietario. Cada cobro genera un recibo en PDF, que no es un comprobante fiscal (diciembre de 2026).
 - Cargos automáticos de servicios o expensas a partir de facturas.
 - Índices de actualización consultados en línea (ICL, IPC): el importe sugerido se sigue confirmando a mano.
 - Rediseño completo de la ficha de persona y de Archivos.

@@ -49,6 +49,9 @@ type Detail = RentalContract & {
   contacts: (PersonContact & { id: string })[];
   guarantors: { id: string; nombre: string; canOpenProfile: boolean }[];
   payer: { person_id: string | null; nombre: string; isTenant?: boolean } | null;
+  /** Situación cargada de un contrato que ya había empezado. */
+  opening: object | null;
+  credit: string;
   responsible: { id: string; nombre: string } | null;
   fee: { percentage: string | null; category: string | null } | null;
 };
@@ -209,6 +212,9 @@ export default async function ContractPage({
     terminationDate: contract.terminationDate ?? null, currency: contract.currency, balance, admin, canRemove,
     propertyId: contract.property.id, propertyTitle: contract.property.titulo, published: !contract.property.administrationOnly,
     initialDialog: query.accion === "renovar" || query.accion === "finalizar" ? query.accion : undefined,
+    // Un borrador que ya empezó pide la situación actual al activarlo.
+    opening: contract.status === "borrador" && !contract.opening && startMonth < month
+      ? { startMonth, endMonth: maxMonth, rent: contract.monthlyRent } : undefined,
     collect: <CollectDialog contractId={id} defaultOpen={query.cobrar === "1"} />,
   };
   const applicable = terms?.applicable ?? contract.terms?.[0] ?? null;
@@ -295,16 +301,17 @@ export default async function ContractPage({
               ) : null}
             >
               <Row label="Vigencia">{formatDay(contract.startDate)} al {formatDay(contract.terminationDate ?? contract.endDate)}</Row>
-              <Row label="Alquiler inicial">{formatMoney(contract.currency, contract.monthlyRent)}</Row>
+              <Row label={contract.opening ? "Alquiler al cargar el contrato" : "Alquiler inicial"}>{formatMoney(contract.currency, contract.monthlyRent)}</Row>
               <Row label="Alquiler vigente" action={terms && contract.status === "vigente" && <>
                 <MonthlyAmountDialog kind="rent" contractId={id} currency={contract.currency}
                   current={rent} minMonth={terms.firstOpenRentMonth} maxMonth={maxMonth}
                   suggestedMonth={terms.nextAdjustmentPeriod?.slice(0, 7)} suggestedAmount={terms.suggestedAmount}
+                  detail={terms.proposals[0] ? `${terms.proposals[0].label} · ${terms.proposals[0].detail}` : terms.waiting}
                   defaultOpen={query.ajustar === "1"} />
                 {terms.firstOpenRentMonth > maxMonth && <CardDescription>No quedan meses disponibles para ajustar.</CardDescription>}
               </>}>
                 <span className="tabular-nums">{formatMoney(contract.currency, rent)}</span>
-                {contract.currentRentSince && <span className="text-muted-foreground"> · desde {periodo(contract.currentRentSince)}</span>}
+                {contract.currentRentSince && !(contract.opening && contract.currentRentSince === contract.startDate) && <span className="text-muted-foreground"> · desde {periodo(contract.currentRentSince)}</span>}
               </Row>
               {expenseAction && <Row label={`Expensas de ${periodo(today)}`} action={expenseAction}>
                 {monthlyExpenses.length ? formatMoney(contract.currency, monthlyExpenses.reduce((sum, e) => sum + Number(e.amount), 0).toFixed(2)) : "Pendientes de informar"}
@@ -323,6 +330,7 @@ export default async function ContractPage({
               <Row label="Comisión">
                 {applicable ? `${Number(applicable.commissionRate).toLocaleString("es-AR")} % sobre ${(commissionLabels[applicable.commissionBasis] ?? applicable.commissionBasis).toLowerCase()}` : "—"}
               </Row>
+              {Number(contract.credit) > 0 && <Row label="Saldo a favor del inquilino">{formatMoney(contract.currency, contract.credit)} · se descuenta de los próximos meses</Row>}
               {contract.status === "vigente" && terms?.nextScheduledAdjustment && (
                 <Row label="Alquiler programado">{formatMoney(contract.currency, terms.nextScheduledAdjustment.amount)} desde {periodo(terms.nextScheduledAdjustment.effectivePeriod)}</Row>
               )}

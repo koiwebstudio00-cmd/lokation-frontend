@@ -37,7 +37,7 @@ function iniciales(nombre: string) {
     .join("");
 }
 
-export function NavUser({ nombre, email, profileHref = "/perfil", onSignOut = signOut }: {
+export function NavUser({ nombre, email, profileHref = "/cuenta", onSignOut = signOut }: {
   nombre: string;
   email: string;
   profileHref?: string;
@@ -103,7 +103,7 @@ export function NavUser({ nombre, email, profileHref = "/perfil", onSignOut = si
                   onClick={() => isMobile && setOpenMobile(false)}
                 >
                   <UserCog />
-                  Mi perfil
+                  Mi cuenta
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>

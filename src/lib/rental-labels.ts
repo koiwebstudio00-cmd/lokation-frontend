@@ -72,7 +72,7 @@ export const tipoSolicitudTone: Record<string, BadgeVariant> = {
 export const prioridadSolicitud: Record<string, [string, BadgeVariant]> = {
   urgente: ["Urgente", "destructive"],
   alta: ["Alta", "warning"],
-  normal: ["Normal", "neutral"],
+  normal: ["Media", "neutral"],
   baja: ["Baja", "outline"],
 };
 export const estadoSolicitudBadge: Record<string, [string, BadgeVariant]> = {
@@ -147,6 +147,9 @@ export const PAYMENT_METHODS = [
 ] as const;
 export const methodLabel = (method: string) => PAYMENT_METHODS.find(([v]) => v === method)?.[1] ?? method;
 
+/** Recibo en PDF de un cobro. */
+export const receiptUrl = (batchId: string) => `/api/recibos/${batchId}`;
+
 /** Sube un comprobante por el proxy del panel. Devuelve el mensaje de error, si hubo. */
 export async function uploadReceipt(target: { batchId?: string; settlementId?: string; kind?: "comprobante" | "factura" }, file: File) {
   if (file.size > 10 * 1024 * 1024) return "El archivo supera los 10 MB.";
@@ -171,6 +174,19 @@ export function personId(person: { dni?: string | null; cuit?: string | null }) 
   if (person.cuit && /^\d{11}$/.test(person.cuit)) return `CUIT ${person.cuit.slice(0, 2)}-${person.cuit.slice(2, 10)}-${person.cuit.slice(10)}`;
   if (person.dni) return `DNI ${/^\d+$/.test(person.dni) ? Number(person.dni).toLocaleString("es-AR") : person.dni}`;
   return null;
+}
+
+/** Tipos de propiedad que se pueden cargar desde un alquiler. */
+export const PROPERTY_TYPES: [string, string][] = [
+  ["departamento", "Departamento"], ["casa", "Casa"], ["duplex", "Dúplex"], ["quinta", "Quinta / Country"],
+  ["local_comercial", "Local comercial"], ["oficina", "Oficina"], ["galpon", "Galpón"], ["estacionamiento", "Cochera"],
+  ["terreno", "Terreno"], ["otro", "Otro"],
+];
+export const propertyType = (tipo: string) => PROPERTY_TYPES.find(([value]) => value === tipo)?.[1] ?? tipo;
+/** Solo números y una coma decimal (hasta 2 decimales), para porcentajes. */
+export function onlyPercent(value: string) {
+  const [int = "", ...rest] = value.replace(/\./g, ",").replace(/[^\d,]/g, "").split(",");
+  return rest.length ? `${int.slice(0, 3)},${rest.join("").slice(0, 2)}` : int.slice(0, 3);
 }
 
 /** Condiciones del contrato (actualización y base de la comisión). */

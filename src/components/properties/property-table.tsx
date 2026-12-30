@@ -128,7 +128,7 @@ export function PropertyTable({
               )}
               <TableCell>
                 <div className="flex items-center gap-2">
-                  <SharePropertyButton propertyId={p.id} compact />
+                  <SharePropertyButton url={p.link_publico ?? null} estado={p.estado} compact />
                   {acciones?.(p)}
                 </div>
               </TableCell>

@@ -1,108 +1,69 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { Inbox, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LeadFilters } from "@/components/leads/lead-filters";
+import { ExportButton } from "@/components/export-button";
+import { LeadFilters, VistaConsultasToggle } from "@/components/leads/lead-filters";
 import { LeadRow } from "@/components/leads/lead-row";
 import { LeadTable } from "@/components/leads/lead-table";
+import { PipelineBoard } from "@/components/leads/pipeline-board";
 import { Pagination } from "@/components/pagination";
 import { RefreshButton } from "@/components/refresh-button";
-import { VistaToggle } from "@/components/vista-toggle";
 import { getCurrentUser } from "@/lib/api";
-import { getLeads, getLeadStats, getVendedores } from "@/lib/queries";
-import { getVista } from "@/lib/vista";
+import { getLeads, getLeadStats, getOpcionesConsultas, getPipeline, getVendedores } from "@/lib/queries";
+import { getVistaConsultas } from "@/lib/vista";
 
 export const metadata = { title: "Consultas — Cubiko AI" };
 
-type SearchParams = Promise<Record<string, string | undefined>>;
-
-export default async function ConsultasPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
+export default async function ConsultasPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await searchParams;
-  const me = await getCurrentUser();
-  const esAdmin = me?.rol === "admin" || me?.rol === "super_admin";
-
-  const [{ leads, count, page }, vendedores, vista, stats] = await Promise.all([
-    getLeads({
-      q: params.q,
-      estado: params.estado,
-      canal: params.canal,
-      clasificacion: params.clasificacion,
-      asignado: params.asignado,
-      atencion: params.atencion,
-      pagina: params.pagina ? Number(params.pagina) : 1,
-    }),
-    esAdmin ? getVendedores() : Promise.resolve([]),
-    getVista(),
-    esAdmin ? getLeadStats() : Promise.resolve(null),
+  const params = Object.fromEntries(Object.entries(await searchParams).flatMap(([k,v]) =>
+    typeof v === "string" ? [[k,v] as const] : []));
+  const [me, opciones, vista] = await Promise.all([
+    getCurrentUser(), getOpcionesConsultas(), getVistaConsultas(params.vista),
   ]);
-
+  const esAdmin = me?.rol === "admin" || me?.rol === "super_admin";
+  const tablero = vista === "pipeline";
+  const filtros = { ...params, pagina: Number(params.pagina) || 1 };
+  const [lista, pipeline, vendedores, stats] = await Promise.all([
+    tablero ? null : getLeads(filtros), tablero ? getPipeline(filtros) : null,
+    esAdmin ? getVendedores() : [], esAdmin && !tablero ? getLeadStats() : null,
+  ]);
+  const total = lista?.count ?? pipeline?.columnas.reduce((s, c) => s + c.total, 0) ?? 0;
+  const retorno = "?volver=" + encodeURIComponent(new URLSearchParams({ ...params, vista }).toString());
   const clasif = stats?.por_clasificacion;
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold">Consultas</h1>
-          <p className="text-sm text-muted-foreground">
-            {esAdmin
-              ? "Todo lo que entra por el sitio y lo que carga el equipo."
-              : "Las consultas asignadas a vos y las de tus propiedades."}{" "}
-            {count} en total.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <VistaToggle vista={vista} />
-          <RefreshButton label="Actualizar consultas" />
-          <Button asChild size="sm">
-            <Link href="/consultas/nueva" prefetch={false}>
-              <Plus /> Cargar consulta
-            </Link>
-          </Button>
-        </div>
+  return <div className="@container min-w-0 space-y-4">
+    <div className="flex flex-wrap items-center gap-3">
+      <h1 className="mr-auto flex items-center gap-2.5 text-2xl font-semibold tracking-tight">Consultas
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm tabular-nums tracking-normal">{total}</span>
+      </h1>
+      <div className="order-last w-full @min-[44rem]:order-none @min-[44rem]:w-auto">
+        <VistaConsultasToggle vista={vista} />
       </div>
-
-      {clasif && (
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: "Potenciales", value: clasif.potencial ?? 0 },
-            { label: "Fantasmas", value: clasif.fantasma ?? 0 },
-            { label: "Sin clasificar", value: clasif.sin_clasificar ?? 0 },
-          ].map((s) => (
-            <div key={s.label} className="rounded-xl border bg-background p-3">
-              <p className="text-2xl font-semibold tabular-nums">{s.value}</p>
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <Suspense>
-        <LeadFilters vendedores={vendedores} puedeFiltrarPorVendedor={esAdmin} />
-      </Suspense>
-
-      {leads.length === 0 ? (
-        <div className="rounded-xl flex flex-col items-center gap-2 border border-dashed p-12 text-center">
-          <Inbox className="size-8 text-muted-foreground" />
-          <p className="font-medium">No hay consultas para mostrar</p>
-          <p className="text-sm text-muted-foreground">
-            Cuando alguien escriba desde el sitio público, va a aparecer acá.
-          </p>
-        </div>
-      ) : vista === "tabla" ? (
-        <LeadTable leads={leads} />
-      ) : (
-        <ul className="space-y-2">
-          {leads.map((lead) => (
-            <LeadRow key={lead.id} lead={lead} />
-          ))}
-        </ul>
-      )}
-
-      <Pagination page={page} count={count} basePath="/consultas" searchParams={params} />
+      <div className="flex items-center gap-2">
+        {me?.rol === "admin" && total > 0 && <ExportButton href="/exportar/consultas" query={params} className="h-8 md:h-8" />}
+        <RefreshButton label="Actualizar consultas" />
+        <Button asChild size="sm"><Link href="/consultas/nueva" prefetch={false}>
+          <Plus /><span className="hidden @sm:inline">Cargar consulta</span><span className="@sm:hidden">Nueva</span>
+        </Link></Button>
+      </div>
     </div>
-  );
+    {clasif && <div className="grid grid-cols-3 gap-2">
+      {[["Potenciales", clasif.potencial], ["Fantasmas", clasif.fantasma], ["Sin clasificar", clasif.sin_clasificar]]
+        .map(([label, value]) => <div key={label} className="rounded-xl border bg-background p-3">
+          <p className="text-2xl font-semibold tabular-nums">{value ?? 0}</p>
+          <p className="text-xs text-muted-foreground">{label}</p>
+        </div>)}
+    </div>}
+    <LeadFilters diasCierres={opciones.diasCierres} vendedores={vendedores} propiedades={opciones.propiedades} pipeline={tablero} />
+    {pipeline && <PipelineBoard instante={pipeline.instante} key={retorno} data={pipeline} filtros={filtros} retorno={retorno} />}
+    {lista && <>
+      {!lista.leads.length ? <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
+        <Inbox className="size-8 text-muted-foreground" /><p>No hay consultas para mostrar</p>
+      </div> : vista === "tabla" ? <LeadTable leads={lista.leads} retorno={retorno} /> :
+        <ul className="space-y-2">{lista.leads.map(lead => <LeadRow key={lead.id} lead={lead} retorno={retorno} />)}</ul>}
+      <Pagination page={lista.page} count={lista.count} basePath="/consultas" searchParams={params} />
+    </>}
+  </div>;
 }

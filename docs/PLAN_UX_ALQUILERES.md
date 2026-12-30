@@ -287,7 +287,7 @@ Un solo componente (`dialog` en escritorio, `drawer` en celular), abierto desde 
    - **Comprobante** opcional: imagen o PDF.
 4. **Guardar** → `toast` y, dentro del mismo diálogo, **Ver en Pagos** y **Registrar otro cobro**.
 
-**Sin recibos en esta etapa:** no se genera PDF ni número de recibo. El respaldo del cobro es el comprobante adjunto.
+**Recibos:** en esta etapa no se generaban. Desde diciembre de 2026 cada cobro emite el suyo en PDF, con número por inmobiliaria. El comprobante adjunto es el archivo que manda quien paga.
 
 ### 6.6 Pagos (`/alquileres/pagos`)
 
@@ -352,7 +352,7 @@ Se conserva la pantalla actual (tabla y conversación). Cambios:
 | B-9 | Propiedad mínima | `POST /v1/properties` acepta el alta mínima del asistente (título, dirección, tipo, no publicada) para Admin y Vendedor. |
 | B-10 | Medio de pago | `method` pasa de texto libre a enum. Los valores conocidos se mapean; el resto queda como `otro` con el texto original en `reference`. |
 
-Todo con `tenant_id`, RLS y pruebas con dos inmobiliarias, Admin, Vendedor propio y ajeno, Community y portal. **No se generan recibos ni PDF.**
+Todo con `tenant_id`, RLS y pruebas con dos inmobiliarias, Admin, Vendedor propio y ajeno, Community y portal. No se generan recibos ni PDF (se agregaron en diciembre de 2026).
 
 ---
 
@@ -498,7 +498,7 @@ Cada etapa se publica sola (migraciones → backend → panel).
 | # | Decisión |
 | --- | --- |
 | T-1 | Solicitudes se mantiene como ítem del menú. |
-| T-2 | No se generan recibos ni PDF en esta etapa. El respaldo de cada cobro es el comprobante adjunto. |
+| T-2 | No se generan recibos ni PDF en esta etapa. El respaldo de cada cobro es el comprobante adjunto. Reemplazada en diciembre de 2026: cada cobro emite su recibo. |
 | T-3 | Solo componentes de shadcn/ui instalados con su CLI, con variantes y tokens como única personalización. |
 | T-4 | Cada pantalla se diseña y verifica para celular y escritorio. |
 | T-5 | El contrato es el centro del módulo y tiene una sola ficha. |

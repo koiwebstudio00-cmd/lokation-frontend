@@ -36,7 +36,7 @@ export function Notifications({ full = false }: { full?: boolean }) {
   };
   const content = (item: Notification) => <>
     <span className="flex items-center gap-2 font-medium">{!item.readAt && <span className="size-2 shrink-0 rounded-full bg-primary" aria-label="Sin leer" />}{item.title}</span>
-    <span className="mt-1 block text-sm text-muted-foreground">{item.body}</span>
+    <span className={`mt-1 text-sm text-muted-foreground ${full ? "block whitespace-pre-line" : "line-clamp-3"}`}>{item.body}</span>
     <time dateTime={item.createdAt} className="mt-2 block text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</time>
   </>;
   const status = <>{error && <div role="alert" className="p-3 text-sm text-destructive">{error}<Button variant="ghost" size="sm" onClick={() => void refresh()}>Reintentar</Button></div>}
@@ -45,9 +45,9 @@ export function Notifications({ full = false }: { full?: boolean }) {
   if (full) return <section className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Notificaciones</h1><p className="text-sm text-muted-foreground">{data ? `${data.unread} sin leer` : "Tu actividad reciente"}</p></div>
       <Button variant="outline" disabled={busy || !data?.unread} onClick={() => void mark()}><CheckCheck className="size-4" />Marcar todas como leídas</Button></div>
-    {status}<div className="divide-y overflow-hidden rounded-xl border bg-card">{data?.items.map(item => <article key={item.id} className={`flex flex-wrap items-center justify-between gap-4 p-4 ${!item.readAt ? "bg-primary/5" : ""}`}>
-      <Link href={item.href} className="min-w-0 flex-1 break-words" onClick={() => { if (!item.readAt) void mark(item.id); }}>{content(item)}</Link>
-      {!item.readAt && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void mark(item.id)}>Marcar como leída</Button>}
+    {status}<div className="divide-y overflow-hidden rounded-xl border bg-card">{data?.items.map(item => <article key={item.id} className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 ${!item.readAt ? "bg-primary/5" : ""}`}>
+      <Link href={item.href} className="min-w-0 basis-full break-words sm:flex-1 sm:basis-0" onClick={() => { if (!item.readAt) void mark(item.id); }}>{content(item)}</Link>
+      {!item.readAt && <Button variant="ghost" size="sm" className="-ml-3 sm:ml-0" disabled={busy} onClick={() => void mark(item.id)}>Marcar como leída</Button>}
     </article>)}</div>
     {data && data.total > 20 && <nav aria-label="Páginas de notificaciones" className="flex items-center justify-center gap-4"><Button variant="outline" disabled={page === 1} onClick={() => setPage(page-1)}>Anterior</Button><span>{page} / {Math.ceil(data.total/20)}</span><Button variant="outline" disabled={page*20 >= data.total} onClick={() => setPage(page+1)}>Siguiente</Button></nav>}
   </section>;

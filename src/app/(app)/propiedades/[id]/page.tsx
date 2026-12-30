@@ -13,6 +13,7 @@ import { PhotoManager } from "@/components/properties/photo-manager";
 import { PropertyGallery } from "@/components/properties/property-gallery";
 import { PropertyMap } from "@/components/properties/property-map";
 import { SharePropertyButton } from "@/components/properties/share-property-button";
+import { TareasVinculadas } from "@/components/tasks/tareas-vinculadas";
 import { getCurrentUser } from "@/lib/api";
 import { propertyInfo } from "@/actions/nuevo-alquiler";
 import { getProperty } from "@/lib/queries";
@@ -70,7 +71,7 @@ export default async function PropiedadPage({
   // Datos internos y mensaje para el grupo: solo admin y vendedores (la API
   // tampoco le manda los datos internos a community).
   const verInterno = esAdmin || me?.rol === "agente";
-  const puedeGestionarAlquiler = (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
+  const puedeGestionarAlquiler = me?.funciones.includes("alquileres") && (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
     && (property.managed || property.operacion === "alquiler" || property.operacion === "ambos");
   const alquiler = puedeGestionarAlquiler ? await propertyInfo(property.id) : null;
   const faltan = property.faltantes;
@@ -203,7 +204,7 @@ export default async function PropiedadPage({
                 : <Link href={`/alquileres/contratos/nuevo?propiedad=${property.id}`}><KeyRound /> Registrar alquiler</Link>}
             </Button>
           )}
-          {!property.administrationOnly && property.estado !== "borrador" && <SharePropertyButton propertyId={property.id} />}
+          {!property.administrationOnly && property.estado !== "borrador" && <SharePropertyButton url={property.link_publico} estado={property.estado} />}
           <EstadoCompletitud estado={property.estado} faltantes={faltan} />
         </div>
       </div>
@@ -410,6 +411,8 @@ export default async function PropiedadPage({
           {new Date(property.created_at).toLocaleDateString("es-AR")}
         </p>
       </div>
+
+      {me && verInterno && <TareasVinculadas property={{ id: property.id, titulo: property.titulo, direccion: property.direccion }} admin={me.rol === "admin"} me={me.id} />}
 
       {verInterno && <MensajeGrupo mensaje={mensajeGrupo(property, vendedor)} />}
     </div>

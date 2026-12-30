@@ -56,6 +56,8 @@ export type ComboboxOption = {
 type ComboboxProps = {
   options: ComboboxOption[];
   value?: string;
+  /** Valor inicial cuando el componente guarda la elección por su cuenta (con `name`). */
+  defaultValue?: string;
   onValueChange?: (value: string, option?: ComboboxOption) => void;
   /** Título del drawer en celular y nombre accesible de la lista. */
   title: string;
@@ -78,6 +80,7 @@ type ComboboxProps = {
 function Combobox({
   options,
   value,
+  defaultValue = "",
   onValueChange,
   title,
   placeholder = "Elegí una opción",
@@ -94,7 +97,7 @@ function Combobox({
 }: ComboboxProps) {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
-  const [internal, setInternal] = React.useState(value ?? "");
+  const [internal, setInternal] = React.useState(value ?? defaultValue);
   const current = value ?? internal;
 
   // En búsqueda por servidor la opción elegida puede no venir en la próxima

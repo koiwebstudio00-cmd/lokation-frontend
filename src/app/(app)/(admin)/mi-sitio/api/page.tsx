@@ -27,13 +27,13 @@ export default async function ApiGuidePage() {
     <Section id="clave" title="1. Crear y guardar la API key">
       <p>En <Link href="/mi-sitio" className="underline">Mi sitio web</Link>, elegí <strong>Conectar mi web propia</strong> y creá una clave con un nombre reconocible. Se genera con el permiso <code>export:read</code> y se muestra completa una sola vez. Sólo permite leer información de tu inmobiliaria.</p>
       <p>Guardala en las variables privadas del servidor de tu web. No uses prefijos <code>NEXT_PUBLIC_</code> o <code>VITE_</code>, ni incluyas la clave en el código del navegador. Si tu web es estática, agregá una función de servidor que consulte Cubiko AI.</p>
-      <Code>{`# Variables privadas del servidor de TU WEB\nLOKATION_API_URL=${base}\nLOKATION_API_KEY=REEMPLAZAR_POR_TU_CLAVE`}</Code>
+      <Code>{`# Variables privadas del servidor de TU WEB\nCUBIKO_API_URL=${base}\nCUBIKO_API_KEY=REEMPLAZAR_POR_TU_CLAVE`}</Code>
       <p>Podés revocarla desde Mi sitio web. La web que la use dejará de acceder hasta configurar una clave nueva.</p>
     </Section>
 
     <Section id="propiedades" title="2. Mostrar el catálogo y las fichas">
       <p>Enviá la clave en el encabezado <code>X-Api-Key</code>. Este ejemplo JavaScript se ejecuta exclusivamente en el servidor de tu web:</p>
-      <Code>{`const base = process.env.LOKATION_API_URL.replace(/\\/$/, "");\nconst response = await fetch(\n  base + "/v1/export/properties?estado=disponible&page=1&limit=24",\n  {\n    headers: { "X-Api-Key": process.env.LOKATION_API_KEY },\n    cache: "no-store",\n  }\n);\nif (!response.ok) throw new Error("No se pudo cargar el catálogo");\nconst { data: propiedades, meta } = await response.json();\nconst totalPaginas = Math.ceil(meta.total / meta.limit);`}</Code>
+      <Code>{`const base = process.env.CUBIKO_API_URL.replace(/\\/$/, "");\nconst response = await fetch(\n  base + "/v1/export/properties?estado=disponible&page=1&limit=24",\n  {\n    headers: { "X-Api-Key": process.env.CUBIKO_API_KEY },\n    cache: "no-store",\n  }\n);\nif (!response.ok) throw new Error("No se pudo cargar el catálogo");\nconst { data: propiedades, meta } = await response.json();\nconst totalPaginas = Math.ceil(meta.total / meta.limit);`}</Code>
       <p>La respuesta tiene <code>data</code> (propiedades) y <code>meta</code> con <code>page</code>, <code>limit</code> y <code>total</code>. Solicitá las páginas siguientes según la navegación de tu web. El límite es de 100 propiedades por página; por defecto se devuelven 24.</p>
       <p>Usá <code>estado=disponible</code> para un catálogo de propiedades disponibles. Sin ese filtro también pueden aparecer reservadas o vendidas. Podés filtrar por <code>operacion</code> (venta/alquiler), <code>tipo</code>, <code>zona</code>, <code>ciudad</code>, <code>dormitorios</code> y <code>q</code> (texto). Construí los parámetros con <code>URLSearchParams</code>.</p>
       <Code>{`GET /v1/export/properties?estado=disponible&operacion=venta&page=1&limit=24\nGET /v1/export/properties/SLUG_O_UUID\nGET /v1/export/zonas?estado=disponible\nGET /v1/export/ciudades?estado=disponible`}</Code>

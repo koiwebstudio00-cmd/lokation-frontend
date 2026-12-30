@@ -16,7 +16,7 @@ export function FeedbackFeed({ items, now }: { items: FeedbackItem[]; now: Date 
       {items.map((f) => (
         <li key={f.id}>
           <Link
-            href={`/sugerencias-y-reportes/${f.id}`}
+            href={`/feedback/${f.id}`}
             prefetch={false}
             aria-label={`Abrir publicación: ${f.titulo}`}
             className="flex gap-3 p-4 transition-colors hover:bg-muted/40 focus-visible:outline-ring"

@@ -6,13 +6,14 @@ import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemSeparator, ItemTitle } from "@/components/ui/item";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ExportButton } from "@/components/export-button";
 import { ListFilters } from "@/components/rentals/list-filters";
 import { RentalPageHeader } from "@/components/rentals/page-header";
 import { Pager } from "@/components/rentals/pager";
 import { PersonActions } from "@/components/rentals/person-actions";
 import { NewPersonDialog } from "@/components/rentals/person-dialog";
 import { StatusFilter } from "@/components/rentals/status-filter";
-import { clientRoleLabels, type Client } from "@/lib/clients";
+import { clientRoleLabels, filtrosPersonas, type Client } from "@/lib/clients";
 import { formatMoney, PORTAL_STATE, personId } from "@/lib/rental-labels";
 
 export const metadata = { title: "Personas — Cubiko AI" };
@@ -70,7 +71,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const rol = filters.find((option) => option.value === q.rol)?.value ?? "todas";
   const deleted = rol === "eliminadas";
   const result = await apiFetch<{ data: RentalPersonRow[]; meta: { page: number; limit: number; total: number } }>("/v1/rental-people", {
-    query: { role: rol === "todas" || deleted ? undefined : rol, estado: deleted ? "eliminadas" : undefined, q: q.q, page: q.page, limit: 20 },
+    query: { ...filtrosPersonas({ rol, q: q.q }), page: q.page, limit: 20 },
   });
   const canEdit = (person: RentalPersonRow) => admin || person.createdById === me?.id;
   const actions = (person: RentalPersonRow) => (
@@ -86,7 +87,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         primary={<NewPersonDialog />}
       />
       <div className="space-y-3">
-        <StatusFilter label="Rol" param="rol" value={rol} defaultValue="todas" options={filters} />
+        <div className="flex min-w-0 items-center gap-2">
+          <StatusFilter className="min-w-0 flex-1" label="Rol" param="rol" value={rol} defaultValue="todas" options={filters} />
+          {admin && meta.total > 0 && <ExportButton href="/exportar/personas" query={{ rol, q: q.q }} />}
+        </div>
         <ListFilters search={{ placeholder: "Nombre, DNI, CUIT o email", label: "Buscar personas" }} />
       </div>
       {data.length === 0 ? (

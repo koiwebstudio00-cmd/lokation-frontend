@@ -22,7 +22,7 @@ export function LeadTakeButton({ leadId }: { leadId: string }) {
         });
       }}
     >
-      <UserCheck /> {pending ? "Tomando..." : "Tomar lead"}
+      <UserCheck /> {pending ? "Tomando..." : "Tomar consulta"}
     </Button>
   );
 }

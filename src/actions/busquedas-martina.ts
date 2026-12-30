@@ -41,6 +41,8 @@ export async function guardarSeguimiento(lead: string, datos: FormData) {
             : { activa: accion === "activar" },
       });
     } else return "Acción desconocida.";
+    revalidatePath("/consultas");
+    revalidatePath(`/consultas/${lead}`);
     revalidatePath(`/consultas/${lead}/ficha`);
     return null;
   } catch (e) {

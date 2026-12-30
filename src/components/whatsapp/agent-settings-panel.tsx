@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bot,
@@ -9,8 +10,11 @@ import {
   CirclePlay,
   ExternalLink,
   Handshake,
+  ListChecks,
   MessageSquareText,
+  Paperclip,
   Search,
+  Shuffle,
   Settings2,
   Wrench
 } from "lucide-react";
@@ -34,11 +38,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FollowupSettings } from "@/lib/queries";
 
-type Tab = "followups" | "behavior" | "tools";
+type Tab = "behavior" | "followups" | "tools";
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof Settings2 }> = [
-  { id: "followups", label: "Seguimientos", icon: MessageSquareText },
   { id: "behavior", label: "Comportamiento", icon: Settings2 },
+  { id: "followups", label: "Seguimientos", icon: MessageSquareText },
   { id: "tools", label: "Herramientas", icon: Wrench }
 ];
 
@@ -46,7 +50,12 @@ const TOOLS = [
   {
     name: "Buscar propiedades",
     icon: Search,
-    description: "Busca opciones reales aplicando operación, tipo, zona y presupuesto confirmado."
+    description: "Busca opciones reales por operación, tipo, zonas, dormitorios y presupuesto. No repite las que la persona ya vio o descartó ni supera su tope."
+  },
+  {
+    name: "Buscar parecidas",
+    icon: Shuffle,
+    description: "A partir de una propiedad, ofrece otras similares y cuenta en qué cambian. Sirve cuando esa ya no está disponible."
   },
   {
     name: "Identificar propiedad",
@@ -59,11 +68,24 @@ const TOOLS = [
     description: "Recupera los datos actualizados y el enlace de una propiedad ya identificada."
   },
   {
-    name: "Derivar a vendedor",
+    name: "Leer audios, imágenes y archivos",
+    icon: Paperclip,
+    description: "Transcribe audios y lee fotos, capturas, PDF, Word y planillas. El archivo queda en el chat para el equipo. Los videos se guardan, pero Martina pide que le cuenten qué muestran."
+  },
+  {
+    name: "Anotar pedidos de alquileres",
+    icon: ListChecks,
+    description: "Convierte consultas y reclamos de inquilinos y propietarios en tareas, con su prioridad."
+  },
+  {
+    name: "Pasar a una persona",
     icon: Handshake,
-    description: "Asigna la conversación a un vendedor y le entrega el contexto reunido por el agente."
+    description: "Asigna la conversación por visita, reserva, tasación o pedido de la persona, con un resumen de lo hablado."
   }
 ];
+
+const cupo = ({ usado, limite }: FollowupSettings["consumo"]["mensajes_ia"]) =>
+  usado.toLocaleString("es-AR") + (limite === null ? "" : " de " + limite.toLocaleString("es-AR"));
 
 export function AgentSettingsPanel({
   settings,
@@ -73,7 +95,7 @@ export function AgentSettingsPanel({
   connectedNumbers: number;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>("followups");
+  const [tab, setTab] = useState<Tab>("behavior");
   const [pending, startTransition] = useTransition();
   const operational = settings.agentEnabled && connectedNumbers > 0;
 
@@ -106,7 +128,9 @@ export function AgentSettingsPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-semibold">Estado del agente</h2>
                 <Badge variant={operational ? "default" : "secondary"}>
-                  {!settings.agentEnabled
+                  {!settings.martinaHabilitada
+                    ? "No habilitada"
+                    : !settings.agentEnabled
                     ? "Apagado"
                     : connectedNumbers > 0
                       ? "Operativo"
@@ -114,16 +138,23 @@ export function AgentSettingsPanel({
                 </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
-                {!settings.agentEnabled
+                {!settings.martinaHabilitada
+                  ? "Martina no está incluida en tu cuenta. Las consultas llegan igual y las atiende tu equipo. Escribinos para activarla."
+                  : !settings.agentEnabled
                   ? "El agente no responderá mensajes nuevos en ninguna conversación."
                   : connectedNumbers > 0
                     ? `El agente está atendiendo en ${connectedNumbers} número${connectedNumbers === 1 ? "" : "s"} de WhatsApp.`
                     : "El agente está encendido, pero necesita un número de WhatsApp activo para recibir mensajes."}
               </p>
+              {settings.martinaHabilitada && <p className="text-sm text-muted-foreground">
+                Este mes: {cupo(settings.consumo.mensajes_ia)} mensajes y {cupo(settings.consumo.seguimientos)} {settings.consumo.seguimientos_plantilla
+                  ? <>recordatorios y novedades. Seguimientos con plantilla aprobada de WhatsApp: {cupo(settings.consumo.seguimientos_plantilla)}.</>
+                  : "seguimientos."}
+              </p>}
             </div>
           </div>
 
-          {settings.agentEnabled ? (
+          {!settings.martinaHabilitada ? null : settings.agentEnabled ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" disabled={pending}>
@@ -206,9 +237,12 @@ export function AgentSettingsPanel({
               <div>
                 <h3 className="font-semibold">Comportamiento del agente</h3>
                 <p className="text-sm text-muted-foreground">
-                  Configurá cómo se presenta y responde para tu inmobiliaria.
+                  Martina ya sabe conversar, buscar y derivar. Acá ajustás lo propio de tu inmobiliaria; todo es opcional.
                 </p>
               </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/probar-agente">Probar agente</Link>
+              </Button>
             </div>
             <AgentConfigForm config={settings.agentConfig} />
           </div>
@@ -219,14 +253,9 @@ export function AgentSettingsPanel({
             aria-labelledby="tab-tools"
             className="space-y-4 p-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-semibold">Herramientas del nuevo motor</h3>
-                <p className="text-sm text-muted-foreground">
-                  Las consultas de propiedades están disponibles para pruebas. La derivación funciona sólo en el motor experimental; la activación general sigue pendiente.
-                </p>
-              </div>
-              <Badge variant="secondary">En desarrollo</Badge>
+            <div>
+              <h3 className="font-semibold">Qué puede hacer Martina</h3>
+              <p className="text-sm text-muted-foreground">Consulta y registra siempre dentro de tu inmobiliaria.</p>
             </div>
             <div className="rounded-xl divide-y border">
               {TOOLS.map((tool) => (

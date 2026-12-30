@@ -5,13 +5,13 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type { FeedbackEstado, FeedbackTipo } from "@/lib/types";
 
 /**
- * Acciones de Sugerencias y reportes (canal de soporte con Koi). El navegador
+ * Acciones de Feedback (canal de soporte con Koi). El navegador
  * nunca habla con la API: pasa por estas Server Actions, que reenvían la
  * sesión. Los adjuntos usan el mismo flujo de 3 pasos que las fotos de
  * propiedad (presign → PUT directo al almacenamiento de la API → confirm).
  */
 
-const BASE = "/sugerencias-y-reportes";
+const BASE = "/feedback";
 
 function message(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;

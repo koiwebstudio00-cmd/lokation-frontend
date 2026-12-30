@@ -55,7 +55,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     preparada: "Por pagar", pagada: "Pagado", cancelada: "Cancelado", nueva: "Nueva", en_curso: "En curso",
     esperando_cliente: "Espera al cliente", resuelta: "Resuelta" },
   terminated_by: { inquilino: "Inquilino", propietario: "Propietario", mutuo: "De común acuerdo" },
-  priority: { baja: "Baja", normal: "Normal", alta: "Alta", urgente: "Urgente" },
+  priority: { baja: "Baja", normal: "Media", alta: "Alta", urgente: "Urgente" },
   modalidad: { transferencia: "Transferencia", efectivo: "Efectivo" },
   origin: { manual: "Manual", automatico: "Automático" },
 };

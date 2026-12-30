@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 /**
  * Vuelve a pedir la página al servidor cada `cadaMs` mientras la pestaña está
  * visible, y al volver a ella. Para pantallas donde otros escriben mientras
- * mirás (Sugerencias y reportes). Mismo criterio que la campana: polling
+ * mirás (Feedback). Mismo criterio que la campana: polling
  * simple, sin conexiones abiertas.
  */
 export function AutoRefresh({ cadaMs = 30_000 }: { cadaMs?: number }) {

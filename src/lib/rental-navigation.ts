@@ -9,6 +9,7 @@ export const rentalNavigation = [
     label: "Contratos",
     incluye: ["/alquileres/contratos/", "/alquileres/propiedades"],
   },
+  { href: "/alquileres/ajustes", label: "Ajustes" },
   { href: "/alquileres/pagos", label: "Pagos", incluye: ["/alquileres/pagos/"] },
   {
     href: "/alquileres/solicitudes",
