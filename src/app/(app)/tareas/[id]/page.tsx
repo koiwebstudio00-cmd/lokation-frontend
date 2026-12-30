@@ -47,7 +47,7 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
       {t.sharedPhone && <a href={waLink(t.sharedPhone)} target="_blank" rel="noopener noreferrer" className={cn("inline-flex items-center gap-1", enlace)}><WhatsappIcon className="size-4" />Escribirle</a>}</span>],
     ["Consulta", t.consulta && <Link href={`/consultas/${t.consulta.leadId}`} prefetch={false} className={enlace}>{t.consulta.lead.nombre}</Link>],
     ["Pedido", t.martina && <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{CONTACTOS[t.martina.contacto]}
-      {t.martina.requestId && me.rol !== "community" && <Link href={`/alquileres/solicitudes/${t.martina.requestId}`} prefetch={false} className={enlace}>Ver solicitud</Link>}
+      {t.martina.requestId && me.rol !== "community" && me.funciones.includes("alquileres") && <Link href={`/alquileres/solicitudes/${t.martina.requestId}`} prefetch={false} className={enlace}>Ver solicitud</Link>}
       {t.martina.conversation && <Link href={`/consultas/${t.martina.conversation.leadId}`} prefetch={false} className={enlace}>Ver chat</Link>}</span>]
   ];
   return (

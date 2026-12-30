@@ -16,7 +16,7 @@ test("dice cuánto queda de cada límite", () => {
   assert.deepEqual(usoDe(28, 34), { porcentaje: (28 / 34) * 100, resto: "Quedan 6", completo: false });
   assert.deepEqual(usoDe(1, 1), { porcentaje: 100, resto: "Completo", completo: true });
   assert.deepEqual(usoDe(40, 34), { porcentaje: 100, resto: "Completo", completo: true });
-  assert.deepEqual(usoDe(0, 0), { porcentaje: 100, resto: "Completo", completo: true });
+  assert.deepEqual(usoDe(0, 0), { porcentaje: 0, resto: "No incluido", completo: false });
   assert.deepEqual(usoDe(5, null), { porcentaje: 0, resto: "Sin límite", completo: false });
 });
 test("las fechas no se corren de día", () => {

@@ -71,7 +71,7 @@ export default async function PropiedadPage({
   // Datos internos y mensaje para el grupo: solo admin y vendedores (la API
   // tampoco le manda los datos internos a community).
   const verInterno = esAdmin || me?.rol === "agente";
-  const puedeGestionarAlquiler = (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
+  const puedeGestionarAlquiler = me?.funciones.includes("alquileres") && (me?.rol === "admin" || (me?.rol === "agente" && isOwner))
     && (property.managed || property.operacion === "alquiler" || property.operacion === "ambos");
   const alquiler = puedeGestionarAlquiler ? await propertyInfo(property.id) : null;
   const faltan = property.faltantes;

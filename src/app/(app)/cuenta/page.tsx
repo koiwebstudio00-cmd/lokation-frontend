@@ -5,7 +5,7 @@ import { PlanSummary } from "@/components/account/plan-summary";
 import { ProfileSection } from "@/components/account/profile-section";
 import { SectionTabs } from "@/components/nav/section-tabs";
 import { apiFetch, getCurrentUser } from "@/lib/api";
-import type { Cuenta } from "@/lib/cuenta";
+import type { Cuenta, Planes } from "@/lib/cuenta";
 
 export const metadata = { title: "Mi cuenta — Cubiko AI" };
 
@@ -20,12 +20,12 @@ export default async function CuentaPage({ searchParams }: { searchParams: Promi
   // El plan y los datos de la inmobiliaria son del administrador; el resto ve su perfil.
   const admin = me.rol === "admin";
   const vista = !admin ? "perfil" : SECCIONES.find((s) => s.id === seccion)?.id ?? "plan";
-  const cuenta = vista === "perfil" ? null : await apiFetch<Cuenta>("/v1/cuenta");
+  const [cuenta, planes] = await Promise.all([vista === "perfil" ? null : apiFetch<Cuenta>("/v1/cuenta"), vista === "plan" ? apiFetch<Planes>("/v1/cuenta/planes") : null]);
   return (
     <div className="@container mx-auto w-full max-w-6xl min-w-0 space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Mi cuenta</h1>
       {admin && <SectionTabs label="Mi cuenta" items={SECCIONES.map(({ id, ...s }) => ({ ...s, active: id === vista }))} />}
-      {!cuenta ? <ProfileSection /> : vista === "plan" ? <PlanSummary cuenta={cuenta} /> : <AgencySummary cuenta={cuenta} />}
+      {!cuenta ? <ProfileSection /> : planes ? <PlanSummary cuenta={cuenta} funciones={me.funciones} planes={planes} /> : <AgencySummary cuenta={cuenta} />}
     </div>
   );
 }

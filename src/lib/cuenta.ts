@@ -1,8 +1,14 @@
 export type EstadoCuenta = "suspendida" | "prueba" | "al_dia" | "vencida" | "sin_vencimiento";
+export const FUNCIONES = { martina: "Martina", alquileres: "Alquileres", web: "Página web", plantillas: "Plantillas de WhatsApp" } as const;
+export type Funcion = keyof typeof FUNCIONES;
+export type PlanOfrecido = { id: string; nombre: string; descripcion: string | null; moneda: string; precio_mensual: number | null; precio_anual: number | null;
+  limites: Record<string, number | null>; funciones: Funcion[]; recomendado: boolean; actual: boolean };
+export type Planes = { planes: PlanOfrecido[]; pedido: { planId: string; createdAt: string } | null };
 export type Pago = { id: string; fecha: string; desde: string; hasta: string; moneda: string; importe: string; medio: string };
 export type Cuenta = {
   estado: EstadoCuenta; desde: string; vence: string | null; ciclo: "mensual" | "anual";
   plan: { nombre: string; moneda: string; precio: number | null } | null;
+  plan_siguiente: { nombre: string; desde: string } | null;
   /** Ausente o `null`: sin límite. */
   limites: Record<string, number | null>; uso: Record<string, number>;
   inmobiliaria: Partial<Record<"nombre" | "razon_social" | "cuit" | "telefono" | "email" | "direccion" | "ciudad" | "logo", string | null>>;
@@ -38,6 +44,7 @@ export function periodoDe({ estado, desde, vence }: Pick<Cuenta, "estado" | "des
 
 export function usoDe(usado: number, limite: number | null | undefined) {
   if (limite == null) return { porcentaje: 0, resto: "Sin límite", completo: false };
+  if (limite === 0) return { porcentaje: 0, resto: "No incluido", completo: false };
   const libres = limite - usado;
-  return { porcentaje: limite ? Math.min(100, (usado / limite) * 100) : 100, resto: libres > 0 ? `${libres === 1 ? "Queda" : "Quedan"} ${libres.toLocaleString("es-AR")}` : "Completo", completo: libres <= 0 };
+  return { porcentaje: Math.min(100, (usado / limite) * 100), resto: libres > 0 ? `${libres === 1 ? "Queda" : "Quedan"} ${libres.toLocaleString("es-AR")}` : "Completo", completo: libres <= 0 };
 }

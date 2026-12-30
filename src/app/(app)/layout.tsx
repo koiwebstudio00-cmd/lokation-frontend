@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [consultasSinTomar, tareasImportantes, solicitudesPendientes] = await Promise.all([
     me.rol === "community" ? 0 : getConsultasSinTomarCount(),
     ["admin", "agente", "community"].includes(me.rol) ? getTareasImportantesCount() : 0,
-    ["admin", "agente"].includes(me.rol) ? getSolicitudesAbiertasCount() : 0,
+    ["admin", "agente"].includes(me.rol) && me.funciones.includes("alquileres") ? getSolicitudesAbiertasCount() : 0,
   ]);
 
   // `sidebar_state` la escribe el propio SidebarProvider al abrir o cerrar la
@@ -36,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         nombre={me.nombre}
         email={me.email}
         rol={me.rol}
+        funciones={me.funciones}
         tenantNombre={me.tenant?.nombre ?? "Cubiko AI"}
         solicitudesPendientes={solicitudesPendientes}
         consultasSinTomar={consultasSinTomar}

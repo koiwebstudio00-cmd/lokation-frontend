@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { ApiError, apiFetch } from "@/lib/api";
 
-export async function pedirDatos(): Promise<{ error?: string }> {
-  try { await apiFetch("/v1/cuenta/datos", { method: "POST" }); }
+async function pedir(ruta: string, body?: object): Promise<{ error?: string }> {
+  try { await apiFetch(ruta, { method: "POST", body }); }
   catch (error) { return { error: error instanceof ApiError ? error.message : "No pudimos registrar el pedido. Probá de nuevo." }; }
   revalidatePath("/cuenta");
   return {};
 }
+export const pedirDatos = async () => pedir("/v1/cuenta/datos");
+export const pedirPlan = async (id: string) => pedir("/v1/cuenta/pedido-plan", { plan_id: id });

@@ -1,3 +1,4 @@
+import type { Funcion } from "@/lib/cuenta";
 import type { ArchivoSolicitud } from "@/lib/rental-requests";
 // Modelo que consumen los componentes del panel, en snake_case.
 // La API (backend de Cubiko AI) habla camelCase: la traducción vive en src/lib/queries.ts
@@ -227,6 +228,8 @@ export type SessionUser = {
   rol: Rol;
   tenantId: string;
   tenant: Tenant | null;
+  /** Las que incluye el plan de su inmobiliaria. */
+  funciones: Funcion[];
 }
 
 export type UserProfile = {

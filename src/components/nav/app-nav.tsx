@@ -44,11 +44,14 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { rentalNavigation } from "@/lib/rental-navigation";
+import type { Funcion } from "@/lib/cuenta";
 import type { Rol } from "@/lib/types";
 
 type Sub = {
   href: string;
   label: string;
+  /** Se muestra si el plan de la inmobiliaria la incluye. */
+  funcion?: Funcion;
   /** Rutas hijas que también marcan activo a este sub (ej. el detalle). */
   incluye?: string[];
 };
@@ -58,6 +61,7 @@ type Item = {
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   soloAdmin: boolean;
+  funcion?: Funcion;
   subs: Sub[];
 };
 
@@ -106,12 +110,12 @@ const ITEMS: Item[] = [
     subs: [
       { href: "/probar-agente", label: "Probar agente" },
       { href: "/whatsapp/ajustes-agente", label: "Ajustes del agente" },
-      { href: "/whatsapp/plantillas", label: "Plantillas", incluye: ["/whatsapp/plantillas/"] },
+      { href: "/whatsapp/plantillas", label: "Plantillas", funcion: "plantillas", incluye: ["/whatsapp/plantillas/"] },
       { href: "/whatsapp/conectar", label: "Canales de Martina" },
     ],
   },
-  { label: "Alquileres", icon: FileText, soloAdmin: true, subs: rentalNavigation },
-  { href: "/mi-sitio", label: "Mi sitio web", icon: Globe2, soloAdmin: true, subs: [] },
+  { label: "Alquileres", icon: FileText, soloAdmin: true, funcion: "alquileres", subs: rentalNavigation },
+  { href: "/mi-sitio", label: "Mi sitio web", icon: Globe2, soloAdmin: true, funcion: "web", subs: [] },
   {
     href: "/configuracion",
     label: "Configuración",
@@ -141,12 +145,14 @@ export function AppNav({
   nombre,
   email,
   rol,
+  funciones,
   tenantNombre,
   consultasSinTomar,solicitudesPendientes,tareasImportantes,
 }: {
   nombre: string;
   email: string;
   rol: Rol;
+  funciones: Funcion[];
   tenantNombre: string;
   consultasSinTomar: number; solicitudesPendientes:number;
   /** Abiertas de prioridad alta. */
@@ -154,7 +160,8 @@ export function AppNav({
 }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile, state } = useSidebar();
-  const items = ITEMS.flatMap((item) => {
+  const incluida = ({ funcion }: { funcion?: Funcion }) => !funcion || funciones.includes(funcion);
+  const items = ITEMS.filter(incluida).map((item) => ({ ...item, subs: item.subs.filter(incluida) })).flatMap((item) => {
     if (rol === "agente" && item.label === "Alquileres") return [item];
     // La conexión y a Martina las maneja el administrador; las plantillas, todo el equipo.
     if (rol === "agente" && item.label === "WhatsApp") return [{ ...item, subs: item.subs.filter(sub => sub.href === "/whatsapp/plantillas") }];
@@ -165,7 +172,7 @@ export function AppNav({
       return ["Inicio", "Tareas", "Configuración", "Feedback"].includes(item.label) ? [item] : [];
     }
     return !item.soloAdmin || esAdmin(rol) ? [item] : [];
-  });
+  }).filter((item) => item.href || item.subs.length);
 
   // En el celular el cajón tapa la pantalla: al tocar un link hay que cerrarlo.
   // En escritorio la barra es fija y no hay nada que cerrar.

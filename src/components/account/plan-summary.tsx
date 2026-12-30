@@ -1,20 +1,21 @@
 import Link from "next/link";
-import { Banknote, Building2, CreditCard, FileText, Landmark, MessageCircle, MessagesSquare, ReceiptText, Repeat2, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, Building2, Check, CreditCard, FileText, HardDrive, Landmark, MessageCircle, MessagesSquare, ReceiptText, Repeat2, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ESTADOS_CUENTA, fechaCorta, MEDIOS, mesDe, periodoDe, type Cuenta, type Pago } from "@/lib/cuenta";
+import { ESTADOS_CUENTA, fechaCorta, FUNCIONES, MEDIOS, mesDe, periodoDe, type Cuenta, type Funcion, type Pago, type Planes } from "@/lib/cuenta";
 import { todayAR } from "@/lib/rental-labels";
 import { cn, formatPrice } from "@/lib/utils";
+import { PlanOptions } from "./plan-options";
 import { UsageRing } from "./usage-ring";
 
-const CAPACIDAD = [{ clave: "propiedades", nombre: "Propiedades", icon: Building2 }, { clave: "usuarios", nombre: "Usuarios", icon: Users }, { clave: "canales", nombre: "Canales", icon: MessageCircle }];
+const CAPACIDAD = [{ clave: "propiedades", nombre: "Propiedades", icon: Building2 }, { clave: "usuarios", nombre: "Usuarios", icon: Users }, { clave: "canales", nombre: "Canales", icon: MessageCircle }, { clave: "espacio_mb", nombre: "Archivos, en MB", icon: HardDrive }];
 const CONSUMO = [{ clave: "mensajes_ia", nombre: "Mensajes de Martina", icon: MessagesSquare }, { clave: "seguimientos", nombre: "Seguimientos", icon: Repeat2 }, { clave: "contratos_ia", nombre: "Contratos leídos", icon: FileText }];
 const ICONO_MEDIO: Record<string, LucideIcon> = { transferencia: Landmark, efectivo: Banknote, tarjeta: CreditCard, otro: Wallet };
 
 /** El plan y el período que corre. Es la pieza principal de la pantalla. */
-function PlanPanel({ cuenta }: { cuenta: Cuenta }) {
+function PlanPanel({ cuenta, funciones, otros }: { cuenta: Cuenta; funciones: Funcion[]; otros: boolean }) {
   const { plan, estado, desde, vence, ciclo } = cuenta, periodo = periodoDe(cuenta, todayAR()), vencida = estado === "vencida";
   return (
     <section aria-label="Tu plan" className={cn("relative isolate flex min-h-72 flex-col justify-between gap-10 overflow-hidden rounded-2xl p-5 text-white sm:p-7",
@@ -26,6 +27,11 @@ function PlanPanel({ cuenta }: { cuenta: Cuenta }) {
           {plan?.precio != null && <p className="mt-1 text-white/90"><span className="tabular-nums">{formatPrice(plan.precio, plan.moneda)}</span> {ciclo === "anual" ? "por año" : "por mes"}</p>}
         </div>
         <span className={cn("rounded-full bg-white px-3 py-1 text-sm font-medium", vencida ? "text-[oklch(0.43_0.13_25)]" : "text-[color-mix(in_oklch,var(--primary),black_35%)]")}>{ESTADOS_CUENTA[estado]}</span>
+      </div>
+      <div className="space-y-4">
+        {funciones.length > 0 && <ul aria-label="Incluye" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{funciones.map((f) => <li key={f} className="flex items-center gap-1.5"><Check aria-hidden className="size-4" />{FUNCIONES[f]}</li>)}</ul>}
+        {cuenta.plan_siguiente && <p className="text-sm text-white/90">Desde el {fechaCorta(cuenta.plan_siguiente.desde)} pasás al plan {cuenta.plan_siguiente.nombre}.</p>}
+        {otros && <Button asChild className="h-11 bg-white/15 text-white hover:bg-white/25 md:h-9"><Link href="#planes">Comparar planes</Link></Button>}
       </div>
       {periodo && (
         <div className="space-y-3">
@@ -90,7 +96,7 @@ function Payments({ pagos, prueba }: { pagos: Pago[]; prueba: boolean }) {
 }
 
 /** Plan, pagos y uso de la inmobiliaria en Cubiko. */
-export function PlanSummary({ cuenta }: { cuenta: Cuenta }) {
+export function PlanSummary({ cuenta, funciones, planes }: { cuenta: Cuenta; funciones: Funcion[]; planes: Planes }) {
   const { uso, limites } = cuenta;
   const hoy = todayAR();
   const completos = CAPACIDAD.filter(({ clave }) => limites[clave] != null && (uso[clave] ?? 0) >= limites[clave]!).map((c) => c.nombre.toLowerCase());
@@ -101,19 +107,20 @@ export function PlanSummary({ cuenta }: { cuenta: Cuenta }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <PlanPanel cuenta={cuenta} />
+        <PlanPanel cuenta={cuenta} funciones={funciones} otros={planes.planes.some((p) => !p.actual)} />
         <Payments pagos={cuenta.pagos} prueba={cuenta.estado === "prueba"} />
       </div>
       <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
         {grupos.map(({ titulo, detalle, items }) => (
           <Card key={titulo} className="rounded-2xl">
             <CardHeader><CardTitle className="text-lg">{titulo}</CardTitle><CardDescription>{detalle}</CardDescription></CardHeader>
-            <CardContent className="grid gap-5 pt-1 @md:grid-cols-3">
+            <CardContent className={cn("grid gap-5 pt-1", items.length === 4 ? "@md:grid-cols-4" : "@md:grid-cols-3")}>
               {items.map(({ clave, nombre, icon }) => <UsageRing key={clave} nombre={nombre} icon={icon} usado={uso[clave] ?? 0} limite={limites[clave]} />)}
             </CardContent>
           </Card>
         ))}
       </div>
+      <PlanOptions {...planes} ciclo={cuenta.ciclo} />
     </div>
   );
 }
