@@ -901,7 +901,7 @@ type Cupo = { usado: number; limite: number | null };
 export interface FollowupSettings {
   /** La habilita Cubiko; `agentEnabled` es la pausa de la inmobiliaria. */
   martinaHabilitada: boolean;
-  consumo: { mensajes_ia: Cupo; seguimientos: Cupo };
+  consumo: { mensajes_ia: Cupo; seguimientos: Cupo; seguimientos_plantilla?: Cupo };
   agentEnabled: boolean;
   agentConfig: AgentConfig | null;
   enabled: boolean;

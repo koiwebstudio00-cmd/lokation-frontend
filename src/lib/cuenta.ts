@@ -4,12 +4,15 @@ export type Funcion = keyof typeof FUNCIONES;
 export type PlanOfrecido = { id: string; nombre: string; descripcion: string | null; moneda: string; precio_mensual: number | null; precio_anual: number | null;
   limites: Record<string, number | null>; funciones: Funcion[]; recomendado: boolean; actual: boolean };
 export type Planes = { planes: PlanOfrecido[]; pedido: { planId: string; createdAt: string } | null };
-export type Pago = { id: string; fecha: string; desde: string; hasta: string; moneda: string; importe: string; medio: string; /** Nombre del archivo. */ comprobante: string | null };
+export type Pago = { acuerdoId?: string | null; id: string; fecha: string; desde: string; hasta: string; moneda: string; importe: string; medio: string; /** Nombre del archivo. */ comprobante: string | null };
 export type Transferencia = { alias?: string; titular?: string; indicaciones?: string };
 /** De soporte de Cubiko. */
 export type Contacto = { whatsapp?: string; correo?: string; horario?: string };
 export type AccesoSoporte = { id: string; hasta: string; cortadoAt: string | null; createdAt: string; administrador: { nombre: string }; entradas: { id: string; operador: string; createdAt: string }[] };
-export type Cuenta = {
+export type Cuota = { numero: number; importe: string; saldo: string; vencimiento: string; hasta: string };
+export type Acuerdo = { id: string; moneda: string; precio: string; saldo: string; desde: string; hasta: string;
+  proximo: string | null; cubierto: string | null; cuotas: Cuota[] };
+export type Cuenta = { acuerdo?: Acuerdo | null;
   estado: EstadoCuenta; desde: string; vence: string | null; ciclo: "mensual" | "anual";
   plan: string | null;
   /** Lo que paga por período. */
@@ -54,4 +57,14 @@ export function usoDe(usado: number, limite: number | null | undefined) {
   if (limite === 0) return { porcentaje: 0, resto: "No incluido", completo: false };
   const libres = limite - usado;
   return { porcentaje: Math.min(100, (usado / limite) * 100), resto: libres > 0 ? `${libres === 1 ? "Queda" : "Quedan"} ${libres.toLocaleString("es-AR")}` : "Completo", completo: libres <= 0 };
+}
+
+export const dineroCuenta = (importe: string | number, moneda: string) =>
+  (moneda === "ARS" ? "$" : moneda) + " " + Number(importe).toLocaleString("es-AR", { maximumFractionDigits: 2 });
+
+export function estadoCuota(q: Cuota, hoy: string) {
+  if (Number(q.saldo) === 0) return "Pagada";
+  if (q.vencimiento < hoy) return "Vencida";
+  if (q.vencimiento === hoy) return "Vence hoy";
+  return Number(q.saldo) < Number(q.importe) ? "Pago parcial" : "Pendiente";
 }

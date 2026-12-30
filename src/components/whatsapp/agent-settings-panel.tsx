@@ -147,7 +147,9 @@ export function AgentSettingsPanel({
                     : "El agente está encendido, pero necesita un número de WhatsApp activo para recibir mensajes."}
               </p>
               {settings.martinaHabilitada && <p className="text-sm text-muted-foreground">
-                Este mes: {cupo(settings.consumo.mensajes_ia)} mensajes y {cupo(settings.consumo.seguimientos)} seguimientos.
+                Este mes: {cupo(settings.consumo.mensajes_ia)} mensajes y {cupo(settings.consumo.seguimientos)} {settings.consumo.seguimientos_plantilla
+                  ? <>recordatorios y novedades. Seguimientos con plantilla aprobada de WhatsApp: {cupo(settings.consumo.seguimientos_plantilla)}.</>
+                  : "seguimientos."}
               </p>}
             </div>
           </div>
