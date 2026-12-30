@@ -1,3 +1,4 @@
+import { AvisosFijos } from "@/components/avisos/avisos-fijos";
 import { BandejaEnVivo } from "@/components/leads/bandeja-en-vivo";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
@@ -9,7 +10,7 @@ import { ThemeSwitcher } from "@/components/nav/theme-switcher";
 import { AppNav } from "@/components/nav/app-nav";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { getCurrentUser } from "@/lib/api";
-import { getConsultasSinTomarCount, getSolicitudesAbiertasCount, getTareasImportantesCount } from "@/lib/queries";
+import { getAvisosFijos, getConsultasSinTomarCount, getSolicitudesAbiertasCount, getTareasImportantesCount } from "@/lib/queries";
 import { PwaInit } from "@/components/pwa/pwa-init";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,10 +18,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // access vencido entre medio y le da a la navegación el rol para filtrarse.
   const me = await getCurrentUser();
   if (!me) redirect("/ingresar");
-  const [consultasSinTomar, tareasImportantes, solicitudesPendientes] = await Promise.all([
+  const [consultasSinTomar, tareasImportantes, solicitudesPendientes, avisosFijos] = await Promise.all([
     me.rol === "community" ? 0 : getConsultasSinTomarCount(),
     ["admin", "agente", "community"].includes(me.rol) ? getTareasImportantesCount() : 0,
     ["admin", "agente"].includes(me.rol) && me.funciones.includes("alquileres") ? getSolicitudesAbiertasCount() : 0,
+    ["admin", "agente"].includes(me.rol) ? getAvisosFijos() : [],
   ]);
 
   // `sidebar_state` la escribe el propio SidebarProvider al abrir o cerrar la
@@ -51,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-1"><ThemeSwitcher /><Notifications /></div>
         </header>
-        <div className="mx-auto w-full min-w-0 p-4 sm:p-6 print:p-0">{children}</div>
+        <div className="mx-auto w-full min-w-0 p-4 sm:p-6 print:p-0"><AvisosFijos avisos={avisosFijos} />{children}</div>
       <MobileNav rol={me.rol} count={consultasSinTomar}/>
       </SidebarInset>
       {/* Service worker de la app instalable y de los avisos push. */}

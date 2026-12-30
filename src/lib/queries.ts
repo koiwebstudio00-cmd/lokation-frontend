@@ -45,7 +45,7 @@ import type {
 } from "@/lib/types";
 import { MOTIVOS_DERIVACION } from "@/lib/types";
 import type { RentalSummary } from "@/lib/rental-summary";
-import type { AgentConfig, DerivacionLead, MotivoDerivacion } from "@/lib/types";
+import type { AgentConfig, AvisoFijo, DerivacionLead, MotivoDerivacion } from "@/lib/types";
 
 export const PAGE_SIZE = 24;
 
@@ -607,6 +607,11 @@ async function contar(ruta: string, query: Record<string, string | boolean>): Pr
 export const getResumenAlquileres = () => apiFetch<RentalSummary>("/v1/rental-summary").catch((error: unknown) => {
   console.error("No se pudo cargar el resumen de alquileres:", error instanceof Error ? error.message : error);
   return null;
+});
+/** Avisos fijos de Cubiko. Si fallan no se muestran. */
+export const getAvisosFijos = () => apiFetch<{ data: AvisoFijo[] }>("/v1/avisos-fijos").then((r) => r.data).catch((error: unknown) => {
+  console.error("No se pudieron cargar los avisos fijos:", error instanceof Error ? error.message : error);
+  return [];
 });
 /** Pendientes visibles para el usuario actual. */
 export const getConsultasSinTomarCount = () => contar("/v1/leads", { sin_tomar: true, excluir_agente_web: true });

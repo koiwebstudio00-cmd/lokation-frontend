@@ -57,6 +57,9 @@ export type DatosInternos = {
 export type Rol = "super_admin" | "admin" | "agente" | "community";
 
 /** GET /v1/push: avisos de la campana también en el celular (PWA). */
+/** Aviso de Cubiko que queda arriba en el panel. */
+export type AvisoFijo = { id: string; clase: "novedad" | "mantenimiento" | "importante"; titulo: string; texto: string };
+
 export type PushEstado = {
   /** null = el servidor no tiene claves VAPID: no se ofrece activar. */
   vapid_public_key: string | null;
