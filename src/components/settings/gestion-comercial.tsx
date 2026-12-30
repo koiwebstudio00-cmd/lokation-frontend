@@ -24,7 +24,7 @@ export function GestionComercial({ config }: { config: Gestion }) {
   const [ejemplo, mostrar] = useState<Gestion["ejemplo"] | null>(config.ejemplo);
   const [ocupado, iniciar] = useTransition();
   const fecha = (iso: string) => new Date(Date.parse(iso) + config.zona * 3600000)
-    .toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+    .toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC", hourCycle: "h23" });
 
   function editar(cambios: Partial<Reglas>) {
     cambiar({ ...reglas, ...cambios });

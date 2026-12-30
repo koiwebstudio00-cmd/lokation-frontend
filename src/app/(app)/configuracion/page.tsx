@@ -38,7 +38,7 @@ export default async function SettingsPage({
   searchParams: Promise<{ seccion?: string }>;
 }) {
   const [me, params] = await Promise.all([getCurrentUser(), searchParams]);
-  if (!me) redirect("/ingresar");
+  if (!me) redirect("/api/auth/salir");
   const admin = esAdmin(me.rol);
   const agency = !admin || params.seccion === "mi-inmobiliaria";
 

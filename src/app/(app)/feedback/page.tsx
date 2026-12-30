@@ -3,10 +3,12 @@ import { MessagesSquare } from "lucide-react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { FeedbackFeed } from "@/components/feedback/feedback-feed";
 import { FeedbackFilters } from "@/components/feedback/feedback-filters";
+import { SupportContact } from "@/components/soporte/support-contact";
 import { NuevaPublicacion } from "@/components/feedback/nueva-publicacion";
 import { Pagination } from "@/components/pagination";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { getFeedbackList } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/api";
+import { getFeedbackList, getSoporte } from "@/lib/queries";
 import { TIPOS_FEEDBACK, type FeedbackTipo } from "@/lib/types";
 
 export const metadata = { title: "Feedback — Cubiko AI" };
@@ -15,6 +17,7 @@ type SearchParams = Promise<Record<string, string | undefined>>;
 
 export default async function SugerenciasPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
+  const me = await getCurrentUser(), soporte = me && ["admin", "agente"].includes(me.rol) ? await getSoporte() : null;
   const { items, count, page } = await getFeedbackList({
     tipo: params.tipo,
     estado: params.estado,
@@ -38,6 +41,7 @@ export default async function SugerenciasPage({ searchParams }: { searchParams: 
           <NuevaPublicacion key={publicar ?? "cerrada"} inicial={publicar} />
         </Suspense>
       </div>
+      {soporte && <SupportContact {...soporte.contacto} />}
 
       <Suspense>
         <FeedbackFilters />

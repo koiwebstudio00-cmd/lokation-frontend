@@ -6,6 +6,9 @@ export type PlanOfrecido = { id: string; nombre: string; descripcion: string | n
 export type Planes = { planes: PlanOfrecido[]; pedido: { planId: string; createdAt: string } | null };
 export type Pago = { id: string; fecha: string; desde: string; hasta: string; moneda: string; importe: string; medio: string; /** Nombre del archivo. */ comprobante: string | null };
 export type Transferencia = { alias?: string; titular?: string; indicaciones?: string };
+/** De soporte de Cubiko. */
+export type Contacto = { whatsapp?: string; correo?: string; horario?: string };
+export type AccesoSoporte = { id: string; hasta: string; cortadoAt: string | null; createdAt: string; administrador: { nombre: string }; entradas: { id: string; operador: string; createdAt: string }[] };
 export type Cuenta = {
   estado: EstadoCuenta; desde: string; vence: string | null; ciclo: "mensual" | "anual";
   plan: string | null;

@@ -6,6 +6,8 @@
  * traducción vive acá: si cambia la API, se toca solo este archivo.
  */
 
+import { cache } from "react";
+import type { Contacto } from "@/lib/cuenta";
 import { ETAPAS, type Pipeline, type Etapa } from "@/lib/types";
 import { ApiError, apiFetch, getCurrentUser } from "@/lib/api";
 import { esAdmin } from "@/lib/permisos";
@@ -613,6 +615,11 @@ export const getAvisosFijos = () => apiFetch<{ data: AvisoFijo[] }>("/v1/avisos-
   console.error("No se pudieron cargar los avisos fijos:", error instanceof Error ? error.message : error);
   return [];
 });
+/** Contacto de soporte y si puede ver el panel ahora. Si falla no se muestra. */
+export const getSoporte = cache(() => apiFetch<{ contacto: Contacto; acceso: { hasta: string } | null }>("/v1/soporte").catch((error: unknown) => {
+  console.error("No se pudo cargar el contacto de soporte:", error instanceof Error ? error.message : error);
+  return { contacto: {}, acceso: null };
+}));
 /** Pendientes visibles para el usuario actual. */
 export const getConsultasSinTomarCount = () => contar("/v1/leads", { sin_tomar: true, excluir_agente_web: true });
 export const getTareasImportantesCount = () => contar("/v1/tasks", { status: "abierta", priority: "alta" });

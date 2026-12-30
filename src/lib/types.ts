@@ -233,6 +233,8 @@ export type SessionUser = {
   tenant: Tenant | null;
   /** Las que incluye el plan de su inmobiliaria. */
   funciones: Funcion[];
+  /** Es soporte de Cubiko mirando el panel, sin poder guardar. */
+  soporte?: boolean;
 }
 
 export type UserProfile = {

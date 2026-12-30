@@ -44,6 +44,8 @@ Ver [configuración y pruebas](../docs/LOGIN_GOOGLE_2FA.md). Google usa Better A
 - Claro, oscuro y sistema desde el botón **Cambiar tema** a la derecha del navbar. Preferencia local `cubiko-dashboard-theme`.
 - **Mi cuenta** contiene Mi perfil y Cerrar sesión. El desplegable se abre encima del botón. Los submenús contraídos usan DropdownMenu.
 - Los avisos fijos de Cubiko van arriba del contenido (`components/avisos/avisos-fijos.tsx`) hasta que cada persona los cierra o llega su fecha.
+- **Soporte**, en Mi cuenta: el administrador deja que soporte de Cubiko vea el panel por 1, 4 o 24 horas y lo corta cuando quiere. Mientras dura hay un cartel arriba (`components/soporte/support-banner.tsx`). Quien mira entra por `/api/auth/soporte` y `me.soporte` viene en `true`; la API rechaza guardar.
+- Si la sesión dejó de servir, las páginas van a `/api/auth/salir`, que borra las cookies antes de mostrar el ingreso.
 - Lo que el plan no incluye no aparece en el menú, y su pantalla lo explica y lleva a Mi cuenta (`components/account/plan-feature.tsx`). Las funciones llegan en `/v1/auth/me`; la garantía es la API, que responde 403.
 - El wrapper compartido de DropdownMenu activa por `click`, evita doble alternancia por `pointerdown` y conserva los eventos de teclado, foco y cierre de Radix.
 

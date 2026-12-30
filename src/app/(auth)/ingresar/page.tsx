@@ -12,9 +12,9 @@ export const metadata = { title: "Iniciar sesión — Cubiko AI" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clave?: string; google?: string }>;
+  searchParams: Promise<{ clave?: string; google?: string; soporte?: string }>;
 }) {
-  const { clave, google } = await searchParams;
+  const { clave, google, soporte } = await searchParams;
 
   return (
     <div className="space-y-4">
@@ -29,6 +29,7 @@ export default async function LoginPage({
           Listo, cambiamos tu contraseña. Entrá con la nueva.
         </p>
       )}
+      {soporte === "vencido" && <p role="alert" className="text-sm text-destructive">El enlace de soporte venció o ya se usó. Volvé a entrar desde superadmin.</p>}
       {google === "error" && <p role="alert" className="text-sm text-destructive">No se pudo completar el acceso con Google. Usá el email de una cuenta habilitada en este panel o ingresá con contraseña.</p>}
       <AuthForm action={passwordSignIn} submitLabel="Entrar" pendingLabel="Entrando...">
         <div className="space-y-2">
